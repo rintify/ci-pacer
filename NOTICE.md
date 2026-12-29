@@ -1,6 +1,8 @@
 # 利用しているOSSと考え方
 
-実行時の外部ライブラリはJUnit XML読込用の [sax 2.0.1](https://github.com/isaacs/sax-js) です。Isaac Z. Schlueter と各貢献者による [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0) の対象で、単体CLIにもライセンスへのリンクを含めています。
+JUnit XMLの読込には [sax 2.0.1](https://github.com/isaacs/sax-js) を使います。Isaac Z. Schlueter と各貢献者による [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0) の対象で、単体CLIにもライセンスへのリンクを含めています。
+
+ワークフローの依存関係の読込には [yaml 2.9.1](https://github.com/eemeli/yaml) を使います。著作権者はEemeli Aro、ライセンスはISCです。配布用CLIに同パッケージのLICENSE全文を含めています。
 
 開発用に [Biome](https://github.com/biomejs/biome) と [esbuild](https://github.com/evanw/esbuild) を使います。CIはGitHubの [checkout](https://github.com/actions/checkout) と [setup-node](https://github.com/actions/setup-node) をコミット固定で使用します。
 

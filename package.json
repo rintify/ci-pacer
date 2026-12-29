@@ -10,6 +10,7 @@
   "exports": {
     ".": "./src/index.mjs",
     "./reporter": "./src/reporter.mjs",
+    "./gate": "./src/gate.mjs",
     "./junit": "./src/junit.mjs"
   },
   "engines": {
@@ -18,13 +19,15 @@
   "scripts": {
     "test": "node --test",
     "demo": "node examples/demo.mjs",
+    "diagnose": "node bin/pacer.mjs analyze --runs examples/casru/gate-runs.json --gate pr-ci --definition examples/casru/needs.yml",
     "pipeline": "node bin/pacer.mjs pipeline --config examples/pipeline.json --jobs 3 --record .ci-pacer/pipeline.json",
     "lint": "biome check . --reporter=summary",
     "replay": "node scripts/replay.mjs",
     "build": "node scripts/build.mjs"
   },
   "dependencies": {
-    "sax": "2.0.1"
+    "sax": "2.0.1",
+    "yaml": "2.9.1"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.11",

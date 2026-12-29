@@ -15,6 +15,22 @@
     "test": { "command": ["node", "--test", "--test-reporter=dot"], "estimateMs": 3000 },
     "replay": { "command": ["node", "scripts/replay.mjs"] },
     "bundle-help": { "needs": ["build"], "command": ["node", "dist/ci-pacer.mjs", "--help"] },
+    "bundle-analyze": {
+      "needs": ["build"],
+      "command": [
+        "node",
+        "dist/ci-pacer.mjs",
+        "analyze",
+        "--runs",
+        "examples/casru/gate-runs.json",
+        "--definition",
+        "examples/casru/needs.yml",
+        "--gate",
+        "pr-ci",
+        "--out",
+        ".ci-pacer/diagnosis.json"
+      ]
+    },
     "bundle-plan": {
       "needs": ["build", "inventory"],
       "command": [

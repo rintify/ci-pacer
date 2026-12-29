@@ -31,7 +31,8 @@ const help = [
   "plan/local --focus path (repeatable): run previous failures, changed traces or selected IDs first, keeping all checks.",
   "compare --repo owner/repo --before runID --after runID [--job validate] [--suite ui-1/3 ...] (Playwright list)",
   "Self-tuning: plan --auto ci.yml --job test [--repo owner/repo] [--branch main] reads run --each --emit or learn --emit logs.",
-  "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name] [--branch main] [--limit 10]",
+  "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name [--definition auto|none|file.yml]] [--branch main] [--limit 10]",
+  "analyze --runs local.json [--gate name --definition workflow.yml] reads an offline array of successful runs and jobs.",
   "plan    --input ids.json | --glob 'tests/**'  --shards N [--times file] [--target-ms N] [--startup-ms N] [--github]",
   "run     --input ids.json | --glob 'tests/**'  --plan plan.json --lane N [--each [--jobs N] | --playwright] [--record file] [--trace node|lcov --map file] -- command ...",
   "verify  --input ids.json | --glob 'tests/**'  --plan plan.json [--times lane.json ... | --junit lane.xml ... | --log lane.log ...]",
@@ -46,7 +47,7 @@ const commands = {
   pipeline: ["config", "jobs", "record", "dry-run", "auto", "job", "repo", "branch", "emit"],
   profile: ["path", "interval-ms"],
   compare: ["repo", "before", "after", "job", "suite"],
-  analyze: ["repo", "workflow", "event", "limit", "gate", "branch"],
+  analyze: ["repo", "workflow", "event", "limit", "gate", "branch", "definition", "runs"],
   plan: [
     ...common,
     "focus",
@@ -321,13 +322,41 @@ export async function main(argv) {
   } else if (cmd === "compare") {
     result = await compare(api(o.repo, AbortSignal.timeout(90000)), o);
   } else if (cmd === "analyze") {
-    const runs = await workflowRuns(api(o.repo, AbortSignal.timeout(90000)), {
-      limit: Number(o.limit ?? 10),
-      workflow: o.workflow,
-      branch: o.branch,
-      event: o.event,
-    });
+    check(o.definition === undefined || o.gate, "--definition requires --gate");
+    if (o.runs)
+      check(
+        !o.repo && !o.workflow && !o.event && !o.limit && !o.branch && o.definition !== "auto",
+        "Offline analysis cannot use GitHub options",
+      );
+    const runs = o.runs
+      ? json(o.runs)
+      : await workflowRuns(api(o.repo, AbortSignal.timeout(90000)), {
+          limit: Number(o.limit ?? 10),
+          workflow: o.workflow,
+          branch: o.branch,
+          event: o.event,
+        });
     result = analyze(runs, o.gate);
+    if (o.gate && o.definition !== "none" && (!o.runs || o.definition)) {
+      const { gateGraph, gateOpportunities, remoteDefinition } = await import("./gate.mjs");
+      try {
+        const remote = !o.definition || o.definition === "auto";
+        const yaml = remote
+          ? await remoteDefinition(o.repo, o.workflow, o.branch)
+          : read(o.definition);
+        result.gateModel = {
+          definition: remote ? (o.branch ?? "main") : "local",
+          ...gateOpportunities(runs, gateGraph(yaml, o.gate)),
+        };
+      } catch (error) {
+        if (o.definition) throw error;
+        result.gateModel = {
+          unavailable: true,
+          reason:
+            "Workflow definition unavailable or incompatible. Specify --definition to diagnose.",
+        };
+      }
+    }
   } else if (cmd === "history") {
     check(o.group && o.repo, "Supply --repo and --group");
     const prefix = `${o.job ?? "validate"} (`;

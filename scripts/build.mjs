@@ -3,11 +3,15 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
 
 const sax = JSON.parse(readFileSync("node_modules/sax/package.json", "utf8"));
+const yamlLicense = readFileSync("node_modules/yaml/LICENSE", "utf8")
+  .trim()
+  .replaceAll("\r\n", "\n");
 const notice =
   "/*! Includes sax " +
   sax.version +
   " by Isaac Z. Schlueter and contributors. " +
-  "Blue Oak Model License 1.0.0 https://blueoakcouncil.org/license/1.0.0 */";
+  "Blue Oak Model License 1.0.0 https://blueoakcouncil.org/license/1.0.0 */\n" +
+  `/*! Includes yaml (ISC)\n${yamlLicense}\n*/`;
 const outfile = "dist/ci-pacer.mjs";
 await build({
   entryPoints: ["bin/pacer.mjs"],
@@ -16,7 +20,10 @@ await build({
   platform: "node",
   target: "node22.14",
   format: "esm",
-  banner: { js: notice },
+  // The Node build of yaml is CommonJS and references built-in process and buffer.
+  banner: {
+    js: `${notice}\nimport { createRequire as makeRequire } from "node:module"; const require = makeRequire(import.meta.url);`,
+  },
   legalComments: "inline",
   charset: "utf8",
 });

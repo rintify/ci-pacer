@@ -2,6 +2,8 @@
 
 2026年12月29日（UTC）に取得した[直近の成功PR実行10回](../examples/casru/gate.json)では、起動から `pr-ci` 完了までの中央値は12分36秒、成功ジョブ時間の合計の中央値は46分33秒でした。ゲートの直前まで残ったのは `ui-3/3` が5回、`check` が3回、`coverage` が2回です。全3台が動いた7回のUIでは、最長と平均の差の中央値が約4分04秒だったため、まずUIの再配分を試しました。終了時刻の順序から観測した値で、ジョブ間の因果関係を保証するものではありません。
 
+[当時の10回の開始・終了時刻](../examples/casru/gate-runs.json)を使って `npm run diagnose` で[ゲートの依存関係](../examples/casru/needs.yml)まで照合すると、`coverage` は `pr-ci` の待機対象に含まれません。全UIが動いた7回とも `ui-3/3` がマージの待ち時間に影響しました。配分を理想的に均等化した場合のゲート短縮余地は、全10回を通じて中央値1分46秒でした。これは実測の短縮値に含めていません。分割の対象を選ぶための[試算](diagnose.md)です。
+
 ## 何が変わるか
 
 既存の `plan` が選んだ範囲を維持し、UIか結合試験の範囲が `all` のとき、そのプロジェクトの分割だけを入れ替えます。UIは3台、結合試験は2台のままです。シナリオをファイル内で分割しないため、同じfeatureの準備・記録が複数台に分かれません。明示的な対象リスト、資料限定、独立ファイルの直接検査、同一内容の再利用、通常検査、分離検査、合否ゲート、配布条件は変更しません。
@@ -27,6 +29,8 @@ git -C ../CASruDiscordArchive diff -- tools/ci.ts .github/workflows/pr.yml
 `--apply` だけが書き込みます。新規ファイルは `.github/ci-pacer/` 以下に置きます。GitHub APIへの書き込み、ブランチ作成、コミット、pushはありません。既に導入済み、または元のコードが想定と異なる場合は上書きしません。変更は独立したコミットにまとめるとそのコミットをrevertして元の配分に戻せます。PR作成時は対象プロジェクトの検査・レビュー手順に従ってください。
 
 配布ZIP内の `dist/CASru-ci-pacer.patch` を使う場合は、インストーラーとの二重適用を避けます。対象のルートで下記の順に実行します。パッチは `cb46c05985eaaafda50b7a5e90c61d22d00a272b` に対して生成し、インストーラーとGitのツリーが一致することを検査しました。
+
+[#277統合後のb169930](https://github.com/CASru-IT/CASruDiscordArchive/commit/b16993097ea68e6cefa67838311f8ae526869912)でも別の作業ツリーで適用、取り消し可能性、全件と部分指定の計画を検証しました。
 
 ```sh
 git apply --check ../ci-pacer/dist/CASru-ci-pacer.patch
@@ -93,7 +97,7 @@ node bin/pacer.mjs compare --repo rintify/ci-pacer --before 52571942012 --after 
 | `calibrated`    | 8333063で、UIは同梱の重み、結合は1ワーカーでの実測を使い、検索専用ジョブの索引のみ一時領域に置いて検証。新しい配分を比較するため、この実験だけ明示的に `--history … --trial` で過去の実測による採否判定を外す     |
 | `workers`       | 8333063で元の結合試験の分割を維持し、Playwrightの全体上限を結合試験のプロジェクト上限と同じ2にして実行                                                                                                            |
 
-[分割の照合](https://github.com/rintify/ci-pacer/actions/runs/52576229818)ではUI 73件が27・23・23件、結合63件が43・20件に分かれ、重複と欠落は0件でした。検索専用ジョブは元の23件とテストIDが一致しました。[導入後の互換性検証](https://github.com/rintify/ci-pacer/actions/runs/52578330207)ではツール試験167件とドメイン・APIのBDD 327件を含む通常検査も成功しました。
+[分割の照合](https://github.com/rintify/ci-pacer/actions/runs/52576229818)ではUI 73件が27・23・23件、結合63件が43・20件に分かれ、重複と欠落は0件でした。検索専用ジョブは元の23件とテストIDが一致しました。[実測による採用判定を含む導入後の互換性検証](https://github.com/rintify/ci-pacer/actions/runs/52583416222)でも同じ内訳でIDが一致し、ツール試験167件とドメイン・APIのBDD 327件を含む通常検査も成功しました。
 
 手元のactionlint 1.7.12は元のワークフローからある `concurrency.queue` を未知のキーとして報告します。[GitHubの構文](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-syntax#concurrency)でサポートされるこの行は変更しません。導入によって増えた指摘はありません。
 

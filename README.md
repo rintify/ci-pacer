@@ -23,6 +23,7 @@ cd ci-pacer
 npm ci --ignore-scripts
 npm test
 npm run demo
+npm run diagnose
 npm run pipeline
 npm run replay
 npm run build
@@ -60,6 +61,7 @@ GitHub CLIにログインした環境で実行します。`--gate` にはマー�
 node dist/ci-pacer.mjs analyze --repo CASru-IT/CASruDiscordArchive --workflow pr.yml --event pull_request --gate pr-ci --limit 10
 ```
 
+- **最初に `gateModel.scenarios` を見ます。** ワークフローの `needs` を読み、対象の短縮で後続の開始が早まる時間を再計算します。ほかのジョブを待つ時間も考慮した平均短縮余地の大きい順です。[判定の仕組みとほかのCIでの使い方](docs/diagnose.md)も参照してください。
 - `wall` は起動からゲート完了まで、`totalJobTime` は成功ジョブの時間の合計です。単位はミリ秒です。
 - `lastFinishCounts` はゲート前に最後に終わったジョブの回数です。ゲートと無関係なジョブも含み得ます。
 - `theoreticalPoolHeadroom` は同じ分割群の最長と平均の差です。実際の短縮保証ではありません。

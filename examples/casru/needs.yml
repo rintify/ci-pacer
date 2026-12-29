@@ -1,0 +1,9 @@
+# Simplified dependency graph used for offline analysis only. This is not a workflow.
+jobs:
+  plan: {}
+  validate:
+    needs: plan
+    strategy:
+      matrix: {}
+  pr-ci:
+    needs: [plan, validate]

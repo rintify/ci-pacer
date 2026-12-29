@@ -1,6 +1,6 @@
 # ビルド・検査・テストをまとめて走らせる
 
-検査の種類ごとにコマンドが違う場合は `pipeline` を使います。1台の中で共通の前処理を一度だけ実行し、完了したものから次の処理を開始します。このリポジトリでは `npm run pipeline` が[8処理の例](../examples/pipeline.json)を実行します。初回に `npm ci --ignore-scripts` が必要です。
+検査の種類ごとにコマンドが違う場合は `pipeline` を使います。1台の中で共通の前処理を一度だけ実行し、完了したものから次の処理を開始します。このリポジトリでは `npm run pipeline` が[9処理の例](../examples/pipeline.json)を実行します。初回に `npm ci --ignore-scripts` が必要です。
 
 ## 使い方
 

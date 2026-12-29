@@ -19,6 +19,13 @@ function rank(map) {
 // Job finish times are observed, not a reconstructed DAG. Keep a gate's latency separate
 // from the total billable work. Balance bounds assume infinitely divisible work and zero costs.
 export function analyze(runs, gate) {
+  check(
+    Array.isArray(runs) &&
+      runs.every(
+        (r) => r && Array.isArray(r.jobs) && (!r.conclusion || r.conclusion === "success"),
+      ),
+    "Expected successful runs with jobs",
+  );
   const jobs = new Map(),
     steps = new Map(),
     pools = new Map(),
