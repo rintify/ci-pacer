@@ -102,7 +102,11 @@ function schedule(sorted, cost, size, startupMs) {
   return lanes;
 }
 
-export function balance(ids, history = {}, { shards = 1, startupMs = 0, targetMs } = {}) {
+export function balance(
+  ids,
+  history = {},
+  { shards = 1, startupMs = 0, targetMs, solo = [] } = {},
+) {
   inventory(ids);
   check(Number.isInteger(shards) && shards >= 1 && shards <= 256, "Expected 1..256 shards");
   ms(startupMs);
@@ -112,6 +116,34 @@ export function balance(ids, history = {}, { shards = 1, startupMs = 0, targetMs
   const known = ids.filter((id) => Object.hasOwn(times, id)).map((id) => times[id]);
   const fallback = known.length ? Math.round(median(known)) : 1000;
   const cost = new Map(ids.map((id) => [id, Object.hasOwn(times, id) ? times[id] : fallback]));
+  check(
+    Array.isArray(solo) && new Set(solo).size === solo.length && solo.every((id) => cost.has(id)),
+    "Unknown or duplicate dedicated task",
+  );
+  if (solo.length) {
+    const exclusive = new Set(solo);
+    const rest = ids.filter((id) => !exclusive.has(id));
+    check(
+      shards >= solo.length + Number(rest.length > 0),
+      "Insufficient lanes for dedicated tasks",
+    );
+    const lanes = [...solo].sort().map((id) => ({ items: [id], ms: startupMs + cost.get(id) }));
+    if (rest.length) {
+      const remaining = Object.fromEntries(rest.map((id) => [id, cost.get(id)]));
+      lanes.push(
+        ...balance(rest, remaining, { shards: shards - solo.length, startupMs, targetMs }).lanes,
+      );
+    }
+    const plan = {
+      version: 1,
+      unknown,
+      lanes,
+      peakMs: Math.max(...lanes.map((l) => l.ms)),
+      totalMs: lanes.reduce((s, l) => s + l.ms, 0),
+    };
+    verify(ids, plan);
+    return plan;
+  }
   const sorted = [...ids].sort((a, b) => cost.get(b) - cost.get(a) || byId(a, b));
   const limit = Math.min(ids.length, shards);
   const total = [...cost.values()].reduce((a, b) => a + b, 0);

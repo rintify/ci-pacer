@@ -6,6 +6,7 @@ import { check } from "../../src/balance.mjs";
 
 const files = [
   "src/balance.mjs",
+  "src/guard.mjs",
   "src/playwright.mjs",
   "src/history.mjs",
   "src/github.mjs",

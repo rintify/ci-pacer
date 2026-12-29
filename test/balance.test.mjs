@@ -2,6 +2,20 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { balance, learn, verify } from "../src/index.mjs";
 
+test("dedicated fixtures keep their lane even when small", () => {
+  const ids = ["slow", "other", "search", "normal"];
+  const result = balance(
+    ids,
+    { slow: 100, search: 1, normal: 40, other: 20 },
+    { shards: 3, solo: ["search"], startupMs: 5 },
+  );
+  assert.deepEqual(result.lanes[0], { items: ["search"], ms: 6 });
+  assert.equal(result.totalMs, 176);
+  verify(ids, result);
+  assert.throws(() => balance(ids, {}, { shards: 1, solo: ["search"] }));
+  assert.throws(() => balance(ids, {}, { shards: 3, solo: ["absent"] }));
+});
+
 test("skew, cold start and noisy history", () => {
   const ids = ["late", "tiny", "big", "small", "new"];
   const history = learn([

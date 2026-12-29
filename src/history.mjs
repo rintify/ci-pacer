@@ -24,7 +24,7 @@ export async function observation(jobs, readLog, match) {
       check(data.project === group, "Project mismatch");
       const list = grouped.get(group) ?? Array(count).fill(null);
       check(list.length === count && !list[index - 1], "Duplicate or inconsistent shards");
-      list[index - 1] = { ms, count: data.count, costs: data.costs };
+      list[index - 1] = { ms, count: data.count, workers: data.workers, costs: data.costs };
       grouped.set(group, list);
     }),
   );

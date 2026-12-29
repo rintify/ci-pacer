@@ -1,8 +1,10 @@
 import { createHash } from "node:crypto";
+import { arch, availableParallelism, platform } from "node:os";
 import { check, learn } from "./balance.mjs";
 import { api } from "./github.mjs";
 
-const fingerprint = (id) => createHash("sha256").update(id).digest("hex");
+const runner = [platform(), arch(), availableParallelism()].join("/");
+const fingerprint = (id) => createHash("sha256").update(`${runner}\0${id}`).digest("hex");
 const marker = "CI_PACER_TIME_V1";
 
 // Log only timings, identified by hashes. Hashing is not a confidentiality boundary.

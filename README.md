@@ -5,6 +5,7 @@ CIのテストを、過去の所要時間から並列ジョブへ配分するCLI
 **既定では検査を減らしません。** 分割前の一覧と全担当の和を照合し、新規・重複・欠落・空の担当を確認します。失敗したコマンドの終了コードも引き継ぎます。変更の影響を受ける検査だけを実行する機能は明示的に有効化します。
 
 - [CASruDiscordArchiveでの検証と導入](docs/casru.md)
+- [Python・pytest・coverage.pyでの使い方](docs/python.md)
 - [GitHub Actionsの実装例](examples/github.yml) ｜ [検査選択と見逃しの検証](docs/impact.md)
 - [仕組みと制約](docs/design.md) ｜ [参考にしたOSS](NOTICE.md)
 
@@ -78,6 +79,7 @@ node tools/ci-pacer.mjs verify --input ids.json --plan .ci-pacer/plan.json
 - `--times`、`--junit`、`--log` は複数指定できます。複数回の観測はIDごとに中央値を使います。
 - Playwrightの時刻付きリストログには `learn --log job.log` を使います。[専用レポーター](src/reporter.mjs)も利用できます。
 - `--shards` は上限です。`--target-ms` 指定時は、起動コスト込みで目標時間を満たす少ない台数を探索します。指定しない場合は項目数まで上限を使います。
+- 高コストの専用環境を持つ項目は `--solo tests/search.py` で独立させられます。複数指定できます。履歴を自動復元するときはOS、CPUアーキテクチャ、利用できる並列数が同じ実行環境の重みを使います。
 - 機密データをIDに含めないでください。`--emit` のハッシュは匿名化を保証しません。生ログやトークンの送信先を追加することはありません。
 
 ## 配布と運用

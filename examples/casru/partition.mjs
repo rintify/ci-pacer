@@ -1,6 +1,8 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { balance, check } from "../../src/balance.mjs";
+import { check } from "../../src/balance.mjs";
+import { propose } from "../../src/guard.mjs";
+import { train } from "../../src/history.mjs";
 import { filters } from "../../src/playwright.mjs";
 
 export const pools = { ui: 3, integration: 2 };
@@ -16,21 +18,44 @@ export function inventory(root, project) {
     .sort();
 }
 
-export function partition(root, history = seed) {
-  const result = {};
+export function partition(inventories, original, samples, maxWorkers) {
+  const patterns = { ...original },
+    decisions = {};
   for (const [project, shards] of Object.entries(pools)) {
-    const ids = inventory(root, project);
+    const ids = inventories[project];
     check(
       ids.length >= shards &&
         ids.every((id) => /^\.features-gen\/features\/[\w/-]+\.feature\.spec\.js$/u.test(id)),
       "Unsupported feature paths or too few files",
     );
-    const plan = balance(ids, history[project], { shards });
-    const patterns = filters(plan.lanes);
-    for (let i = 0; i < shards; i++) {
-      const name = `${project}-${i + 1}/${shards}`;
-      result[name] = patterns[i];
+    const names = Array.from({ length: shards }, (_, i) => `${project}-${i + 1}/${shards}`);
+    const originalGroups = names.map((name) => {
+      const re = new RegExp(original[name], "i");
+      return ids.filter((id) => re.test(`/${id}`));
+    });
+    const workers = Math.min(maxWorkers, project === "ui" ? 1 : 2);
+    const complete = samples.filter(
+      (s) =>
+        s[project]?.length === shards &&
+        s[project].every((j) => j.workers === workers) &&
+        ids.every((id) => s[project].some((j) => Object.hasOwn(j.costs, id))),
+    );
+    const times = complete.length ? train(complete, project) : seed[project];
+    const observedWorkers = complete.length ? workers : project === "ui" ? 1 : 2;
+    // Changing the search flag tears down the entire reusable UI fixture.
+    const solo = ids.filter((id) => project === "ui" && id.endsWith("/web/search.feature.spec.js"));
+    const { reason, gain, plan } = propose(ids, originalGroups, times, {
+      solo,
+      workers,
+      observedWorkers,
+    });
+    decisions[project] = { reason, gain, workers, source: complete.length ? "main" : "seed" };
+    if (plan) {
+      const chosen = filters(plan.lanes);
+      names.forEach((name, i) => {
+        patterns[name] = chosen[i];
+      });
     }
   }
-  return result;
+  return { patterns, decisions };
 }

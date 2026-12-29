@@ -14,8 +14,9 @@ import { parseList } from "./playwright.mjs";
 import { tracedImpact } from "./trace.mjs";
 
 const help = [
-  "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
   "CI Pacer · Node 22.14+",
+  "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
+  "Plan option: --solo ID reserves a dedicated worker for one item (repeatable).",
   "compare --repo owner/repo --before runID --after runID [--job validate] (Playwright list)",
   "Self-tuning: plan --auto ci.yml --job test [--repo owner/repo] [--branch main] reads run --each --emit or learn --emit logs.",
   "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name] [--branch main] [--limit 10]",
@@ -35,6 +36,7 @@ const commands = {
   plan: [
     ...common,
     "shards",
+    "solo",
     "times",
     "target-ms",
     "startup-ms",
@@ -62,7 +64,7 @@ function parse(argv) {
         type: ["github", "each", "playwright", "enforce", "emit"].includes(k)
           ? "boolean"
           : "string",
-        multiple: ["glob", "times", "junit", "log", "map"].includes(k),
+        multiple: ["glob", "times", "junit", "log", "map", "solo"].includes(k),
       },
     ]),
   );
@@ -219,6 +221,7 @@ export async function main(argv) {
       }
       result = balance(ids, learn(samples), {
         shards: Number(o.shards),
+        solo: o.solo,
         startupMs: Number(o["startup-ms"] ?? 0),
         targetMs: o["target-ms"] === undefined ? undefined : Number(o["target-ms"]),
       });
