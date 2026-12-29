@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import { check } from "./balance.mjs";
+import { parallelLane } from "./parallel.mjs";
 import { filters } from "./playwright.mjs";
 import { cleanHead, traceOne } from "./trace.mjs";
 
@@ -24,7 +25,7 @@ export async function queue(items, jobs, task) {
 }
 
 export async function executeLane(o, plan, command) {
-  const lane = Number(o.lane);
+  const lane = o.lane === "auto" ? parallelLane(plan.lanes.length) : Number(o.lane);
   check(Number.isInteger(lane) && lane > 0 && lane <= plan.lanes.length, "Invalid lane");
   const { items } = plan.lanes[lane - 1];
   check(!(o.each && o.playwright), "Choose one invocation mode");

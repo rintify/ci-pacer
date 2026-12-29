@@ -1,0 +1,58 @@
+{
+  "scope": ["ui-1/3", "ui-3/3"],
+  "before": {
+    "run": "52571942012",
+    "cases": 50,
+    "caseSet": "d91db7b092d6039475632c45abe236221c60c63c77ffbacf7792e8a3d2fe04a5",
+    "spanMs": 959000,
+    "peakMs": 959000,
+    "totalMs": 1334000,
+    "jobs": [
+      {
+        "name": "replay (ui-1/3)",
+        "project": "ui",
+        "workers": 1,
+        "count": 3,
+        "jobMs": 375000,
+        "elapsedMs": 304825
+      },
+      {
+        "name": "replay (ui-3/3)",
+        "project": "ui",
+        "workers": 1,
+        "count": 47,
+        "jobMs": 959000,
+        "elapsedMs": 879757
+      }
+    ]
+  },
+  "after": {
+    "run": "52576229818",
+    "cases": 50,
+    "caseSet": "d91db7b092d6039475632c45abe236221c60c63c77ffbacf7792e8a3d2fe04a5",
+    "spanMs": 608000,
+    "peakMs": 606000,
+    "totalMs": 1111000,
+    "jobs": [
+      {
+        "name": "replay (ui-1/3)",
+        "project": "ui",
+        "workers": 1,
+        "count": 27,
+        "jobMs": 606000,
+        "elapsedMs": 533718
+      },
+      {
+        "name": "replay (ui-3/3)",
+        "project": "ui",
+        "workers": 1,
+        "count": 23,
+        "jobMs": 505000,
+        "elapsedMs": 446092
+      }
+    ]
+  },
+  "wallSavedPercent": 36.6,
+  "peakSavedPercent": 36.8,
+  "jobTimeSavedPercent": 16.7
+}

@@ -1,0 +1,43 @@
+# Copy to .gitlab-ci.yml with the bundled CLI at tools/ci-pacer.mjs.
+# This fixed pool needs at least 3 independent test files.
+default:
+  image: node:24.24.0-bookworm
+
+stages: [plan, test, learn]
+
+plan:
+  stage: plan
+  cache:
+    key: ci-pacer-node24-v1
+    paths: [.ci-pacer/times.json]
+    policy: pull
+  script:
+    - |
+      set -- --glob 'test/*.test.mjs' --shards 3 --out .ci-pacer/plan.json
+      if [ -f .ci-pacer/times.json ]; then set -- "$@" --times .ci-pacer/times.json; fi
+      node tools/ci-pacer.mjs plan "$@"
+  artifacts:
+    paths: [.ci-pacer/plan.json]
+
+test:
+  stage: test
+  parallel: 3
+  needs: [plan]
+  script:
+    - npm ci --ignore-scripts
+    - node tools/ci-pacer.mjs run --glob 'test/*.test.mjs' --plan .ci-pacer/plan.json --lane auto --each --record ".ci-pacer/part-$CI_NODE_INDEX.json" -- node --test
+  artifacts:
+    paths:
+      - .ci-pacer/part-$CI_NODE_INDEX.json
+
+learn:
+  stage: learn
+  needs: [test]
+  rules:
+    - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
+  cache:
+    key: ci-pacer-node24-v1
+    paths: [.ci-pacer/times.json]
+    policy: push
+  script:
+    - node tools/ci-pacer.mjs learn --times .ci-pacer/part-1.json --times .ci-pacer/part-2.json --times .ci-pacer/part-3.json --out .ci-pacer/times.json

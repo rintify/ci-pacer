@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { partition, seed } from "../examples/casru/partition.mjs";
 import { guardedPlan, propose } from "../src/guard.mjs";
@@ -52,6 +53,14 @@ test("CASru adapter separates search and honors project worker counts", () => {
   const { patterns, decisions } = partition(inventory, original, [], 1);
   assert.equal(decisions.integration.reason, "worker profile mismatch");
   assert.equal(patterns["integration-2/2"], original["integration-2/2"]);
+  const history = JSON.parse(
+    readFileSync(new URL("../examples/casru/single-worker.json", import.meta.url), "utf8"),
+  );
+  const measured = partition(inventory, original, history, 1);
+  assert.equal(measured.decisions.integration.source, "history");
+  assert.equal(measured.decisions.integration.reason, "predicted improvement");
+  assert.equal(measured.patterns["ui-2/3"], patterns["ui-2/3"]);
+  assert.equal(partition(inventory, original, history, 2).decisions.integration.source, "seed");
   const regex = Object.entries(patterns)
     .filter(([k]) => k.startsWith("ui-"))
     .map(([, p]) => new RegExp(p));

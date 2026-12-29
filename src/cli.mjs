@@ -34,7 +34,7 @@ const help = [
   "history --repo owner/repo --group ui [--workflow pr.yml] [--branch main] [--limit 3] [--job validate]",
   "impact  --input ids.json (--config rules.json | --map file ...) --base <green-ancestor-sha> [--failed ids.json | --junit file] [--write-input file --enforce]",
   "All commands print JSON unless --out file is given. Repeat --times, --glob, --log or --junit.",
-  "Lane numbers start at 1. For GitHub outputs, pass the encoded plan via CI_PACER_PLAN.",
+  "Lanes start at 1. --lane auto reads GitLab, CircleCI, Buildkite or CI_PACER_LANE + CI_PACER_LANES. GitHub accepts CI_PACER_PLAN.",
 ].join("\n");
 const common = ["input", "glob"];
 const commands = {

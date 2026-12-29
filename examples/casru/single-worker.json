@@ -1,0 +1,72 @@
+[
+  {
+    "run": "52571298118",
+    "integration": [
+      {
+        "job": 162664194279,
+        "count": 26,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/api/timeline-race.feature.spec.js": 13946,
+          ".features-gen/features/archive/capacity.feature.spec.js": 32666,
+          ".features-gen/features/archive/erasure.feature.spec.js": 210015,
+          ".features-gen/features/archive/timeline-files.feature.spec.js": 12355,
+          ".features-gen/features/discord/gateway.feature.spec.js": 43529,
+          ".features-gen/features/scope/outage.feature.spec.js": 25481,
+          ".features-gen/features/search/lookup.feature.spec.js": 70925,
+          ".features-gen/features/search/switch.feature.spec.js": 253495
+        }
+      },
+      {
+        "job": 162664194535,
+        "count": 37,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/api/session.feature.spec.js": 25935,
+          ".features-gen/features/archive/icons.feature.spec.js": 27775,
+          ".features-gen/features/archive/reactions.feature.spec.js": 135320,
+          ".features-gen/features/archive/versions.feature.spec.js": 44135,
+          ".features-gen/features/backfill/capture.feature.spec.js": 258425,
+          ".features-gen/features/backfill/period.feature.spec.js": 27365,
+          ".features-gen/features/scope/order.feature.spec.js": 13938,
+          ".features-gen/features/search/delivery.feature.spec.js": 316040
+        }
+      }
+    ]
+  },
+  {
+    "run": "52571942012",
+    "integration": [
+      {
+        "job": 162666265709,
+        "count": 43,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/api/session.feature.spec.js": 20511,
+          ".features-gen/features/api/timeline-race.feature.spec.js": 12805,
+          ".features-gen/features/archive/capacity.feature.spec.js": 30169,
+          ".features-gen/features/archive/erasure.feature.spec.js": 200487,
+          ".features-gen/features/archive/icons.feature.spec.js": 22193,
+          ".features-gen/features/archive/reactions.feature.spec.js": 109488,
+          ".features-gen/features/archive/timeline-files.feature.spec.js": 11252,
+          ".features-gen/features/archive/versions.feature.spec.js": 34998,
+          ".features-gen/features/backfill/period.feature.spec.js": 20592,
+          ".features-gen/features/discord/gateway.feature.spec.js": 41524,
+          ".features-gen/features/scope/order.feature.spec.js": 11044,
+          ".features-gen/features/scope/outage.feature.spec.js": 23993,
+          ".features-gen/features/search/delivery.feature.spec.js": 299067
+        }
+      },
+      {
+        "job": 162666265789,
+        "count": 20,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/backfill/capture.feature.spec.js": 227353,
+          ".features-gen/features/search/lookup.feature.spec.js": 71734,
+          ".features-gen/features/search/switch.feature.spec.js": 265931
+        }
+      }
+    ]
+  }
+]

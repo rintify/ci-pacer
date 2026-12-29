@@ -36,7 +36,7 @@ export function choose(project, ids, originalGroups, samples, maxWorkers) {
     workers,
     observedWorkers,
   });
-  return { reason, gain, plan, workers, source: complete.length ? "main" : "seed" };
+  return { reason, gain, plan, workers, source: complete.length ? "history" : "seed" };
 }
 
 export function partition(inventories, original, samples, maxWorkers) {

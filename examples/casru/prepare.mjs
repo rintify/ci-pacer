@@ -14,7 +14,10 @@ const line =
 const selection = line && JSON.parse(line.slice(10));
 if (selection === "all" || selection?.ui === "all" || selection?.integration === "all") {
   let history = [];
-  if (process.env.GH_TOKEN && process.env.GITHUB_REPOSITORY) {
+  if (process.argv[2] === "--history") {
+    // Offline replay with explicitly supplied, per-job measurements.
+    history = JSON.parse(readFileSync(process.argv[3], "utf8"));
+  } else if (process.env.GH_TOKEN && process.env.GITHUB_REPOSITORY) {
     try {
       const request = api(process.env.GITHUB_REPOSITORY, AbortSignal.timeout(8000));
       history = await recent(request, {
