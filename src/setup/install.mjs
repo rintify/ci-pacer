@@ -9,7 +9,7 @@ import { observationKey } from "../engines/feedback.mjs";
 import { requirements, versions } from "../engines/provision.mjs";
 import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
-import { companionPath, inspect } from "./detect.mjs";
+import { companionPath, inspect, parseCI } from "./detect.mjs";
 import {
   cleanManagedDir,
   commitFiles,
@@ -24,6 +24,7 @@ import {
 import { application, detach, integrate } from "./hooks.mjs";
 import { checkMigration, enginePath, migrate } from "./migration.mjs";
 import { nativePlan, workers } from "./native.mjs";
+import { profiles as pinnedProfiles, recipeFiles, stackInfo } from "./presets.mjs";
 import { speedCache } from "./speed.mjs";
 import { starter } from "./starter.mjs";
 import { timed, trial } from "./trial.mjs";
@@ -245,6 +246,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       ...found,
       installed: state?.version ?? null,
       engines: state?.engines ?? [],
+      actions: state?.actions ?? [],
       checks: project.checks,
       engine: version,
       targets: state?.targets ?? [],
@@ -359,7 +361,13 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     tracked.add(file);
     pending.push(edit(file, source, format(change.text)));
   };
-  const locks = cacheInputs(root, found.locks);
+  const locks = cacheInputs(root, [
+    ...new Set([
+      ...found.locks,
+      ...(managed ? recipeFiles.filter((f) => existsSync(join(root, f))) : []),
+    ]),
+  ]);
+  const profiles = managed ? stackInfo(root, locks) : null;
   const bootstrap = managed && !found.ci.length ? starter(root, project, locks) : null;
   const github = bootstrap ?? companion(found.ci);
   if (github) {
@@ -452,6 +460,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
         ? null
         : integrate(input, item.provider, locks, {
             observe,
+            profiles,
             partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
           });
       if (!parallel && !managed) {
@@ -517,8 +526,28 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       : state?.declined;
     if (declined?.length) next.declined = declined;
     if (fast.size) next.fast = [...fast.values()];
+    const generated = next.starter && bootstrap ? parseCI(bootstrap).data.jobs.checks.steps : [];
+    const setup = next.targets.flatMap((t) =>
+      t.hooks.flatMap((h) => {
+        const key = /^setup-([a-z]+)-v1$/.exec(h.type)?.[1];
+        return key && Object.hasOwn(pinnedProfiles, key)
+          ? [{ file: t.file, uses: pinnedProfiles[key].uses }]
+          : [];
+      }),
+    );
+    const actions = [
+      ...setup,
+      ...generated.flatMap((s) => (s.uses ? [{ file: companionPath, uses: s.uses }] : [])),
+    ];
+    if (actions.length) next.actions = actions;
+    const direct =
+      generated.length && !generated.at(-1).run.startsWith("node .cipacer/run.cjs checks");
+    const need =
+      direct || (setup.length && !project.checks.length && !accelerated.length)
+        ? []
+        : project.engines;
     next.engines = requirements([
-      ...project.engines,
+      ...need,
       ...accelerated
         .map((a) => (a.engine === "turbo" ? project.turboTool : a.engine))
         .filter(Boolean),
@@ -594,7 +623,9 @@ export function installProject(command, options = {}, getRuntime = runtime) {
           })),
         }
       : {}),
-    ...(managed ? { engines: next.engines, checks: project.checks } : {}),
+    ...(managed
+      ? { engines: next.engines, checks: project.checks, actions: next.actions ?? [] }
+      : {}),
     ...(options["benchmark-tests"] ? { trials: [...trials.values()] } : {}),
     targets: next.targets.map((t) => ({ file: t.file, hooks: t.hooks.map((h) => h.type) })),
     updates: JSON.parse(config.replace(/^\uFEFF/u, "")).updates,

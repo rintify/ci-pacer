@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
-import { textFile } from "./files.mjs";
+import { starterCommands } from "./presets.mjs";
 
 export function githubOrigin(root) {
   if (!existsSync(join(root, ".git"))) return false;
@@ -29,11 +29,12 @@ export function githubOrigin(root) {
 export function starter(root, project, locks) {
   const workspace =
     project.npm && project.workspace && project.workspaceTargets?.length && !project.checks.length;
-  if ((!project.checks.length && !workspace) || !githubOrigin(root)) return null;
+  if (!githubOrigin(root)) return null;
   const stacks = new Set(project.checks.map((c) => c.id.split("-")[0]));
   if (workspace) stacks.add("npm");
-  if (stacks.size !== 1) return null;
+  if (stacks.size > 1) return null;
   const [stack] = stacks;
+  let custom;
   const steps = [
     {
       uses: "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
@@ -53,17 +54,16 @@ export function starter(root, project, locks) {
       return null;
     steps[1].with.cache = "npm";
     steps.push({ run: "npm ci" });
-  } else if (stack === "pytest") {
-    if (
-      !locks.includes("requirements.txt") ||
-      !/^pytest(?:[<>=!~ ]|$)/im.test(textFile(root, "requirements.txt"))
-    )
-      return null;
-    steps.push({ run: "python -m pip install -r requirements.txt" });
-  } else if (!["go", "rust"].includes(stack)) return null;
+  } else {
+    custom = starterCommands(root, project, locks, stack);
+    if (!custom) return null;
+    steps.push(...custom.steps);
+  }
   steps.push({
     name: "Run detected checks",
-    run: `node .cipacer/run.cjs checks${workspace ? project.workspaceTargets.map((t) => ` --target ${t}`).join("") : ""}`,
+    run:
+      custom?.run ??
+      `node .cipacer/run.cjs checks${workspace ? project.workspaceTargets.map((t) => ` --target ${t}`).join("") : ""}`,
   });
   return stringify(
     {
@@ -74,7 +74,9 @@ export function starter(root, project, locks) {
         group: `ci-pacer-checks-\${{ github.event.pull_request.number || github.ref }}`,
         "cancel-in-progress": `\${{ github.event_name == 'pull_request' }}`,
       },
-      jobs: { checks: { "runs-on": "ubuntu-latest", "timeout-minutes": 30, steps } },
+      jobs: {
+        checks: { "runs-on": custom?.runner ?? "ubuntu-latest", "timeout-minutes": 30, steps },
+      },
     },
     { lineWidth: 0 },
   );

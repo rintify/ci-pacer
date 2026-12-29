@@ -4,10 +4,13 @@ import { check } from "../balance.mjs";
 import { parseCI } from "./detect.mjs";
 import { removeNative } from "./native.mjs";
 import { removeSpeed } from "./speed.mjs";
+import { actionHooks, toolSteps } from "./tool-steps.mjs";
 
 const command =
   "(command -v node >/dev/null 2>&1 && test -f .cipacer/run.cjs && node .cipacer/run.cjs ci) || true";
 const cacheHooks = {
+  ...actionHooks,
+  "cache-dotnet": "cache: true",
   "cache-npm": "cache: npm",
   "cache-pnpm": "cache: pnpm",
   "cache-yarn": "cache: yarn",
@@ -216,7 +219,7 @@ function caches(source, doc, data, locks) {
         .filter((s) => !s?.if)
         .map((s) => s?.run?.trim() ?? "");
       let manager;
-      if (/^actions\/setup-node@(?:v[4-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses)) {
+      if (/^actions\/setup-node@(?:v[4-7](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses)) {
         const nodeLocks = locks.filter((l) =>
           ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"].includes(l),
         );
@@ -240,13 +243,13 @@ function caches(source, doc, data, locks) {
           manager = "pnpm";
       }
       if (
-        /^actions\/setup-python@(?:v[5-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
+        /^actions\/setup-python@(?:v[5-7](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
         locks.includes("requirements.txt") &&
         rest.some((s) => /^(?:python -m )?pip install -r requirements\.txt$/u.test(s))
       )
         manager = "pip";
       if (
-        /^actions\/setup-java@(?:v[4-5](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
+        /^actions\/setup-java@(?:v[4-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
         locks.includes("pom.xml") &&
         !source.includes("maven.repo.local") &&
         rest.some((s) =>
@@ -257,7 +260,7 @@ function caches(source, doc, data, locks) {
       )
         manager = "maven";
       if (
-        /^actions\/setup-java@(?:v[4-5](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
+        /^actions\/setup-java@(?:v[4-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
         locks.some((l) => l === "build.gradle" || l === "build.gradle.kts") &&
         !locks.includes("pom.xml") &&
         !/GRADLE_USER_HOME|gradle\/(?:actions|gradle-build-action)|setup-gradle/iu.test(source) &&
@@ -268,6 +271,13 @@ function caches(source, doc, data, locks) {
         )
       )
         manager = "gradle";
+      if (
+        /^actions\/setup-dotnet@(?:v[4-6](?:\.\d+){0,2}|[a-f0-9]{40})$/.test(step.uses) &&
+        locks.includes("packages.lock.json") &&
+        !source.includes("NUGET_PACKAGES") &&
+        rest.some((cmd) => /^dotnet (?:restore|test|build)(?: --[\w-]+)*$/.test(cmd))
+      )
+        manager = "dotnet";
       if (!manager) continue;
       const entry = insert(
         source,
@@ -276,7 +286,7 @@ function caches(source, doc, data, locks) {
         edits.length,
       );
       if (!entry) continue;
-      step.with.cache = manager;
+      step.with.cache = manager === "dotnet" ? true : manager;
       edits.push(entry);
       break;
     }
@@ -471,7 +481,12 @@ function portable(source, doc, data, provider, locks, observe, partial) {
 
 // Only splice at YAML node boundaries. Compare the parsed result against the
 // original structure with the intended addition. All unrelated bytes survive.
-export function integrate(source, provider, locks = [], { observe = false, partial = false } = {}) {
+export function integrate(
+  source,
+  provider,
+  locks = [],
+  { observe = false, partial = false, profiles } = {},
+) {
   if (
     source.includes("# ci-pacer:") ||
     source.includes("\u0000") ||
@@ -489,7 +504,7 @@ export function integrate(source, provider, locks = [], { observe = false, parti
   if (shared) return null;
   const edits =
     provider === "github"
-      ? caches(source, doc, data, locks)
+      ? [...caches(source, doc, data, locks), ...toolSteps(source, doc, data, profiles, snippet)]
       : portable(source, doc, data, provider, locks, observe, partial);
   if (!edits.length) return null;
   let text = source;

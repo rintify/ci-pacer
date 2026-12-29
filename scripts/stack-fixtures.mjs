@@ -1,0 +1,131 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { check } from "../src/balance.mjs";
+
+const read = (path) =>
+  readFileSync(new URL(`../examples/stacks/${path}`, import.meta.url), "utf8").replaceAll(
+    "\r\n",
+    "\n",
+  );
+const js = (manager) =>
+  JSON.stringify({
+    name: "pacer-sample",
+    private: true,
+    packageManager: manager,
+    scripts: { test: "node verify.cjs" },
+  });
+const jsTest = 'require("node:assert/strict").equal(2+2,4);console.log("Verified JS check");\n';
+export const samples = {
+  uv: {
+    "pyproject.toml": read("python/pyproject.toml"),
+    "uv.lock": read("python/uv.lock"),
+    "tests/test_one.py": "def test_one(): assert 6 * 7 == 42\n",
+    "tests/test_two.py": "def test_two(): assert 'ci'.upper() == 'CI'\n",
+  },
+  go: {
+    "go.mod": "module example.invalid/ci\n\ngo 1.25.0\n",
+    "go.sum": "",
+    "sample_test.go":
+      'package sample\nimport "testing"\nfunc TestAddition(t *testing.T) { if 2+2!=4 { t.Fatal("addition") } }\n',
+  },
+  rust: {
+    "Cargo.toml": read("rust/Cargo.toml"),
+    "Cargo.lock": read("rust/Cargo.lock"),
+    "src/lib.rs": '#[test]\nfn number() { assert_eq!(itoa::Buffer::new().format(42), "42"); }\n',
+  },
+  pnpm: {
+    "package.json": js("pnpm@10.24.0"),
+    "pnpm-lock.yaml":
+      "lockfileVersion: '9.0'\nsettings:\n  autoInstallPeers: true\n  excludeLinksFromLockfile: false\nimporters:\n  .: {}\n",
+    "verify.cjs": jsTest,
+  },
+  yarn: {
+    "package.json": js("yarn@1.22.22"),
+    "yarn.lock": "# yarn lockfile v1\n",
+    "verify.cjs": jsTest,
+  },
+  bun: {
+    "package.json": js("bun@1.3.0"),
+    "bun.lock": '{"lockfileVersion":1,"workspaces":{"":{"name":"pacer-sample"}},"packages":{}}\n',
+    "verify.cjs": jsTest,
+  },
+  ruby: {
+    ".ruby-version": "3.3.6\n",
+    Gemfile: 'source "https://rubygems.org"\ngem "rake", "13.2.1"\n',
+    "Gemfile.lock":
+      "GEM\n  remote: https://rubygems.org/\n  specs:\n    rake (13.2.1)\n\nPLATFORMS\n  ruby\n  x86_64-linux\n\nDEPENDENCIES\n  rake (= 13.2.1)\n\nBUNDLED WITH\n   2.5.23\n",
+    Rakefile: 'task :test do\n  raise "sum" unless 2+2==4\n  puts "Verified Ruby check"\nend\n',
+  },
+  cmake: {
+    "CMakeLists.txt":
+      "cmake_minimum_required(VERSION 3.16)\nproject(PacerCheck C)\nenable_testing()\nadd_executable(verify verify.c)\nadd_test(NAME arithmetic COMMAND verify)\n",
+    "verify.c": "int main(void) { return 2 + 2 != 4; }\n",
+  },
+  maven: {
+    ".java-version": "21\n",
+    "pom.xml": `<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>sample</groupId><artifactId>ci-pacer</artifactId><version>1.0</version>
+  <properties><maven.compiler.source>17</maven.compiler.source><maven.compiler.target>17</maven.compiler.target></properties>
+  <dependencies><dependency><groupId>junit</groupId><artifactId>junit</artifactId><version>4.13.2</version><scope>test</scope></dependency></dependencies>
+</project>
+`,
+    "src/test/java/ExampleTest.java":
+      "import org.junit.Test;\nimport static org.junit.Assert.assertEquals;\npublic class ExampleTest { @Test public void add() { assertEquals(4, 2 + 2); } }\n",
+  },
+  mise: { "mise.toml": '[tasks.ci]\nrun = "node verify.cjs"\n', "verify.cjs": jsTest },
+  dotnet: {
+    "global.json": '{"sdk":{"version":"8.0.100"}}',
+    "packages.lock.json": '{"version":1,"dependencies":{"net8.0":{}}}',
+    "sample.csproj":
+      '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>',
+  },
+  dart: {
+    "pubspec.yaml": "name: sample\ndev_dependencies:\n  test: any\n",
+    "pubspec.lock": "packages: {}\n",
+  },
+  deno: {
+    "deno.json": "{}\n",
+    ".deno-version": "v2.5.6\n",
+    "deno.lock": '{"version":"5","specifiers":{},"jsr":{},"npm":{}}\n',
+    "example_test.ts": 'Deno.test("addition", () => { if (2+2 !== 4) throw Error("addition") })\n',
+  },
+  beam: {
+    "mix.exs":
+      'defmodule Sample.MixProject do\n  use Mix.Project\n  def project, do: [app: :sample, version: "0.1.0"]\nend\n',
+    "mix.lock": "%{}\n",
+    ".tool-versions": "erlang 27.3.4\nelixir 1.18.4-otp-27\n",
+    "test/test_helper.exs": "ExUnit.start()\n",
+    "test/add_test.exs":
+      'defmodule AddTest do\n use ExUnit.Case\n test "add", do: assert(2+2==4)\nend\n',
+  },
+  php: {
+    ".php-version": "8.3\n",
+    "composer.json": '{"scripts":{"test":"php verify.php"}}',
+    "composer.lock": '{"packages":[],"packages-dev":[]}\n',
+    "verify.php": "<?php exit(2+2 == 4 ? 0 : 1);\n",
+  },
+  gradle: {
+    ".java-version": "21\n",
+    "build.gradle": "plugins { id 'java' }\n",
+    gradlew: '#!/bin/sh\nexec gradle "$@"\n',
+    "gradle/wrapper/gradle-wrapper.properties":
+      "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip\n",
+  },
+};
+
+export function createSample(root, id) {
+  check(Object.hasOwn(samples, id), "Unknown language sample");
+  check(!existsSync(join(root, ".git")), "Language samples require an isolated directory");
+  const files = samples[id];
+  for (const [name, text] of Object.entries(files)) {
+    const path = join(root, name);
+    mkdirSync(dirname(path), { recursive: true });
+    writeFileSync(path, text, { flag: "wx", mode: name === "gradlew" ? 0o755 : 0o644 });
+  }
+  const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
+  git("init", "-q");
+  git("remote", "add", "origin", "https://github.com/example/sample.git");
+  git("add", "-f", "--", ...Object.keys(files));
+}
