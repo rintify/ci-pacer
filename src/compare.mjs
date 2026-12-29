@@ -14,13 +14,36 @@ function caseIds(log) {
   }
   return names;
 }
-async function measure(get, id, prefix) {
+function suites(jobs, prefix, only) {
+  const matrix = new Map(),
+    counts = new Map();
+  for (const job of jobs) {
+    if (!job.name.startsWith(`${prefix} (`) || !job.name.endsWith(")")) continue;
+    const suite = job.name.slice(prefix.length + 2, -1);
+    const match = suite.match(/^(.+)-([0-9]+)\/([0-9]+)$/u);
+    if (!match || (only && !only.includes(suite))) continue;
+    const [, group, i, n] = match;
+    check(
+      !matrix.has(suite) &&
+        Number(i) > 0 &&
+        Number(i) <= Number(n) &&
+        Number(n) <= 256 &&
+        suite === `${group}-${Number(i)}/${Number(n)}`,
+      "Invalid matrix suite",
+    );
+    check(!counts.has(group) || counts.get(group) === Number(n), "Inconsistent matrix");
+    counts.set(group, Number(n));
+    matrix.set(suite, job);
+  }
+  const expected = only?.length ?? [...counts.values()].reduce((x, y) => x + y, 0);
+  check(matrix.size === expected && expected > 0, "Missing or duplicate matrix suite");
+  return [...matrix.values()];
+}
+async function measure(get, id, prefix, only) {
   check(/^\d+$/u.test(String(id)), "Invalid run ID");
   const data = JSON.parse(await get(`runs/${id}/jobs?per_page=100`));
   check(data.jobs.length === data.total_count, "Comparison requires a single page of jobs");
-  const jobs = data.jobs.filter(
-    (j) => j.name.startsWith(`${prefix} (`) && /-\d+\/\d+\)$/u.test(j.name),
-  );
+  const jobs = suites(data.jobs, prefix, only);
   check(
     jobs.length > 0 &&
       jobs.length <= 64 &&
@@ -60,12 +83,14 @@ async function measure(get, id, prefix) {
     jobs: metrics.sort((a, b) => a.name.localeCompare(b.name)),
   };
 }
-export async function compare(get, { before, after, job = "validate" }) {
-  const a = await measure(get, before, job);
-  const b = await measure(get, after, job);
+export async function compare(get, { before, after, job = "validate", suite }) {
+  check(suite === undefined || Array.isArray(suite), "Expected named suites");
+  const a = await measure(get, before, job, suite);
+  const b = await measure(get, after, job, suite);
   check(a.caseSet === b.caseSet, "Different test inventories. No speedup reported.");
   const pct = (key) => Math.round((1 - b[key] / a[key]) * 1000) / 10;
   return {
+    scope: suite ?? "all numbered matrix jobs",
     before: a,
     after: b,
     wallSavedPercent: pct("spanMs"),

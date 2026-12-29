@@ -20,3 +20,24 @@ test("holdouts are scored with measured costs, never used for fitting their own 
   assert.equal(stats.medianSavedPercent, 0);
   assert.throws(() => replay([first], ["ui"], 1));
 });
+
+test("exclude overlapping runs and score the unchanged plan when a policy declines", () => {
+  const history = [0, 1, 2].map((i) => ({
+    run: i,
+    start: new Date(10000 * i).toISOString(),
+    end: new Date(i === 1 ? 40000 : 10000 * i + 5000).toISOString(),
+    ui: [
+      { ms: 17, costs: { x: 11, y: 5 } },
+      { ms: 8, costs: { z: 6 } },
+    ],
+  }));
+  const stats = replay(history, ["ui"], 2, ({ history: earlier }) => {
+    assert.deepEqual(
+      earlier.map((r) => r.run),
+      [0],
+    );
+    return { plan: null, reason: "unchanged" };
+  });
+  assert.equal(stats.rows[0].savedPercent, 0);
+  assert.equal(stats.rows[0].decisions.ui, "unchanged");
+});

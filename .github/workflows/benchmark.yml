@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [balanced, baseline, list, changed-ui]
+        options: [balanced, baseline, list, changed-ui, search-volume]
         default: list
         required: true
 permissions:
@@ -16,6 +16,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       pacer: ${{ steps.plan.outputs.pacer }}
+      suites: ${{ steps.plan.outputs.suites }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -31,7 +32,17 @@ jobs:
           node-version-file: app/.node-version
           package-manager-cache: false
       - id: plan
+        env:
+          MODE: ${{ inputs.mode }}
         run: |
+          case "$MODE" in
+            list) suites='["inventory"]' ;;
+            changed-ui) suites='["inventory","ui-1/3","ui-3/3"]' ;;
+            search-volume) suites='["ui-2/3"]' ;;
+            baseline|balanced) suites='["inventory","ui-1/3","ui-2/3","ui-3/3","integration-1/2","integration-2/2"]' ;;
+            *) exit 1 ;;
+          esac
+          echo "suites=$suites" >> "$GITHUB_OUTPUT"
           node examples/casru/install.mjs app --apply
           cd app
           echo 'selection="all"' >> "$GITHUB_OUTPUT"
@@ -44,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.mode == 'list' && '["inventory"]' || inputs.mode == 'changed-ui' && '["inventory","ui-1/3","ui-3/3"]' || '["inventory","ui-1/3","ui-2/3","ui-3/3","integration-1/2","integration-2/2"]') }}
+        suite: ${{ fromJSON(needs.plan.outputs.suites) }}
     defaults:
       run:
         working-directory: app
@@ -82,6 +93,19 @@ jobs:
           git add .github/ci-pacer .github/workflows/pr.yml tools/ci.ts
           pnpm check:base
           pnpm test:bdd
+      - name: Isolate the disposable search volume for a diagnostic run
+        if: inputs.mode == 'search-volume'
+        run: |
+          cat >> compose.coverage.yaml <<'EOF'
+
+          volumes:
+            search-data:
+              driver: local
+              driver_opts:
+                type: tmpfs
+                device: tmpfs
+                o: "size=512m,uid=1000,gid=1000"
+          EOF
       - name: Run the selected suite with container coverage
         if: matrix.suite != 'inventory'
         env:
@@ -89,6 +113,6 @@ jobs:
         run: |
           test -n "$CI_PACER"
           if [ "$MODE" = baseline ]; then unset CI_PACER; fi
-          GITHUB_EVENT_NAME=push node tools/ci.ts
+          GITHUB_EVENT_NAME=push node ../bin/pacer.mjs profile -- node tools/ci.ts
           sudo chmod -R a+rX coverage/raw
           node tools/record.ts pack "$SUITE"

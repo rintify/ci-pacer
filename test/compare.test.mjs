@@ -30,4 +30,18 @@ test("comparison needs successful matching tests, distinguishes work from elapse
   assert.equal(data.wallSavedPercent, 25);
   assert.equal(data.jobTimeSavedPercent, 0);
   await assert.rejects(compare(get, { before: 1, after: 3 }), /Different test/);
+  const partial = { before: 1, after: 2, suite: ["ui-2/2"] };
+  const result = await compare(get, partial);
+  assert.deepEqual(result.scope, partial.suite);
+  assert.equal(result.before.cases, 1);
+  await assert.rejects(compare(get, { ...partial, suite: ["ui-2/2", "ui-2/2"] }), /duplicate/);
+  await assert.rejects(compare(get, { ...partial, suite: ["ui-3/3"] }), /Missing/);
+  const missing = async (path) => {
+    if (!path.startsWith("runs/")) return get(path);
+    const { jobs } = JSON.parse(await get(path));
+    return JSON.stringify({ total_count: 1, jobs: jobs.slice(1) });
+  };
+  await assert.rejects(compare(missing, { before: 1, after: 2 }), /Missing/);
+  const failed = async (path) => (await get(path)).replace("success", "failure");
+  await assert.rejects(compare(failed, { before: 1, after: 2 }), /successful/);
 });

@@ -96,6 +96,26 @@ test("invalid invocation cannot silently produce a successful check", (t) => {
   assert.equal(run("run", ...args, "--plan", "p", "--lane", "1", "--", process.execPath).status, 1);
 });
 
+test("profile preserves failure and does not retain commands or their output", (t) => {
+  const { get, run } = sandbox(t);
+  const result = run(
+    "profile",
+    "--out",
+    "data",
+    "--",
+    process.execPath,
+    "-e",
+    "console.log('private-example'); process.exit(13)",
+  );
+  assert.equal(result.status, 13, result.stderr);
+  assert.match(result.stdout, /private-example/);
+  assert.doesNotMatch(get("data"), /private-example/);
+  const report = JSON.parse(get("data"));
+  assert.equal(report.exitCode, 13);
+  assert.ok(report.samples >= 2 && report.totalMemoryMiB > 0 && report.peakDiskUsedPercent <= 100);
+  assert.equal(run("profile", "--interval-ms", "0", "--", process.execPath, "-v").status, 1);
+});
+
 test("reporter exports timings per file and only the last passing retry", (t) => {
   const { cwd, get, good } = sandbox(t);
   const reporter = new Reporter({ outputFile: join(cwd, "report") });

@@ -11,13 +11,15 @@ import { api, recent } from "./github.mjs";
 import { matrixJob, train } from "./history.mjs";
 import { changes, impact, shadow } from "./impact.mjs";
 import { parseList } from "./playwright.mjs";
+import { profile } from "./profile.mjs";
 import { tracedImpact } from "./trace.mjs";
 
 const help = [
   "CI Pacer · Node 22.14+",
+  "profile [--path .] [--interval-ms 2000] [--out report.json] -- command ...",
   "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
   "Plan option: --solo ID reserves a dedicated worker for one item (repeatable).",
-  "compare --repo owner/repo --before runID --after runID [--job validate] (Playwright list)",
+  "compare --repo owner/repo --before runID --after runID [--job validate] [--suite ui-1/3 ...] (Playwright list)",
   "Self-tuning: plan --auto ci.yml --job test [--repo owner/repo] [--branch main] reads run --each --emit or learn --emit logs.",
   "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name] [--branch main] [--limit 10]",
   "plan    --input ids.json | --glob 'tests/**'  --shards N [--times file] [--target-ms N] [--startup-ms N] [--github]",
@@ -31,7 +33,8 @@ const help = [
 ].join("\n");
 const common = ["input", "glob"];
 const commands = {
-  compare: ["repo", "before", "after", "job"],
+  profile: ["path", "interval-ms"],
+  compare: ["repo", "before", "after", "job", "suite"],
   analyze: ["repo", "workflow", "event", "limit", "gate", "branch"],
   plan: [
     ...common,
@@ -64,7 +67,7 @@ function parse(argv) {
         type: ["github", "each", "playwright", "enforce", "emit"].includes(k)
           ? "boolean"
           : "string",
-        multiple: ["glob", "times", "junit", "log", "map", "solo"].includes(k),
+        multiple: ["glob", "times", "junit", "log", "map", "solo", "suite"].includes(k),
       },
     ]),
   );
@@ -80,8 +83,8 @@ function parse(argv) {
     used.add(token.name);
   }
   check(
-    ["run", "local"].includes(cmd) ? split >= 0 && split < rest.length - 1 : split < 0,
-    "run and local require -- command ...",
+    ["run", "local", "profile"].includes(cmd) ? split >= 0 && split < rest.length - 1 : split < 0,
+    "run, local and profile require -- command ...",
   );
   return [cmd, values, rest.slice(split + 1)];
 }
@@ -148,7 +151,10 @@ export async function main(argv) {
     for (const path of o.junit) reports.push(junit(read(path), o.key));
   }
   let result;
-  if (cmd === "compare") {
+  if (cmd === "profile") {
+    result = await profile(command, { path: o.path, interval: Number(o["interval-ms"] ?? 2000) });
+    process.exitCode = result.exitCode;
+  } else if (cmd === "compare") {
     result = await compare(api(o.repo, AbortSignal.timeout(90000)), o);
   } else if (cmd === "analyze") {
     const runs = await workflowRuns(api(o.repo, AbortSignal.timeout(90000)), {

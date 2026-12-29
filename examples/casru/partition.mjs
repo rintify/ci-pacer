@@ -18,6 +18,27 @@ export function inventory(root, project) {
     .sort();
 }
 
+export function choose(project, ids, originalGroups, samples, maxWorkers) {
+  const shards = pools[project];
+  const workers = Math.min(maxWorkers, project === "ui" ? 1 : 2);
+  const complete = samples.filter(
+    (s) =>
+      s[project]?.length === shards &&
+      s[project].every((j) => j.workers === workers) &&
+      ids.every((id) => s[project].some((j) => Object.hasOwn(j.costs, id))),
+  );
+  const times = complete.length ? train(complete, project) : seed[project];
+  const observedWorkers = complete.length ? workers : project === "ui" ? 1 : 2;
+  // Changing the search flag tears down the entire reusable UI fixture.
+  const solo = ids.filter((id) => project === "ui" && id.endsWith("/web/search.feature.spec.js"));
+  const { reason, gain, plan } = propose(ids, originalGroups, times, {
+    solo,
+    workers,
+    observedWorkers,
+  });
+  return { reason, gain, plan, workers, source: complete.length ? "main" : "seed" };
+}
+
 export function partition(inventories, original, samples, maxWorkers) {
   const patterns = { ...original },
     decisions = {};
@@ -33,23 +54,8 @@ export function partition(inventories, original, samples, maxWorkers) {
       const re = new RegExp(original[name], "i");
       return ids.filter((id) => re.test(`/${id}`));
     });
-    const workers = Math.min(maxWorkers, project === "ui" ? 1 : 2);
-    const complete = samples.filter(
-      (s) =>
-        s[project]?.length === shards &&
-        s[project].every((j) => j.workers === workers) &&
-        ids.every((id) => s[project].some((j) => Object.hasOwn(j.costs, id))),
-    );
-    const times = complete.length ? train(complete, project) : seed[project];
-    const observedWorkers = complete.length ? workers : project === "ui" ? 1 : 2;
-    // Changing the search flag tears down the entire reusable UI fixture.
-    const solo = ids.filter((id) => project === "ui" && id.endsWith("/web/search.feature.spec.js"));
-    const { reason, gain, plan } = propose(ids, originalGroups, times, {
-      solo,
-      workers,
-      observedWorkers,
-    });
-    decisions[project] = { reason, gain, workers, source: complete.length ? "main" : "seed" };
+    const { plan, ...decision } = choose(project, ids, originalGroups, samples, maxWorkers);
+    decisions[project] = decision;
     if (plan) {
       const chosen = filters(plan.lanes);
       names.forEach((name, i) => {
