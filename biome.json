@@ -1,0 +1,13 @@
+{
+  "formatter": { "enabled": true, "indentStyle": "space", "lineWidth": 100 },
+  "linter": { "enabled": true, "rules": { "preset": "recommended" } },
+  "files": {
+    "includes": [
+      "**",
+      "!package-lock.json",
+      "!examples/casru/samples.json",
+      "!**/node_modules",
+      "!**/.ci-pacer"
+    ]
+  }
+}

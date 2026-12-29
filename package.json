@@ -4,8 +4,27 @@
   "private": true,
   "description": "Balance CI from historical timings without dropping tests",
   "type": "module",
-  "bin": { "ci-pacer": "bin/pacer.mjs" },
-  "exports": { ".": "./src/index.mjs", "./reporter": "./src/reporter.mjs" },
-  "engines": { "node": ">=22.14" },
-  "scripts": { "test": "node --test", "demo": "node examples/demo.mjs" }
+  "bin": {
+    "ci-pacer": "bin/pacer.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./reporter": "./src/reporter.mjs",
+    "./junit": "./src/junit.mjs"
+  },
+  "engines": {
+    "node": ">=22.14"
+  },
+  "scripts": {
+    "test": "node --test",
+    "demo": "node examples/demo.mjs",
+    "lint": "biome check . --reporter=summary",
+    "replay": "node scripts/replay.mjs"
+  },
+  "dependencies": {
+    "sax": "2.0.1"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11"
+  }
 }

@@ -20,4 +20,15 @@ jobs:
         with:
           node-version: ${{ matrix.node }}
           package-manager-cache: false
-      - run: node --test
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - id: plan
+        uses: ./
+        with:
+          glob: 'test/*.test.mjs'
+          shards: '1'
+      - name: Verify the plan and execute the full test suite
+        env:
+          CI_PACER_PLAN: ${{ steps.plan.outputs.plan }}
+        run: node bin/pacer.mjs run --glob 'test/*.test.mjs' --lane 1 -- node --test
+      - run: npm run replay

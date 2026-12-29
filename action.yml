@@ -1,0 +1,29 @@
+name: CI Pacer
+description: Plan balanced CI lanes from an independent inventory and optional timing samples
+inputs:
+  glob:
+    description: One repository-relative Git glob, mutually exclusive with input
+    required: false
+  input:
+    description: Path to a JSON task ID array
+    required: false
+  times:
+    description: File with milliseconds per item, one path per line. Missing cache files are cold starts.
+    required: false
+  shards:
+    description: Maximum number of workers
+    required: true
+  startup-ms:
+    description: Estimated startup cost per worker in milliseconds
+    default: "0"
+  target-ms:
+    description: Use fewer workers when the estimated lane duration stays below this target
+    required: false
+outputs:
+  matrix:
+    description: JSON matrix with a single numeric lane parameter
+  plan:
+    description: Encoded plan for CI_PACER_PLAN
+runs:
+  using: node24
+  main: bin/action.mjs

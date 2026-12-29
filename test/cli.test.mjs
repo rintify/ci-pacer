@@ -1,0 +1,110 @@
+import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import test from "node:test";
+import { fileURLToPath } from "node:url";
+import Reporter from "../src/reporter.mjs";
+
+const bin = fileURLToPath(new URL("../bin/pacer.mjs", import.meta.url));
+function sandbox(t) {
+  const cwd = mkdtempSync(join(tmpdir(), "pacer-cli-"));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
+  const env = { ...process.env, GITHUB_OUTPUT: join(cwd, "out") };
+  delete env.CI_PACER_PLAN;
+  const run = (...args) =>
+    spawnSync(process.execPath, [bin, ...args], { env, cwd, encoding: "utf8" });
+  function good(...args) {
+    const r = run(...args);
+    assert.equal(r.status, 0, r.stderr);
+    return r.stdout;
+  }
+  const put = (file, value) => writeFileSync(join(cwd, file), JSON.stringify(value));
+  const get = (file) => readFileSync(join(cwd, file), "utf8");
+  return { cwd, run, good, put, get, env };
+}
+
+test("matrix transport, literal arguments, records and stale-plan detection", (t) => {
+  const { put, good, get, env, run } = sandbox(t);
+  const ids = ["a path", "a; echo oops", "日本語", "x+y$"];
+  put("items.json", ids);
+  put("times.json", Object.fromEntries(ids.map((id, i) => [id, (i + 1) * 10])));
+  const input = ["--input", "items.json"];
+  good(
+    "plan",
+    ...input,
+    "--shards",
+    "2",
+    "--times",
+    "times.json",
+    "--out",
+    "plan.json",
+    "--github",
+  );
+  assert.deepEqual(JSON.parse(good("verify", ...input, "--plan", "plan.json")), {
+    ok: true,
+    items: 4,
+    lanes: 2,
+  });
+  const [matrix, plan] = get("out").trim().split("\n");
+  env.CI_PACER_PLAN = plan.slice(5);
+  assert.equal(JSON.parse(matrix.slice(7)).include.length, 2);
+  const all = [];
+  for (const lane of ["1", "2"]) {
+    const file = `lane${lane}.json`;
+    good(
+      "run",
+      ...input,
+      "--lane",
+      lane,
+      "--record",
+      file,
+      "--each",
+      "--",
+      process.execPath,
+      "-e",
+      "require('fs').appendFileSync('literal',JSON.stringify(process.argv.slice(1))+'\\n')",
+    );
+    all.push(...Object.keys(JSON.parse(get(file))));
+  }
+  assert.deepEqual(all.sort(), ids.sort());
+  assert.deepEqual(
+    get("literal")
+      .trim()
+      .split("\n")
+      .flatMap((row) => JSON.parse(row))
+      .sort(),
+    ids,
+  );
+  assert.equal(
+    run("run", ...input, "--lane", "1", "--", process.execPath, "-e", "process.exit(7)").status,
+    7,
+  );
+  assert.equal(run("run", ...input, "--lane", "3", "--", process.execPath).status, 1);
+  put("items.json", [...ids, "new"]);
+  assert.equal(run("verify", ...input).status, 1);
+});
+
+test("invalid invocation cannot silently produce a successful check", (t) => {
+  const { put, run } = sandbox(t);
+  put("ids", ["--help"]);
+  const args = ["--input", "ids"];
+  assert.equal(run("plan", ...args, "--shards", "0").status, 1);
+  assert.equal(run("plan", ...args, "--shards", "1", "--shards", "2").status, 1);
+  assert.equal(run("plan", ...args, "--shards", "1", "--out", "p").status, 0);
+  assert.equal(run("run", ...args, "--plan", "p", "--lane", "1", "--", process.execPath).status, 1);
+});
+
+test("reporter exports timings per file and only the last passing retry", (t) => {
+  const { cwd, get, good } = sandbox(t);
+  const reporter = new Reporter({ outputFile: join(cwd, "report") });
+  const info = { location: { file: join(process.cwd(), "my.spec.ts") }, id: "t1" };
+  reporter.onTestEnd(info, { status: "passed", duration: 123 });
+  reporter.onTestEnd(info, { status: "passed", duration: 50 });
+  reporter.onTestEnd({ ...info, id: "t2" }, { status: "passed", duration: 21 });
+  reporter.onEnd({ status: "passed" });
+  assert.deepEqual(JSON.parse(good("learn", "--times", "report")), { "my.spec.ts": 71 });
+  reporter.onEnd({ status: "failed" });
+  assert.deepEqual(JSON.parse(get("report")), {});
+});
