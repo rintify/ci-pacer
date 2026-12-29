@@ -46,6 +46,26 @@ function fixture(t, files) {
       })),
   };
 }
+test("setup adopts newly eligible actions in a managed job without touching local edits", (t) => {
+  const source = flow("uv sync --frozen").replace(
+    " # original",
+    " # original\n      - run: pytest -q",
+  );
+  const f = fixture(t, { [file]: source, "pyproject.toml": "[project]\nname='sample'\n" });
+  assert.equal(f.run().accelerated.length, 1);
+  assert.doesNotMatch(f.read(file), /astral-sh/);
+  const commented = "# Keep my changes\n";
+  f.write(file, commented + f.read(file));
+  f.write("uv.lock", "version = 1\n");
+  const r = f.run();
+  assert.ok(r.actions.some((a) => a.uses.startsWith("astral-sh/setup-uv@")));
+  assert.equal(r.accelerated.length, 1);
+  assert.equal(f.read(file).match(/astral-sh\/setup-uv@/g).length, 1);
+  assert.equal(f.read(file).match(/CI Pacer timings/g).length, 1);
+  assert.deepEqual(f.run().changes, []);
+  f.run("uninstall");
+  assert.equal(f.read(file), commented + source);
+});
 test("tool pins have verified URLs, platform coverage and immutable hashes", () => {
   assert.equal(Object.keys(tools.moon.platforms).length, 7);
   assert.equal(Object.keys(tools.turbo.platforms).length, 6);

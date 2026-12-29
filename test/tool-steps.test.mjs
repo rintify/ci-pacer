@@ -20,6 +20,7 @@ const inputs = {
   mise: "mise run ci",
   dart: "dart pub get",
   beam: "mix test",
+  php: "composer install --prefer-dist --no-interaction",
 };
 const flow = (cmd) => `name: Test
 on: push

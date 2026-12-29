@@ -1,7 +1,7 @@
 # CI Pacer が導入する実行ツール
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.6.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
 ```
 
 プロジェクトに高速化用パッケージを追加する作業は不要です。Node.js 22.14以降と npm がある環境で実行します。`setup` が CI 定義とマニフェストを読み、使うツールを選んで取得します。実際のジョブが別のマシンで始まるときも必要なツールを取得します。アプリ自体の開発環境や依存関係は従来の手順で準備します。
@@ -20,7 +20,7 @@ npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.6.0/ci-pacer.
 - [対象の12種類のCI](native.md) で、引数と呼び出し方を識別できる短い記述だけを書き換えます。複数行シェル、任意の変数展開、既存の並列指定、独自の実行条件、シークレットや公開処理を含む定義などは対象外です。
 - pytest の `addopts`、プロジェクト自身の Turbo や Nx の設定を上書きしません。`turbo.json` などがある場合はその依存関係を使います。CASru の固定版 Turbo 2.11.17 にも対応し、プロジェクトに別の版が固定されている場合はそのローカル版を尊重します。pytest-xdist は、元の Python に適合する版があればその指定を尊重します。未導入なら純 Python の wheel を検査プロセスの `PYTHONPATH` にだけ追加します。
 - 並列化すると実行順が変わります。DB、ポート、ファイルを共有するテストでは競合することがあります。事前に確認するには `setup --dry-run`、診断だけなら初回に `setup --observe-only` を使います。信頼できる環境でテスト単位の一致と速度を確認するには [実測による選択](native.md) を使えます。
-- GitHub の origin を確認でき、既存 CI がなく、npm、pytest、Go、Rust の単一構成で検査を認識した場合は `.github/workflows/ci-pacer.yml` に検査ジョブを作ります。npm と pytest は追跡済みの依存ファイルも確認します。`packages/*` のような npm ワークスペースでは子パッケージの検査も検出します。新規ジョブは読み取り権限で push、PR、手動起動に反応します。他の構成では不明な CI を追加しません。
+- GitHub の origin があり、既存 CI がない場合、追跡済みの依存ファイルとコマンドがそろった単一構成に `.github/workflows/ci-pacer.yml` を作ります。[構成ごとの導入条件](stacks.md) を確認できます。新規ジョブは読み取り権限で push、PR、手動起動に反応します。
 - 実行時にツールが取得できない場合や、Turborepo と npm の対象が一致しない場合は、起動前に元のコマンドに戻します。ジョブに Node がない場合も元の行を実行します。`CI_PACER_DISABLED=1` または `.cipacer/config.json` の `enabled: false` で管理された呼び出しを元の実行方法に戻せます。既存ファイルへの変更を取り消すには `node .cipacer/run.cjs uninstall` を使います。
 
 ## 実行時間からの自動選択

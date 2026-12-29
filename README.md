@@ -5,12 +5,14 @@
 Node.js 22.14以降とnpmがある環境で、対象リポジトリのルートから実行します。GitHubへのログイン、npmへのログイン、グローバルインストールは不要です。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.6.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
 ```
 
-URLの `v1.6.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
+URLの `v1.7.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
 
 `setup` は検査に合わせて **Nx、Turborepo、moon、pytest-xdist と execnet** をリポジトリ外へ自動導入します。実行するマシンでも不足分を取得します。適用したコマンドは `accelerated`、選んだツールと取得状況は `engines` に表示します。[対応条件と自動実行の例](docs/engines.md)を確認できます。
+
+GitHub Actions では、依存ファイルと実際のコマンドから必要な OSS を選びます。たとえば Cargo なら Rust 用キャッシュ、uv なら uv 本体とキャッシュを CI に追加します。既存 CI がない構成では、依存関係の準備からテストまでを含むワークフローを作れます。追加した Action は `actions` に表示します。[対応構成と実行結果](docs/stacks.md)を参照してください。
 
 対応する検査は、通常の実行時間を使って並列化の効果を判定します。実行履歴を得られた短い処理は元のまま維持します。検証済みの CASru の版では、同じコマンドで [CI の判断処理を共通化](docs/migration.md) します。
 

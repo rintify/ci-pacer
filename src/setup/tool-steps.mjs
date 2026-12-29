@@ -52,6 +52,11 @@ const rules = [
     /setup-beam|setup-elixir|asdf|mise-action/i,
   ],
   [
+    "php",
+    /^composer install(?: --(?:prefer-dist|no-progress|no-interaction|no-ansi|no-scripts))*$/,
+    /setup-php|setup-composer|composer-action|COMPOSER_HOME|COMPOSER_CACHE_DIR|install .*composer|composer\.phar/i,
+  ],
+  [
     "mise",
     /^mise run (?:ci|lint|test|check|build)$/,
     /mise-action|mise install|mise\.run|mise activate/i,

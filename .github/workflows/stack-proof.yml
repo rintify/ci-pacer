@@ -45,6 +45,8 @@ jobs:
           npm ci --prefix pacer --ignore-scripts --no-audit --no-fund
           npm run --prefix pacer build
           node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
       - if: matrix.stack == 'go'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
@@ -197,3 +199,6 @@ jobs:
           cmake --build build --clean-first --parallel 2
           sccache --show-stats | tee stats.txt
           grep -E '^Cache hits +[1-9]' stats.txt
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi

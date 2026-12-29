@@ -61,7 +61,7 @@ function generate() {
     {
       name: "Prepare a clean consumer using the release bundle",
       env: { PACER_SAMPLE: `\${{ matrix.stack }}` },
-      run: "npm ci --prefix pacer --ignore-scripts --no-audit --no-fund\nnpm run --prefix pacer build\nnode pacer/scripts/stack-proof.mjs --prepare",
+      run: 'npm ci --prefix pacer --ignore-scripts --no-audit --no-fund\nnpm run --prefix pacer build\nnode pacer/scripts/stack-proof.mjs --prepare\nmv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"\ntest ! -e pacer',
     },
   ];
   for (const id of runCases) {
@@ -75,6 +75,11 @@ function generate() {
     name: "Exercise warm compiler cache",
     env: { SCCACHE_GHA_ENABLED: "true" },
     run: "cmake --build build --clean-first --parallel 2\nsccache --show-stats | tee stats.txt\ngrep -E '^Cache hits +[1-9]' stats.txt",
+  });
+  steps.push({
+    name: "Return the source checkout for action cleanup",
+    if: "always()",
+    run: 'if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi',
   });
   const output = {
     name: "Generated CI checks",

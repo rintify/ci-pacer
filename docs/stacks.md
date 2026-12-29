@@ -1,0 +1,57 @@
+# GitHub Actions に必要なツールを入れる
+
+```sh
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
+```
+
+リポジトリのルートで実行します。最初のコマンドには Node.js 22.14 以上と npm が必要です。導入先に以下のツールを用意しておく必要はありません。CI Pacer はリポジトリ外に取得する [実行エンジン](engines.md) と、GitHub のランナー上で動く Action を別々に管理します。追加する Action は `actions` に、実行エンジンは `engines` に出力します。ローカルだけにツールを入れても一時ランナーからは見えないため、ランナー上の準備も生成します。
+
+## 既存のジョブがある場合
+
+Ubuntu の GitHub Actions で checkout 後のコマンド、Git 追跡中の依存ファイル、すでに導入されているツールを照合します。例えば次のジョブでは `cargo test --locked` の直前に [Swatinem/rust-cache](https://github.com/Swatinem/rust-cache) を追加します。Cargo.toml と Cargo.lock が必要です。
+
+```yaml
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - run: cargo test --locked
+```
+
+| 対象        | 識別に使うファイルの例                                                       | 自動で準備するもの                    |
+| ----------- | ---------------------------------------------------------------------------- | ------------------------------------- |
+| Go          | go.mod、go.sum                                                               | setup-go と依存・ビルドキャッシュ     |
+| Rust        | Cargo.toml、Cargo.lock                                                       | rust-cache                            |
+| Python / uv | pyproject.toml、uv.lock                                                      | setup-uv とロックに対応するキャッシュ |
+| pnpm        | packageManager の固定版、pnpm-lock.yaml                                      | action-setup とストアキャッシュ       |
+| Bun         | packageManager の固定版、bun.lock または bun.lockb                           | setup-bun                             |
+| Maven       | pom.xml、.java-version                                                       | setup-java と Maven キャッシュ        |
+| Gradle      | ラッパー、設定ファイル、build.gradle または build.gradle.kts                 | setup-gradle                          |
+| Ruby        | .ruby-version、Gemfile とロック                                              | setup-ruby と bundler-cache           |
+| .NET        | global.json、packages.lock.json、ルートのプロジェクトまたはソリューション1件 | setup-dotnet と NuGet キャッシュ      |
+| Deno        | .deno-version、deno.json、deno.lock                                          | setup-deno とキャッシュ               |
+| Dart        | pubspec.yaml、pubspec.lock、Flutter 依存なし                                 | setup-dart とキャッシュ               |
+| PHP         | .php-version、composer.json、composer.lock                                   | setup-php と Composer 2               |
+| Elixir      | mix.exs、mix.lock、Erlang と Elixir を指定した .tool-versions                | setup-beam                            |
+| mise        | mise.toml、.mise.toml、.tool-versions のいずれか                             | mise-action とキャッシュ              |
+
+すでにある setup-node、setup-python、setup-java、setup-dotnet には条件が合えばキャッシュ入力だけを追加します。専用の準備やキャッシュと衝突する場合は既存の設定を優先します。条件付きのステップ、マトリックス、シークレット、公開処理、作業ディレクトリの切り替えなどに制約があります。[コマンドの照合条件](../src/setup/tool-steps.mjs) と [キャッシュの条件](../src/setup/hooks.mjs) を確認できます。すべてのジョブが変更対象になるわけではありません。
+
+## 既存 CI がない場合
+
+GitHub の origin と検査内容が分かる単一構成に `.github/workflows/ci-pacer.yml` を生成します。読み取り権限で実行し、PR の更新時は古い同一 PR の実行をキャンセルします。
+
+- 上表の構成では、依存関係の復元と実行コマンドを生成します。例として uv は pytest のロック、Gradle は Java バージョン、mise は TOML の `[tasks.ci]` を確認します。Go の go.sum がない場合はキャッシュを切り、Rust の Cargo.lock がない場合は rust-cache を追加しません。
+- npm ワークスペース、Yarn、requirements.txt の pytest、PHP の Composer、CMake と CTest、macOS 上の Swift Package にも[専用の判定](../src/setup/presets.mjs)があります。CMake では [sccache](https://github.com/mozilla/sccache) にコンパイル結果の再利用を任せ、CTest を最大2並列で実行します。
+- 必要な検査や依存関係が不明な場合、検査が成功したように見える空のジョブを作りません。必須チェックの登録やブランチ保護の変更は行いません。
+
+## 更新と取り外し
+
+実行エンジンの互換更新は [起動時](install.md) に確認します。GitHub が読み込む Action は [コミット ID で固定](../src/setup/actions-v1.json) します。CI に定義ファイルへの書き込み権限を与えず、定義の変更は次回の `setup` で適用します。ツールを直接実行するだけのステップには起動時の互換更新はありません。プロジェクトが指定した言語版や依存ファイルは書き換えません。
+
+`setup --dry-run` で差分候補を表示できます。`node .cipacer/run.cjs uninstall` は管理記録を照合し、追加した部分だけを取り外します。生成したワークフロー自体が手で編集された場合は上書きや削除の前に停止します。
+
+## 検証方法
+
+[検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。

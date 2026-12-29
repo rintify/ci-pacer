@@ -444,9 +444,30 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       command === "init" &&
       state?.version === "1.5.0" &&
       prior.hooks.filter(managedHook).every((h) => h.type === "engine" && h.count === 2);
+    // A previous installation can predate a new tool or a new manifest.
+    // Replan against the exact user-owned source, preserving explicit flags
+    // and previously selected commands. Never stack generated steps.
+    const refresh =
+      prior &&
+      item.provider === "github" &&
+      managed &&
+      command === "init" &&
+      !parallel &&
+      prior.hooks
+        .filter(managedHook)
+        .every(
+          (h) =>
+            h.type === "engine" &&
+            h.count === 2 &&
+            (h.adaptive ||
+              adoptingTimings ||
+              analyzeLine(h.cmd)?.native ||
+              analyzeLine(h.cmd)?.engine === "nx"),
+        );
     if (
       prior &&
-      ((!parallel && (!managed || (!adoptingTimings && prior.hooks.some(managedHook)))) ||
+      ((!parallel &&
+        (!managed || (!refresh && !adoptingTimings && prior.hooks.some(managedHook)))) ||
         pending.some((p) => p.path === item.file) ||
         prior.hooks.some((h) => h.type.startsWith("app-")))
     )
@@ -456,20 +477,22 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     try {
       const source = textFile(root, item.file);
       const { input, format } = document(source);
-      const changes = prior
-        ? null
-        : integrate(input, item.provider, locks, {
-            observe,
-            profiles,
-            partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
-          });
+      const original = refresh ? detach(input, prior.hooks) : input;
+      const changes =
+        prior && !refresh
+          ? null
+          : integrate(original, item.provider, locks, {
+              observe,
+              profiles,
+              partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
+            });
       if (!parallel && !managed) {
         attach(item.file, source, changes);
         continue;
       }
-      const base = prior?.hooks ?? changes?.hooks ?? [];
+      const base = refresh ? (changes?.hooks ?? []) : (prior?.hooks ?? changes?.hooks ?? []);
       const native = base.filter(managedEdit);
-      const text = changes?.text ?? input;
+      const text = changes?.text ?? original;
       context.keepOriginal =
         managed && !parallel && item.provider === "github"
           ? (job, cmd) => {
@@ -495,7 +518,24 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       const hooks = [...base.filter((h) => !managedEdit(h)), ...plan.hooks];
       check(hooks.length <= 501, "Too many commands");
       if (prior) {
-        check(detach(plan.text, hooks) === detach(input, base), "Parallel edit is not reversible");
+        if (refresh) {
+          const remaining = hooks.slice();
+          for (const h of prior.hooks) {
+            const index = remaining.findIndex(
+              (n) =>
+                n.type === h.type &&
+                n.cmd === h.cmd &&
+                n.count === h.count &&
+                (!h.adaptive || n.adaptive),
+            );
+            check(index !== -1, "Existing managed steps cannot be refreshed safely");
+            remaining.splice(index, 1);
+          }
+        }
+        check(
+          detach(plan.text, hooks) === detach(input, prior.hooks),
+          "Parallel edit is not reversible",
+        );
         next.targets[next.targets.indexOf(prior)] = { file: item.file, hooks };
         if (input !== plan.text) pending.push(edit(item.file, source, format(plan.text)));
       } else attach(item.file, source, { text: plan.text, hooks });
