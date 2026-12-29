@@ -65,6 +65,13 @@ export async function withProcesses(body) {
   }
 }
 
+export function assertArguments(args) {
+  check(
+    args.every((arg) => !arg.startsWith("-") && !arg.startsWith("@")),
+    "Refusing option/response-file-like task ID",
+  );
+}
+
 export async function executeLane(o, plan, command) {
   const lane = o.lane === "auto" ? parallelLane(plan.lanes.length) : Number(o.lane);
   check(Number.isInteger(lane) && lane > 0 && lane <= plan.lanes.length, "Invalid lane");
@@ -86,10 +93,7 @@ export async function executeLane(o, plan, command) {
   const start = performance.now();
   return withProcesses(async (launch, interrupted) => {
     function execute(args, extra) {
-      check(
-        args.every((arg) => !arg.startsWith("-") && !arg.startsWith("@")),
-        "Refusing option/response-file-like task ID",
-      );
+      assertArguments(args);
       return launch([...command, ...args], extra);
     }
     let costs;

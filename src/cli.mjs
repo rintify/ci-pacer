@@ -19,12 +19,15 @@ import { focused, prioritize } from "./priority.mjs";
 import { profile } from "./profile.mjs";
 import { evaluate, receipt, selectedPlan } from "./receipt.mjs";
 import { tracedImpact } from "./trace.mjs";
+import { tune } from "./tune.mjs";
 
 const help = [
   `CI Pacer ${pkg.version} · Node 22.14+`,
   "pipeline --config tasks.json [--jobs N] [--record times.json] [--dry-run] [--auto ci.yml --job checks] [--emit]",
   "profile [--path .] [--interval-ms 2000] [--out report.json] -- command ...",
   "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
+  "tune --glob pattern (--baseline existing.json | --shards N) [--rounds 1] [--record times.json] --out next.json -- command ...",
+  "Calibration repeats all checks when warranted. Use only for independent, repeatable commands on one host.",
   "Plan option: --solo ID reserves a dedicated worker for one item (repeatable).",
   "Large plans: plan --github --matrix-only --out plan.json, transfer the file, run --plan plan.json --batch-size N.",
   "plan --baseline existing.json [--min-gain-percent 10] [--evidence comparison.json ... --workers 1] retains a complete split unless worth changing.",
@@ -75,6 +78,7 @@ const commands = {
   ],
   verify: [...common, "plan", "times", "junit", "log", "key"],
   local: [...common, "jobs", "record", "trace", "map", "emit", "focus", "key"],
+  tune: [...common, "baseline", "shards", "solo", "min-gain-percent", "rounds", "record"],
   run: [
     ...common,
     "jobs",
@@ -146,8 +150,10 @@ function parse(argv) {
     used.add(token.name);
   }
   check(
-    ["run", "local", "profile"].includes(cmd) ? split >= 0 && split < rest.length - 1 : split < 0,
-    "run, local and profile require -- command ...",
+    ["run", "local", "profile", "tune"].includes(cmd)
+      ? split >= 0 && split < rest.length - 1
+      : split < 0,
+    "run, local, tune and profile require -- command ...",
   );
   return [cmd, values, rest.slice(split + 1)];
 }
@@ -456,6 +462,26 @@ export async function main(argv) {
     const ids = inventory(o);
     if (cmd === "local") {
       result = await local(ids, o, command);
+    } else if (cmd === "tune") {
+      const paths = [o.out, o.record, o.baseline, o.input].filter(Boolean).map((p) => resolve(p));
+      check(
+        o.out && new Set(paths).size === paths.length,
+        "Supply --out and distinct paths for calibration",
+      );
+      const trial = await tune(ids, command, {
+        baseline: o.baseline ? json(o.baseline) : undefined,
+        shards: o.shards === undefined ? undefined : Number(o.shards),
+        solo: o.solo,
+        minGain: Number(o["min-gain-percent"] ?? 10) / 100,
+        rounds: Number(o.rounds ?? 1),
+      });
+      if (o.record) save(o.record, trial.times);
+      result = trial.plan;
+      console.error(
+        "CI Pacer calibration:",
+        result.decision.reason,
+        JSON.stringify(result.calibration),
+      );
     } else if (cmd === "plan") {
       const samples = (o.times ?? []).map(json);
       if (o.auto) {

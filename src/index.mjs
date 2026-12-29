@@ -11,3 +11,4 @@ export { prioritize } from "./priority.mjs";
 export { profile } from "./profile.mjs";
 export { evaluate } from "./receipt.mjs";
 export { replay } from "./replay.mjs";
+export { tune } from "./tune.mjs";
