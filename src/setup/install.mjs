@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import pkg from "../../package.json" with { type: "json" };
 import { check } from "../balance.mjs";
+import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
 import { companionPath, inspect } from "./detect.mjs";
 import {
@@ -74,6 +75,30 @@ function getSettings(root) {
     "Unknown CI Pacer settings. The original file has been preserved.",
   );
   return raw;
+}
+
+// npx can reuse its first tarball for the same URL, even with --prefer-online.
+// Let the fixed entrypoint resolve a compatible installer before making any
+// project edits. The delegated command is always "init", never "setup" again.
+export async function forwardSetup(argv, options, transport = updater, env = process.env) {
+  if (options.pinned || env.CI_PACER_OFFLINE === "1") return;
+  const root = rootDir(options.dir);
+  const settingsText = getSettings(root);
+  if (settingsText && JSON.parse(settingsText.replace(/^\uFEFF/u, "")).updates === "pinned") return;
+  let next;
+  try {
+    next = await transport.select({
+      version,
+      dir: transport.cacheRoot(env),
+      force: true,
+    });
+  } catch {
+    console.error("CI Pacer: update unavailable or invalid. Installing from the bundled release.");
+    return;
+  }
+  if (!next) return;
+  // An installer that started may have written files. Never retry it locally.
+  return transport.execute(next.bytes, ["init", ...argv.slice(1)]);
 }
 function load(root, files) {
   const raw = textFile(root, statePath);

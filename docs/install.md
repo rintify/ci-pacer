@@ -3,20 +3,23 @@
 **Node.js 22.14以降とnpm** がある環境で、導入先のルートから実行します。[npx](https://docs.npmjs.com/cli/v11/commands/npx/) が公開リリースのパッケージを起動します。プロジェクトの `package.json`、依存ロック、Gitの設定を変更せず、グローバルインストールや個人トークンも必要ありません。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/latest/download/ci-pacer.tgz init
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.2.0/ci-pacer.tgz setup
 ```
 
-`init` はローカルでファイルを作成・編集します。返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。再実行しても同じ処理を二重に挿入しません。
+`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.2.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
+
+返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。再実行しても同じ処理を二重に挿入しません。
 
 `*.gz` や `*.lock` で生成物が除外される場合は、新規の `.cipacer/.gitignore` で生成物だけを例外にします。既存の無視規則ファイルやディレクトリ全体の除外は変更しません。`warnings` に無視対象が残っている場合は、コミットに必要なファイルが揃っているか確認してください。
 
 | やりたいこと                             | コマンド                                                    |
 | ---------------------------------------- | ----------------------------------------------------------- |
-| 検出だけ行う                             | 上の `init` を `detect` に変更                              |
-| 変更予定を確認                           | `init --dry-run`                                            |
-| パスを指定                               | `init --dir ../app`                                         |
-| GitHubで元のワークフローを変更せずに分析 | `init --observe-only`                                       |
-| 自動更新なしで導入                       | `init --pinned`                                             |
+| 検出だけ行う                             | 上の `setup` を `detect` に変更                             |
+| 変更予定を確認                           | `setup --dry-run`                                           |
+| パスを指定                               | `setup --dir ../app`                                        |
+| GitHubで元のワークフローを変更せずに分析 | `setup --observe-only`                                      |
+| 自動更新なしで導入                       | `setup --pinned`                                            |
+| 初回だけ同梱版で導入                     | `setup` を `init` に変更                                    |
 | 現在の接続と保管版を確認                 | `node .cipacer/run.cjs status`                              |
 | 今すぐ最新の互換版を調べる               | `node .cipacer/run.cjs check-update`                        |
 | 実行される本体のバージョンを確認         | `node .cipacer/run.cjs --version`                           |
@@ -49,6 +52,8 @@ GitLabでは単独のジョブに既存の後処理や継承設定がなけれ�
 
 ## 自動更新の仕組み
 
+- `setup` は導入時にも下記と同じ検証を行います。更新先が見つからない場合や通信・検証に失敗した場合は手元のパッケージで導入します。新しいインストーラーが起動した後に失敗した場合は、変更の二重適用を避けるため再実行しません。`--pinned`、既存の固定設定、`CI_PACER_OFFLINE=1` は導入時の更新確認も止めます。初回のパッケージ自体をオフラインで用意する場合は、事前にダウンロードした単体CLIで `node ci-pacer.mjs init` を使います。
+
 - `.cipacer/run.cjs` が互換版を確認し、更新できる場合は新しい本体を実行します。更新がなかった場合は同じキャッシュを使う環境で6時間再確認しません。新しい一時ランナーでは初回に確認します。
 - GitHubの固定リポジトリIDから直近20件のリリースを取得し、同一メジャーの新しい正式版で、[不変リリース](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)として保護されたものだけを対象にします。配布元URL、サイズとGitHubが返すSHA-256を検証します。GitHubと配布元の管理者を信頼する方式です。
 - 通信失敗、検証不一致、更新対象なしの場合は、導入時の `.cipacer/runtime.gz` を展開し、導入時に固定したSHA-256を確認して起動します。実行したテスト自体が失敗した場合は再実行せず、失敗コードを返します。
@@ -56,4 +61,4 @@ GitLabでは単独のジョブに既存の後処理や継承設定がなけれ�
 - `.cipacer/config.json` の `updates` を `"pinned"` に変更すると保管版に固定します。1回だけ保管版を使うには環境変数 `CI_PACER_OFFLINE=1` を指定します。`enabled: false` は自動診断とCASruの動的計画を止めます。YAMLへ既に加えた静的なキャッシュ入力は取り外し時に戻ります。
 - 設定ファイルは利用者用、`.cipacer/install.lock` は管理記録です。導入済みの箇所を手編集したときは更新や取り外しを停止し、他の箇所を変更しません。追加箇所以外の編集は維持します。利用者が編集した設定ファイルも取り外し時に残ります。
 
-[GitHubのworkflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)・[setup-node](https://github.com/actions/setup-node)・[setup-python](https://github.com/actions/setup-python)・[setup-java](https://github.com/actions/setup-java)の仕様を前提にしています。導入パッケージを固定したい場合はURLの `latest/download` を `download/v1.1.0` に置き換えます。導入後の本体も固定する場合は `--pinned` を併用してください。
+[GitHubのworkflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)・[setup-node](https://github.com/actions/setup-node)・[setup-python](https://github.com/actions/setup-python)・[setup-java](https://github.com/actions/setup-java)の仕様を前提にしています。

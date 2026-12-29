@@ -195,7 +195,7 @@ async function main(env) {
       env.CI_PACER_OFFLINE === "1" ||
       !known ||
       config.updates !== "compatible" ||
-      ["uninstall", "status"].includes(argv[0]);
+      ["uninstall", "status", "setup"].includes(argv[0]);
     const probe = argv[0] === "check-update";
     const force = probe || argv[0] === "upgrade";
     let update;
@@ -241,4 +241,4 @@ async function main(env) {
   }
 }
 if (require.main === module) main(process.env);
-module.exports = { choose, select, download, newer };
+module.exports = { choose, select, download, newer, cacheRoot, execute };

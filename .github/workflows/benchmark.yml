@@ -47,7 +47,7 @@ jobs:
           if [ "$MODE" = list ]; then
             npm ci --ignore-scripts
             npm run bundle
-            npx --yes "file://$PWD/dist/ci-pacer.tgz" init --dir app
+            CI_PACER_OFFLINE=1 npx --yes "file://$PWD/dist/ci-pacer.tgz" setup --dir app
           else
             node examples/casru/install.mjs app --apply
           fi
@@ -96,7 +96,7 @@ jobs:
         run: |
           if [ "$MODE" = list ]; then
             (cd .. && npm ci --ignore-scripts && npm run bundle)
-            node ../dist/ci-pacer.mjs init --dir .
+            CI_PACER_OFFLINE=1 node ../dist/ci-pacer.mjs setup --dir .
             CI_PACER_OFFLINE=1 node .cipacer/run.cjs status
           else
             node ../examples/casru/install.mjs . --apply

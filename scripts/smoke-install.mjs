@@ -31,8 +31,8 @@ try {
     // Invoke npm through node on Windows instead of shelling out to npx.cmd.
     const npm =
       process.env.npm_execpath ?? join(process.execPath, "..", "node_modules/npm/bin/npm-cli.js");
-    run(npm, "exec", "--yes", "--", url, "init");
-  } else execFileSync("npx", ["--yes", url, "init"], opts);
+    run(npm, "exec", "--yes", "--", url, "setup");
+  } else execFileSync("npx", ["--yes", url, "setup"], opts);
   assert.ok(existsSync(join(flow, "ci-pacer.yml")));
   // The generated files live inside the consuming repository and may be
   // checked by its existing formatter. Run it against the installed bytes.

@@ -23,7 +23,8 @@ import { tune } from "./tune.mjs";
 
 const help = [
   `CI Pacer ${pkg.version} · Node 22.14+`,
-  "init [--dir path] [--dry-run] [--observe-only] [--pinned] installs the portable runner and integrates recognized CI.",
+  "setup [--dir path] [--dry-run] [--observe-only] [--pinned] detects CI and installs the newest verified compatible release.",
+  "init accepts the same options and installs the bundled release without a network check.",
   "detect | status [--dir path] inspects the project without edits.",
   "upgrade | uninstall [--dir path] [--dry-run] preserves user edits and settings.",
   "ci summarizes the detected environment or a completed GitHub Actions workflow.",
@@ -56,6 +57,7 @@ const common = ["input", "glob"];
 const commands = {
   detect: ["dir"],
   status: ["dir"],
+  setup: ["dir", "dry-run", "pinned", "observe-only"],
   init: ["dir", "dry-run", "pinned", "observe-only"],
   upgrade: ["dir", "dry-run"],
   uninstall: ["dir", "dry-run"],
@@ -346,10 +348,17 @@ export async function main(argv) {
       reports.push(junit(read(path), o.key, { strict: cmd === "verify" }));
   }
   let result;
-  if (["detect", "init", "upgrade", "status", "uninstall"].includes(cmd)) {
-    const { installProject } = await import("./setup/install.mjs");
+  if (["detect", "init", "setup", "upgrade", "status", "uninstall"].includes(cmd)) {
+    const { installProject, forwardSetup } = await import("./setup/install.mjs");
     check(!o.out, "Redirect output instead of using --out during installation");
-    result = installProject(cmd, o);
+    if (cmd === "setup") {
+      const code = await forwardSetup(argv, o);
+      if (code !== undefined) {
+        process.exitCode = code;
+        return;
+      }
+    }
+    result = installProject(cmd === "setup" ? "init" : cmd, o);
   } else if (cmd === "ci") {
     const { ciInsights } = await import("./setup/insights.mjs");
     await ciInsights();

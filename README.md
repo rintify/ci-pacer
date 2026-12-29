@@ -5,10 +5,12 @@
 Node.js 22.14以降とnpmがある環境で、対象リポジトリのルートから実行します。GitHubへのログイン、npmへのログイン、グローバルインストールは不要です。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/latest/download/ci-pacer.tgz init
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.2.0/ci-pacer.tgz setup
 ```
 
-既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。初回の差分を通常の手順でコミットして反映すると、以後は起動時に互換リリースを確認し、リポジトリ内の設定ファイルを編集せずに新しい本体を使います。CI Pacerは利用側のコミット、push、必須チェックの変更を行いません。
+URLの `v1.2.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
+
+初回の差分を通常の手順でコミットして反映すると、以後は起動時に互換リリースを確認し、リポジトリ内の設定ファイルを編集せずに新しい本体を使います。CI Pacerは利用側のコミット、push、必須チェックの変更を行いません。
 
 **[CIごとの対応範囲・自動更新・取り外し](docs/install.md)** ｜ [GitHub Releases](https://github.com/rintify/ci-pacer/releases/latest)
 
@@ -130,6 +132,6 @@ node tools/ci-pacer.mjs verify --input ids.json --plan .ci-pacer/plan.json
 
 ## 配布と運用
 
-本体はGitHub Releasesで配布しています。機能を特定の版に固定するには `init --pinned` を使うか、単体の `ci-pacer.mjs` を対象リポジトリに含めます。npmレジストリへの公開は行っていません。
+本体はGitHub Releasesで配布しています。機能を特定の版に固定するには `setup --pinned` を使うか、単体の `ci-pacer.mjs` を対象リポジトリに含めます。npmレジストリへの公開は行っていません。
 
 依存の取得、テスト環境の構築、保護ブランチの必須チェック、独立レビュー、配布前の全件確認は利用側の責任です。テスト自体の削除や失敗の成功扱いは行いません。

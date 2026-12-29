@@ -14,7 +14,7 @@ import { dirname, join } from "node:path";
 import test from "node:test";
 import { parseCI } from "../src/setup/detect.mjs";
 import { commitFiles, edit } from "../src/setup/files.mjs";
-import { installProject } from "../src/setup/install.mjs";
+import { forwardSetup, installProject } from "../src/setup/install.mjs";
 import { portableReport } from "../src/setup/portable.mjs";
 
 const path = ".github/workflows/pipeline.yml";
@@ -86,6 +86,61 @@ test("dry-run, repeatable install, conservative upgrade, and byte-preserving uni
   assert.equal(get(".cipacer/config.json"), settings);
   assert.ok(!existsSync(join(dir, ".github/workflows/ci-pacer.yml")));
   assert.deepEqual(run("uninstall").changes, []);
+});
+
+test("setup refreshes the installer before any write, forwards flags once, and returns an installation failure", async (t) => {
+  const { dir, put, get } = repo(t);
+  put(path, gh);
+  const args = ["setup", "--dry-run", "--dir", dir, "--observe-only"];
+  const bytes = Buffer.from("verified");
+  let checks = 0,
+    starts = 0;
+  const transport = {
+    cacheRoot: () => dir,
+    select: async (options) => {
+      checks++;
+      assert.equal(options.force, true);
+      assert.equal(options.dir, dir);
+      assert.equal(get(path), gh);
+      assert.ok(!existsSync(join(dir, ".cipacer")));
+      return { bytes };
+    },
+    execute: (value, argv) => {
+      starts++;
+      assert.equal(value, bytes);
+      assert.deepEqual(argv, ["init", ...args.slice(1)]);
+      return 43;
+    },
+  };
+  assert.equal(await forwardSetup(args, { dir }, transport, {}), 43);
+  assert.equal(starts, 1);
+  assert.equal(checks, 1);
+  assert.equal(get(path), gh);
+  assert.ok(!existsSync(join(dir, ".cipacer")));
+});
+
+test("offline, explicit and repository pins bypass installer updates even when npx reuses an older package", async (t) => {
+  const { dir, put } = repo(t);
+  let contacts = 0;
+  const transport = {
+    cacheRoot: () => dir,
+    select: async () => {
+      contacts++;
+      return null;
+    },
+  };
+  const args = ["setup", "--dir", dir];
+  assert.equal(await forwardSetup(args, { dir, pinned: true }, transport, {}), undefined);
+  assert.equal(await forwardSetup(args, { dir }, transport, { CI_PACER_OFFLINE: "1" }), undefined);
+  put(".cipacer/config.json", '{"schema":1,"enabled":true,"updates":"pinned"}');
+  assert.equal(await forwardSetup(args, { dir }, transport, {}), undefined);
+  assert.equal(contacts, 0);
+  put(".cipacer/config.json", '{"schema":1,"enabled":true,"updates":"compatible"}');
+  assert.equal(await forwardSetup(args, { dir }, transport, {}), undefined);
+  assert.equal(contacts, 1);
+  put(".cipacer/config.json", '{"schema":2,"updates":"pinned"}');
+  await assert.rejects(forwardSetup(args, { dir }, transport, {}), /settings/);
+  assert.equal(contacts, 1);
 });
 test("upgrades update owned assets only, skip newer clients and preserve custom user files", (t) => {
   const { run, get, put } = repo(t);
