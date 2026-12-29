@@ -1,0 +1,84 @@
+{
+  "scope": "pr-ci",
+  "wall": {
+    "samples": 10,
+    "medianMs": 756000,
+    "p95Ms": 813000
+  },
+  "totalJobTime": {
+    "samples": 10,
+    "medianMs": 2793000,
+    "p95Ms": 2997000
+  },
+  "lastFinishCounts": {
+    "validate (ui-3/3)": 5,
+    "coverage": 2,
+    "validate (check)": 3
+  },
+  "theoreticalPoolHeadroom": [
+    {
+      "name": "validate (ui)",
+      "samples": 7,
+      "medianMs": 244333,
+      "p95Ms": 282667
+    },
+    {
+      "name": "validate (integration)",
+      "samples": 7,
+      "medianMs": 54500,
+      "p95Ms": 151000
+    }
+  ],
+  "sample": [
+    {
+      "run": 52568532164,
+      "wallMs": 762000,
+      "jobMs": 2683000
+    },
+    {
+      "run": 52564333714,
+      "wallMs": 813000,
+      "jobMs": 2910000
+    },
+    {
+      "run": 52554364257,
+      "wallMs": 754000,
+      "jobMs": 2997000
+    },
+    {
+      "run": 52550858152,
+      "wallMs": 125000,
+      "jobMs": 79000
+    },
+    {
+      "run": 52549922893,
+      "wallMs": 159000,
+      "jobMs": 128000
+    },
+    {
+      "run": 52525447308,
+      "wallMs": 678000,
+      "jobMs": 2766000
+    },
+    {
+      "run": 52508502485,
+      "wallMs": 84000,
+      "jobMs": 56000
+    },
+    {
+      "run": 52503445141,
+      "wallMs": 774000,
+      "jobMs": 2924000
+    },
+    {
+      "run": 52499051764,
+      "wallMs": 758000,
+      "jobMs": 2820000
+    },
+    {
+      "run": 52493810702,
+      "wallMs": 794000,
+      "jobMs": 2901000
+    }
+  ]
+}

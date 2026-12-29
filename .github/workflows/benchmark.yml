@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [balanced, baseline, list, changed-ui, search-volume, calibrated]
+        options: [balanced, baseline, list, changed-ui, search-volume, calibrated, workers]
         default: list
         required: true
 permissions:
@@ -39,6 +39,7 @@ jobs:
             list) suites='["inventory"]' ;;
             changed-ui) suites='["inventory","ui-1/3","ui-3/3"]' ;;
             search-volume) suites='["ui-2/3"]' ;;
+            workers) suites='["integration-1/2","integration-2/2"]' ;;
             baseline|balanced|calibrated) suites='["inventory","ui-1/3","ui-2/3","ui-3/3","integration-1/2","integration-2/2"]' ;;
             *) exit 1 ;;
           esac
@@ -116,7 +117,21 @@ jobs:
           MODE: ${{ inputs.mode }}
         run: |
           test -n "$CI_PACER"
-          if [ "$MODE" = baseline ]; then unset CI_PACER; fi
+          if [ "$MODE" = baseline ] || [ "$MODE" = workers ]; then unset CI_PACER; fi
+          if [ "$MODE" = workers ]; then
+            # Hold the original file assignment and test settings constant. Lift
+            # only the global process limit to the integration project's own cap.
+            node --input-type=module <<'EOF'
+          import { readFileSync, writeFileSync } from "node:fs";
+          import assert from "node:assert/strict";
+          const path = "playwright.config.ts";
+          const original = readFileSync(path, "utf8");
+          const anchor = "export default defineConfig({";
+          assert.equal(original.split(anchor).length, 2);
+          assert.match(original, /name: "integration",[\s\S]*?workers: 2,/u);
+          writeFileSync(path, original.replace(anchor, anchor + "\n  workers: 2,"));
+          EOF
+          fi
           GITHUB_EVENT_NAME=push node ../bin/pacer.mjs profile -- node tools/ci.ts
           sudo chmod -R a+rX coverage/raw
           node tools/record.ts pack "$SUITE"

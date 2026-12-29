@@ -26,6 +26,34 @@ function sandbox(t) {
   return { cwd, run, good, put, get, env };
 }
 
+test("the GitHub Action can transport a file-backed plan with a fixed assignment", (t) => {
+  const { cwd, env, put, get } = sandbox(t);
+  put("ids", ["a", "b", "c", "d"]);
+  put("history", { a: 9, b: 8, c: 2, d: 1 });
+  put("baseline", [
+    ["a", "b"],
+    ["c", "d"],
+  ]);
+  for (const name of Object.keys(env)) if (name.startsWith("INPUT_")) delete env[name];
+  const action = fileURLToPath(new URL("../bin/action.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [action], {
+    cwd,
+    encoding: "utf8",
+    env: {
+      ...env,
+      INPUT_INPUT: "ids",
+      INPUT_SHARDS: "2",
+      INPUT_TIMES: "history",
+      INPUT_BASELINE: "baseline",
+      "INPUT_PLAN-FILE": "output.json",
+      "INPUT_MIN-GAIN-PERCENT": "10",
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(JSON.parse(get("output.json")).decision.adopted, true);
+  assert.equal(JSON.parse(get("out").slice(7)).include.length, 2);
+});
+
 test("matrix transport, literal arguments, records and stale-plan detection", (t) => {
   const { put, good, get, env, run } = sandbox(t);
   const ids = ["a path", "a; echo oops", "日本語", "x+y$"];
