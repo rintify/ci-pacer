@@ -2,7 +2,7 @@ import { existsSync } from "node:fs";
 import { main } from "../src/cli.mjs";
 
 const args = ["plan", "--github"];
-for (const key of ["glob", "input", "shards", "startup-ms", "target-ms"]) {
+for (const key of ["glob", "input", "shards", "startup-ms", "target-ms", "auto", "job", "branch"]) {
   const value = process.env[`INPUT_${key.toUpperCase()}`];
   if (value) args.push(`--${key}`, value);
 }

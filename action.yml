@@ -10,6 +10,15 @@ inputs:
   times:
     description: File with milliseconds per item, one path per line. Missing cache files are cold starts.
     required: false
+  auto:
+    description: Read timing markers from the latest successful push of this workflow filename
+    required: false
+  job:
+    description: Job display name before matrix suffix, required with auto
+    required: false
+  branch:
+    description: Trusted history branch
+    default: main
   shards:
     description: Maximum number of workers
     required: true

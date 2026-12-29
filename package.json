@@ -19,12 +19,14 @@
     "test": "node --test",
     "demo": "node examples/demo.mjs",
     "lint": "biome check . --reporter=summary",
-    "replay": "node scripts/replay.mjs"
+    "replay": "node scripts/replay.mjs",
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "sax": "2.0.1"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11"
+    "@biomejs/biome": "2.6.11",
+    "esbuild": "0.28.2"
   }
 }

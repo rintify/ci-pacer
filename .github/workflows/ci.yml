@@ -2,6 +2,7 @@ name: CI
 on: [push, pull_request]
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: pacer-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
@@ -22,13 +23,18 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - run: npm run lint
+      - run: npm run build
       - id: plan
         uses: ./
+        env:
+          GH_TOKEN: ${{ github.token }}
         with:
           glob: "test/*.test.mjs"
           shards: "1"
+          auto: ci.yml
+          job: test
       - name: Verify the plan and execute the full test suite
         env:
           CI_PACER_PLAN: ${{ steps.plan.outputs.plan }}
-        run: node bin/pacer.mjs run --glob 'test/*.test.mjs' --lane 1 -- node --test
+        run: node dist/ci-pacer.mjs run --glob 'test/*.test.mjs' --lane 1 --each --emit -- node --test
       - run: npm run replay

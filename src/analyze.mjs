@@ -61,7 +61,7 @@ export function analyze(runs, gate) {
         continue;
       const peak = Math.max(...lanes.map((l) => l.ms));
       const mean = lanes.reduce((a, l) => a + l.ms, 0) / n;
-      add(pools, name.includes("(") ? name + ")" : name, Math.round(peak - mean));
+      add(pools, name.includes("(") ? `${name})` : name, Math.round(peak - mean));
     }
     sample.push({
       run: run.id,
