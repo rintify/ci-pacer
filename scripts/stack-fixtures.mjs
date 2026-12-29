@@ -122,6 +122,45 @@ export const samples = {
   },
 };
 
+export const existing = ".github/workflows/verify.yml";
+const workflow = (commands) => `name: Project checks
+on: push
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+${commands.map((cmd) => `      - run: ${JSON.stringify(cmd)}`).join("\n")}
+`;
+samples["existing-npm"] = {
+  "package.json": read("npm/package.json"),
+  "package-lock.json": read("npm/package-lock.json"),
+  "verify.cjs":
+    "require('node:assert/strict').ok(require('is-number')(42)); console.log('Verified npm check');\n",
+  [existing]: workflow(["npm ci", "npm test"]),
+};
+samples["existing-pip"] = {
+  "requirements.txt": "pytest==9.0.2\n",
+  "tests/test_one.py": samples.uv["tests/test_one.py"],
+  "tests/test_two.py": samples.uv["tests/test_two.py"],
+  [existing]: workflow([
+    "python3 -m venv .venv",
+    'echo "$PWD/.venv/bin" >> "$GITHUB_PATH"',
+    "python -m pip install -r requirements.txt",
+    "python -m pytest -q",
+  ]),
+};
+samples["existing-cmake"] = {
+  ...samples.cmake,
+  [existing]: workflow([
+    "cmake -S . -B build",
+    "cmake --build build",
+    "ctest --test-dir build --output-on-failure",
+  ]),
+};
+
 export function createSample(root, id) {
   check(Object.hasOwn(samples, id), "Unknown language sample");
   check(!existsSync(join(root, ".git")), "Language samples require an isolated directory");

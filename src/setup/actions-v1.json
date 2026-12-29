@@ -1,4 +1,8 @@
 {
+  "actions/cache": {
+    "revision": "55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+    "release": "v6.1.0"
+  },
   "actions/setup-go": {
     "revision": "d8cbb8045d7f43706b9177cceb36c1f91a6644d5",
     "release": "v7.1.0"

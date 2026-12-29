@@ -127,7 +127,9 @@ test("automatic provisioning is reversible and preserves existing config and quo
       result.engines.map((e) => e.name),
       ["pytest-xdist", "execnet"],
     );
-    assert.ok(read(file).includes(wrapper("python -m pytest -q tests", 2)));
+    assert.ok(read(file).includes(wrapper("python -m pytest -q tests", 2, true)));
+    assert.ok(read(".cipacer/py-run.py").includes(tools["pytest-xdist"].sha256));
+    assert.doesNotMatch(read(".cipacer/py-run.py"), /__PACER_WHEELS__/);
     assert.equal(read("requirements.txt"), "pytest==9.0.0\n");
     assert.deepEqual(run().changes, []);
     assert.deepEqual(run("upgrade").changes, []);
@@ -217,4 +219,39 @@ test("fresh GitHub checkout gains a real CI job and no provider is fabricated fo
     run("uninstall");
     assert.ok(!existsSync(join(root, ".github/workflows/ci-pacer.yml")));
   }
+});
+
+test("Python-only runner upgrades legacy jobs and refuses to erase local edits", (t) => {
+  const gitlab = ".gitlab-ci.yml",
+    script = ".cipacer/py-run.py";
+  const source = "test:\n  script:\n    - pytest -q\n";
+  const f = fixture(t, { [gitlab]: source, [script]: "# user-owned" });
+  f.run();
+  assert.equal(f.read(script), "# user-owned");
+  assert.doesNotMatch(f.read(gitlab), /py-run\.py/);
+  f.run("uninstall");
+  assert.equal(f.read(script), "# user-owned");
+  const fresh = fixture(t, { [gitlab]: source });
+  fresh.run();
+  const original = fresh.read(gitlab);
+  const lock = ".cipacer/install.lock";
+  const prior = JSON.parse(fresh.read(lock));
+  delete prior.pythonRunner;
+  prior.version = "1.7.0";
+  for (const entry of prior.targets[0].hooks) delete entry.python;
+  fresh.write(lock, JSON.stringify(prior));
+  fresh.write(gitlab, original.replace(wrapper("pytest -q", 2, true), wrapper("pytest -q", 2)));
+  rmSync(join(fresh.root, script));
+  assert.ok(fresh.run().changes.length);
+  assert.equal(fresh.read(gitlab), original);
+  assert.deepEqual(fresh.run().changes, []);
+  const python = fresh.read(script);
+  fresh.write(script, `${python}# custom\n`);
+  assert.throws(() => fresh.run(), /Python runner edited/);
+  assert.throws(() => fresh.run("uninstall"), /Python runner edited/);
+  assert.equal(fresh.read(gitlab), original);
+  fresh.write(script, python);
+  fresh.run("uninstall");
+  assert.equal(fresh.read(gitlab), source);
+  assert.equal(existsSync(join(fresh.root, script)), false);
 });

@@ -7,6 +7,9 @@ import { detach, integrate } from "../src/setup/hooks.mjs";
 import { profiles } from "../src/setup/presets.mjs";
 
 const inputs = {
+  npm: "npm ci",
+  shrinkwrap: "npm ci --prefer-offline",
+  pip: "python -m pip install -r requirements.txt",
   go: "go test ./...",
   rust: "cargo test --locked",
   gradle: "./gradlew --no-daemon test",
@@ -37,7 +40,28 @@ test("setup actions are pinned to reviewed commits", () => {
     assert.match(revision, /^[a-f0-9]{40}$/);
     assert.match(release, /^v?\d+\.\d+\.\d+$/);
   }
-  assert.equal(Object.keys(samples).length, 16);
+  assert.equal(Object.keys(samples).length, 19);
+});
+test("CMake uses sccache only for the matching configure and build steps", () => {
+  const source = `${flow("cmake -S . -B build")}      - run: cmake --build build\n      - run: ctest --test-dir build\n`;
+  const edit = integrate(source, "github", [], { profiles });
+  const steps = parse(edit.text).jobs.verify.steps;
+  assert.equal(steps[1].uses, profiles.sccache.uses);
+  assert.equal(steps[2].env.CMAKE_C_COMPILER_LAUNCHER, "sccache");
+  assert.equal(steps[3].env.SCCACHE_GHA_ENABLED, "true");
+  assert.equal(steps[4].env, undefined);
+  assert.equal(detach(edit.text, edit.hooks), source);
+  for (const changed of [
+    source.replace("--build build", "--build out"),
+    source.replace(
+      "run: cmake --build",
+      "env: { SCCACHE_DIR: elsewhere }\n        run: cmake --build",
+    ),
+    source.replace("run: cmake --build", "if: success()\n        run: cmake --build"),
+    source.replace("cmake -S", "CC=clang cmake -S"),
+    source.replace("on: push", "on: push\nenv: { CMAKE_C_COMPILER_LAUNCHER: ccache }"),
+  ])
+    assert.equal(integrate(changed, "github", [], { profiles }), null);
 });
 for (const [key, command] of Object.entries(inputs)) {
   test(`${key}: insert once before a recognized command, preserve job and remove exactly`, () => {

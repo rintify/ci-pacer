@@ -6,9 +6,12 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse, stringify } from "yaml";
 import { installProject } from "../src/setup/install.mjs";
-import { createSample, samples } from "./stack-fixtures.mjs";
+import { createSample, existing, samples } from "./stack-fixtures.mjs";
 
 const runCases = [
+  "existing-npm",
+  "existing-pip",
+  "existing-cmake",
   "go",
   "rust",
   "uv",
@@ -28,8 +31,24 @@ const runCases = [
 ];
 const workflow = fileURLToPath(new URL("../.github/workflows/stack-proof.yml", import.meta.url));
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const planned = (dir) =>
-  parse(readFileSync(join(dir, ".github/workflows/ci-pacer.yml"), "utf8")).jobs.checks.steps;
+const planned = (dir, id) =>
+  parse(
+    readFileSync(
+      join(dir, samples[id][existing] ? existing : ".github/workflows/ci-pacer.yml"),
+      "utf8",
+    ),
+  ).jobs.checks.steps;
+const skip = (id) => (samples[id][existing] ? 1 : 2);
+function verify(report, id) {
+  if (!samples[id][existing])
+    return assert.equal(report.githubChecks, true, `Missing workflow for ${id}`);
+  const name = id === "existing-cmake" ? "Mozilla-Actions/sccache-action" : "actions/cache";
+  assert.ok(
+    report.actions.some((a) => a.uses.startsWith(`${name}@`) && a.file === existing),
+    JSON.stringify(report.warnings),
+  );
+  if (id === "existing-pip") assert.equal(report.accelerated[0]?.engine, "pytest-xdist");
+}
 
 function sample(id) {
   const dir = mkdtempSync(join(tmpdir(), "ci-pacer-sample-"));
@@ -39,8 +58,8 @@ function sample(id) {
     const run = (cmd) =>
       installProject(cmd, options, () => ({ runner: "test", compressed: Buffer.from("sample") }));
     const result = run("init");
-    assert.equal(result.githubChecks, true, `Missing workflow for ${id}`);
-    const steps = planned(dir);
+    verify(result, id);
+    const steps = planned(dir, id);
     assert.deepEqual(run("init").changes, []);
     run("uninstall");
     assert.equal(execFileSync("git", ["diff", "--name-only"], { cwd: dir, encoding: "utf8" }), "");
@@ -61,17 +80,17 @@ function generate() {
     {
       name: "Prepare a clean consumer using the release bundle",
       env: { PACER_SAMPLE: `\${{ matrix.stack }}` },
-      run: 'npm ci --prefix pacer --ignore-scripts --no-audit --no-fund\nnpm run --prefix pacer build\nnode pacer/scripts/stack-proof.mjs --prepare\nmv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"\ntest ! -e pacer',
+      run: 'npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund\nnpm run --prefix pacer build\nnode pacer/scripts/stack-proof.mjs --prepare\nmv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"\ntest ! -e pacer',
     },
   ];
   for (const id of runCases) {
-    assert.deepEqual(fixtures[id].slice(0, 2), [checkout, node]);
+    assert.deepEqual(fixtures[id].slice(0, skip(id)), [checkout, node].slice(0, skip(id)));
     steps.push(
-      ...fixtures[id].slice(2).map((entry) => ({ if: `matrix.stack == '${id}'`, ...entry })),
+      ...fixtures[id].slice(skip(id)).map((entry) => ({ if: `matrix.stack == '${id}'`, ...entry })),
     );
   }
   steps.push({
-    if: "matrix.stack == 'cmake'",
+    if: "matrix.stack == 'cmake' || matrix.stack == 'existing-cmake'",
     name: "Exercise warm compiler cache",
     env: { SCCACHE_GHA_ENABLED: "true" },
     run: "cmake --build build --clean-first --parallel 2\nsccache --show-stats | tee stats.txt\ngrep -E '^Cache hits +[1-9]' stats.txt",
@@ -117,7 +136,7 @@ if (process.argv[2] === "--prepare") {
     encoding: "utf8",
   });
   const report = JSON.parse(output);
-  assert.ok(report.githubChecks);
+  verify(report, id);
   assert.ok(
     report.engines.every((e) => e.state === "installed" || e.state === "cached"),
     JSON.stringify(report.engines),
@@ -127,7 +146,7 @@ if (process.argv[2] === "--prepare") {
       (s) => s.if === `matrix.stack == '${id}'` && s.name !== "Exercise warm compiler cache",
     )
     .map(({ if: _condition, ...s }) => s);
-  assert.deepEqual(planned(dir).slice(2), selected);
+  assert.deepEqual(planned(dir, id).slice(skip(id)), selected);
   console.log(`${id}: generated actions and commands match the steps about to run.`);
 } else if (process.argv[2] === "--write") {
   writeFileSync(workflow, generate());

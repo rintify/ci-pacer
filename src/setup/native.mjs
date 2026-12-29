@@ -136,7 +136,7 @@ export function nativePlan(source, provider, context = {}, count = 2) {
       source
         .replaceAll("--if-present", "")
         .replace(
-          /# ci-pacer: (?:actions|azure) \d+\n +-[^\n]*\n +(?:continue-on-error|continueOnError): true/g,
+          /# ci-pacer: (?:actions|azure|setup-(?:npm|shrinkwrap|pip)-v1) \d+\n +-[^\n]*\n +(?:continue-on-error|continueOnError): true/g,
           "",
         ),
     ) ||
@@ -212,10 +212,11 @@ export function nativePlan(source, provider, context = {}, count = 2) {
         if (context.keepOriginal(job?.name ?? path[1], cmd)) continue;
       }
       if (managed && /\b(?:cmd|shell: +(?:sh -|python|node|cmd))\b/i.test(source)) continue;
-      const after = managed ? wrapper(cmd, workers(count)) : cmd + flags(workers(count));
+      const python = managed && framework === "pytest" && context.python;
+      const after = managed ? wrapper(cmd, workers(count), python) : cmd + flags(workers(count));
       if (context.allow && !context.allow(cmd, cmd + flags(workers(count)), framework)) continue;
       at(data, path.slice(0, -1))[path.at(-1)] = after;
-      edits.push({ i: i + quote.length, cmd, after, path, managed });
+      edits.push({ i: i + quote.length, cmd, after, path, managed, python });
     }
   }
   if (edits.length > 250) return empty;
@@ -226,8 +227,9 @@ export function nativePlan(source, provider, context = {}, count = 2) {
   return {
     text,
     candidates,
-    hooks: edits.map(({ cmd, path, managed }) => ({
+    hooks: edits.map(({ cmd, path, managed, python }) => ({
       type: managed ? "engine" : "native",
+      ...(python ? { python: true } : {}),
       ...(managed &&
       context.onlyManaged &&
       !analyzeLine(cmd).native &&
@@ -244,7 +246,7 @@ export function nativePlan(source, provider, context = {}, count = 2) {
 export function removeNative(source, hooks) {
   const { doc, data } = parseCI(source);
   const edits = [];
-  for (const { type, path, cmd, count } of hooks) {
+  for (const { type, path, cmd, count, python } of hooks) {
     const rule = match(cmd);
     check(
       (type === "engine" ? analyzeLine(cmd) : rule) &&
@@ -259,7 +261,9 @@ export function removeNative(source, hooks) {
       "Invalid parallel hook",
     );
     const expected =
-      type === "engine" ? wrapper(cmd, workers(count)) : cmd + rule[2](workers(count));
+      type === "engine"
+        ? wrapper(cmd, workers(count), python === true)
+        : cmd + rule[2](workers(count));
     const node = doc.getIn(path, true);
     check(
       isScalar(node) && node.range && at(data, path) === expected,

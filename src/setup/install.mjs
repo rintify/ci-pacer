@@ -7,6 +7,7 @@ import { check } from "../balance.mjs";
 import { analyzeLine, projectInfo } from "../engines/catalog.mjs";
 import { observationKey } from "../engines/feedback.mjs";
 import { requirements, versions } from "../engines/provision.mjs";
+import toolPins from "../engines/tools.json" with { type: "json" };
 import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
 import { companionPath, inspect, parseCI } from "./detect.mjs";
@@ -34,14 +35,27 @@ const managedHook = (h) => h.type === "engine" || h.type === "native";
 const statePath = ".cipacer/install.lock";
 const settings = ".cipacer/config.json";
 const loader = ".cipacer/run.cjs";
+const pythonRunner = ".cipacer/py-run.py";
 const bundle = ".cipacer/runtime.gz";
 const exceptionFile = ".cipacer/.gitignore";
 const exceptionRules =
   "# Include only CI Pacer's generated files when e.g. *.gz is ignored.\n!.gitignore\n!install.lock\n!run.cjs\n!runtime.gz\n";
-const generated = [loader, bundle, statePath];
+const pythonRules = `${exceptionRules}!py-run.py\n`;
+const recognizedIgnore = (hash) => [sum(exceptionRules), sum(pythonRules)].includes(hash);
+const generated = [loader, bundle, statePath, pythonRunner];
 const pr = ".github/workflows/pr.yml",
   tools = "tools/ci.ts";
 const version = pkg.version;
+function pythonScript() {
+  const template =
+    typeof __CI_PACER_PYTHON__ !== "undefined"
+      ? __CI_PACER_PYTHON__
+      : readFileSync(new URL("./py-run.py", import.meta.url), "utf8").replaceAll("\r\n", "\n");
+  const pins = Object.fromEntries(
+    requirements(["pytest-xdist"]).map((name) => [name, toolPins[name]]),
+  );
+  return template.replace("__PACER_WHEELS__", JSON.stringify(pins));
+}
 const formatted = (v) => `${JSON.stringify(v, null, 2)}\n`;
 const rank = (v) =>
   v
@@ -139,6 +153,13 @@ function load(root, files) {
     check(
       bytes && textHash(bytes) === data.companion,
       "Generated workflow edited or missing. Preserving local changes.",
+    );
+  }
+  if (data.pythonRunner) {
+    const bytes = read(root, pythonRunner);
+    check(
+      bytes && textHash(bytes) === data.pythonRunner,
+      "Managed Python runner edited or missing. Preserving local changes.",
     );
   }
   return { data, raw };
@@ -266,10 +287,11 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       pending.push(edit(file, source, format(detach(input, hooks))));
     }
     if (state.companion) pending.push(edit(companionPath, read(root, companionPath), null));
+    if (state.pythonRunner) pending.push(edit(pythonRunner, read(root, pythonRunner), null));
     const config = read(root, settings);
     if (config && textHash(config) === state.config) pending.push(edit(settings, config, null));
     else if (config) warnings.push("Kept user settings in .cipacer/config.json");
-    if (state.ignore === sum(exceptionRules)) {
+    if (recognizedIgnore(state.ignore)) {
       const rules = read(root, exceptionFile);
       if (rules && textHash(rules) === state.ignore) pending.push(edit(exceptionFile, rules, null));
       else if (rules) warnings.push("Kept modified .cipacer/.gitignore");
@@ -300,6 +322,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   const managed = !observe && (options.provision || !!state?.engines);
   if (managed) {
     context.managed = project;
+    context.python = !!state?.pythonRunner || !existsSync(join(root, pythonRunner));
     context.onlyManaged = !parallel;
     if (!parallel && Array.isArray(state?.declined)) context.declined = new Set(state.declined);
   }
@@ -449,7 +472,12 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     // and previously selected commands. Never stack generated steps.
     const refresh =
       prior &&
-      item.provider === "github" &&
+      (item.provider === "github" ||
+        (context.python &&
+          prior.hooks.some(
+            (h) =>
+              h.type === "engine" && !h.python && analyzeLine(h.cmd)?.engine === "pytest-xdist",
+          ))) &&
       managed &&
       command === "init" &&
       !parallel &&
@@ -552,6 +580,13 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     next.runner = state.runner;
     next.fallback = state.fallback;
   }
+  if (next.targets.some(({ hooks }) => hooks.some((h) => h.type === "engine" && h.python))) {
+    const text = pythonScript();
+    next.pythonRunner = sum(text);
+    const before = read(root, pythonRunner);
+    check(!before || state?.pythonRunner, "Existing Python runner is not managed");
+    if (next.pythonRunner !== state?.pythonRunner) pending.push(edit(pythonRunner, before, text));
+  } else if (state?.pythonRunner) pending.push(edit(pythonRunner, read(root, pythonRunner), null));
   const accelerated = next.targets.flatMap(({ file, hooks }) =>
     hooks.filter(managedHook).map(({ type, cmd, count }) => ({
       file,
@@ -622,10 +657,19 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     bundle,
     settings,
     statePath,
+    ...(next.pythonRunner ? [pythonRunner] : []),
     ...(next.companion ? [companionPath] : []),
   ];
   let ignoredFiles = ignored(root, checkPaths);
-  if (state?.ignore === sum(exceptionRules)) next.ignore = state.ignore;
+  const managedRules = next.pythonRunner ? pythonRules : exceptionRules;
+  if (recognizedIgnore(state?.ignore)) {
+    next.ignore = state.ignore;
+    const before = read(root, exceptionFile);
+    if (before && textHash(before) === state.ignore && state.ignore !== sum(managedRules)) {
+      next.ignore = sum(managedRules);
+      pending.push(edit(exceptionFile, before, managedRules));
+    }
+  }
   let addedRules = false;
   if (
     ignoredFiles?.some((path) => generated.includes(path)) &&
@@ -633,8 +677,8 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     ignored(root, [".cipacer/"])?.length === 0 &&
     read(root, exceptionFile) === null
   ) {
-    next.ignore = sum(exceptionRules);
-    pending.push(edit(exceptionFile, null, exceptionRules));
+    next.ignore = sum(managedRules);
+    pending.push(edit(exceptionFile, null, managedRules));
     addedRules = true;
     if (dryRun) ignoredFiles = ignoredFiles.filter((path) => !generated.includes(path));
   }

@@ -10,7 +10,17 @@ export function action(name, inputs) {
   check(Object.hasOwn(pins, name), "Unknown tool action");
   return { uses: `${name}@${pins[name].revision}`, ...(inputs ? { with: inputs } : {}) };
 }
+function downloads(manager, path, lock) {
+  const prefix = `ci-pacer-${manager}-v1-\${{ runner.os }}-\${{ runner.arch }}-`;
+  return {
+    ...action("actions/cache", { path, key: `${prefix}\${{ hashFiles('${lock}') }}` }),
+    "continue-on-error": true,
+  };
+}
 export const profiles = {
+  npm: downloads("npm", "~/.npm/_cacache", "package-lock.json"),
+  shrinkwrap: downloads("shrinkwrap", "~/.npm/_cacache", "npm-shrinkwrap.json"),
+  pip: downloads("pip", "~/.cache/pip", "requirements.txt"),
   go: action("actions/setup-go", { "go-version-file": "go.mod", cache: true }),
   rust: action("Swatinem/rust-cache"),
   gradle: action("gradle/actions/setup-gradle"),
@@ -94,7 +104,16 @@ export function stackInfo(root, tracked) {
   const versions = read(".tool-versions");
   const cmake = read("CMakeLists.txt");
   const hasRubyTests = has("Gemfile", "Gemfile.lock", ".ruby-version");
+  const standardNpm =
+    ![".npmrc", "pnpm-lock.yaml", "yarn.lock", "bun.lock", "bun.lockb"].some((file) =>
+      rootFiles.includes(file),
+    ) &&
+    (!manager || manager.startsWith("npm@"));
   return {
+    npm: standardNpm && has("package.json", "package-lock.json") && !has("npm-shrinkwrap.json"),
+    shrinkwrap:
+      standardNpm && has("package.json", "npm-shrinkwrap.json") && !has("package-lock.json"),
+    pip: has("requirements.txt") && !rootFiles.includes("pip.conf"),
     go: has("go.mod", "go.sum") && /^go \d+\.\d+/m.test(read("go.mod")),
     rust: has("Cargo.toml", "Cargo.lock"),
     gradle:

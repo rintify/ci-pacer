@@ -44,8 +44,13 @@ export function analyzeLine(command) {
 }
 export const scriptName = (cmd) => (cmd.split(" ")[1] === "test" ? "test" : cmd.split(" ")[2]);
 export const hookId = (cmd, count) => sum(`${count}\n${cmd}`).slice(0, 24);
-export function wrapper(cmd, count) {
-  return `if test -f .cipacer/run.cjs && command -v node >/dev/null 2>&1; then node .cipacer/run.cjs boost --id ${hookId(cmd, count)}; else ${cmd}; fi`;
+export function wrapper(cmd, count, python = false) {
+  const bin = cmd.startsWith("python ") ? "python" : "python3";
+  const fallback =
+    python && py.test(cmd)
+      ? ` elif test -f .cipacer/py-run.py && command -v ${bin} >/dev/null 2>&1; then ${bin} -I .cipacer/py-run.py ${count} ${cmd};`
+      : "";
+  return `if test -f .cipacer/run.cjs && command -v node >/dev/null 2>&1; then node .cipacer/run.cjs boost --id ${hookId(cmd, count)};${fallback} else ${cmd}; fi`;
 }
 
 export function manifest(root) {
