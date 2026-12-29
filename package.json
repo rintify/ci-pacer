@@ -1,6 +1,6 @@
 {
   "name": "@rintify/ci-pacer",
-  "version": "1.4.0",
+  "version": "1.5.0",
   "private": true,
   "description": "Balance CI from historical timings without dropping tests",
   "type": "module",
@@ -27,6 +27,7 @@
     "bundle": "node scripts/build.mjs && node scripts/pack.mjs"
   },
   "dependencies": {
+    "modern-tar": "0.8.7",
     "sax": "2.0.1",
     "yaml": "2.9.1"
   },

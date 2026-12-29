@@ -1,0 +1,115 @@
+{
+  "moon": {
+    "version": "2.6.10",
+    "platforms": {
+      "linux-arm64": {
+        "url": "https://registry.npmjs.org/@moonrepo/core-linux-arm64-gnu/-/core-linux-arm64-gnu-2.6.10.tgz",
+        "size": 25228215,
+        "sha256": "366ca9e16545c59b93546e50f913d04331a57bf314d4f8b6fc28e72adaee83af",
+        "path": "package/moon",
+        "binary": "7e28569a162d3841d106388c96b68d30882edd71dbc8d5bb11a73cc4e9beff03"
+      },
+      "linux-arm64-musl": {
+        "url": "https://registry.npmjs.org/@moonrepo/core-linux-arm64-musl/-/core-linux-arm64-musl-2.6.10.tgz",
+        "size": 24840421,
+        "sha256": "2a62fb625131e745f45ceafd2e585dd131832160968f91d1a1fa9cb6eb0ac767",
+        "path": "package/moon",
+        "binary": "49160d0edd088c94387ac59d4f3c6320fbcd8a9b865016f599f7549940e2b1ff"
+      },
+      "linux-x64": {
+        "url": "https://registry.npmjs.org/@moonrepo/core-linux-x64-gnu/-/core-linux-x64-gnu-2.6.10.tgz",
+        "size": 23561772,
+        "sha256": "53f46e395035b8f3887c3330d1e086d2b791357d0ffb74a83da9db642dae0a74",
+        "path": "package/moon",
+        "binary": "05c82527e13ad369bbfd7dfc09f990ef54fb7502c2dd57db764413c2fa8c079f"
+      },
+      "linux-x64-musl": {
+        "url": "https://registry.npmjs.org/@moonrepo/core-linux-x64-musl/-/core-linux-x64-musl-2.6.10.tgz",
+        "size": 23779005,
+        "sha256": "fe0fbcca83b05fc31a06e0298a1f876439e1e1510ff9a11e5cef91cb40a0cb91",
+        "path": "package/moon",
+        "binary": "e81eeb8bf5c565387ec4766574b3a0941b9b1ffcf4cbf7a643a5acde9cbc5d49"
+      },
+      "darwin-arm64": {
+        "url": "https://registry.npmjs.org/@moonrepo/core-macos-arm64/-/core-macos-arm64-2.6.10.tgz",
+        "size": 18828312,
+        "sha256": "369dbdc876c0f31891aba5dec3e360a0d4ca1fc55600fc7cf1c183d2745feae7",
+        "path": "package/moon",
+        "binary": "ad6289c3f58a08c9ea01845292e1f8847041f9066f70249852bf7386d13ba0ef"
+      },
+      "darwin-x64": {
+        "url": "https://registry.npmjs.org/@moonrepo/core-macos-x64/-/core-macos-x64-2.6.10.tgz",
+        "size": 19260020,
+        "sha256": "d79703beb546481e24f65751e244a999ce3c80d66fa9bdf007bcef531c6f5185",
+        "path": "package/moon",
+        "binary": "f9bcfbd93d5ba6b71d85a0fb63731e47301eca1af8ed86716c3e344c5888366a"
+      },
+      "win32-x64": {
+        "url": "https://registry.npmjs.org/@moonrepo/core-windows-x64-msvc/-/core-windows-x64-msvc-2.6.10.tgz",
+        "size": 16805689,
+        "sha256": "37237e2af61ae819ddaed9c34e80b2dd4ea7c265fec30bc2b9f1d1c2ebd73300",
+        "path": "package/moon.exe",
+        "binary": "e02561f473a29739295f8d24d0384acea4894b36561e75f7e4eb4adec028d1f9"
+      }
+    }
+  },
+  "turbo": {
+    "version": "2.11.18",
+    "platforms": {
+      "darwin-x64": {
+        "url": "https://registry.npmjs.org/@turbo/darwin-64/-/darwin-64-2.11.18.tgz",
+        "size": 29998130,
+        "sha256": "703fa50c1b56d4e59a51506e924fd121881f7fdde17db70a907fedd933250ac0",
+        "path": "turbo-darwin-x64/bin/turbo",
+        "binary": "b739c1913e8fe9643b00c74e23bc0b7e2f663be2679cd8bff3990cfdd4866897"
+      },
+      "darwin-arm64": {
+        "url": "https://registry.npmjs.org/@turbo/darwin-arm64/-/darwin-arm64-2.11.18.tgz",
+        "size": 27836351,
+        "sha256": "91678a12c24675f5b45184ec2c0e461b9fb0822da00652b8473ead6b2cd712c6",
+        "path": "turbo-darwin-arm64/bin/turbo",
+        "binary": "4b16a852e1b45543ed9c13686fd434058c277369242b00ee77aa57d247634a22"
+      },
+      "linux-x64": {
+        "url": "https://registry.npmjs.org/@turbo/linux-64/-/linux-64-2.11.18.tgz",
+        "size": 30909469,
+        "sha256": "834ab0372f7b74a31c3372ac135f2b4b7c1d92d312f4763e1ca2f060b7b68400",
+        "path": "turbo-linux-x64/bin/turbo",
+        "binary": "79685e7dcfca0d3d36042ffe3eec6056c1a65814991477d64d065f08d35a0cc5"
+      },
+      "linux-arm64": {
+        "url": "https://registry.npmjs.org/@turbo/linux-arm64/-/linux-arm64-2.11.18.tgz",
+        "size": 30314884,
+        "sha256": "4610f9b0778d3ad5bf25baac3c8caafa0215b488d0d98c29a8a72e61b49e6657",
+        "path": "turbo-linux-arm64/bin/turbo",
+        "binary": "5b0a77f46ef91e643e1bb669ef5818fa6ac9ead8f61353b2606e8ce1885027bb"
+      },
+      "win32-x64": {
+        "url": "https://registry.npmjs.org/@turbo/windows-64/-/windows-64-2.11.18.tgz",
+        "size": 31653170,
+        "sha256": "584974e61e75dd0c451b036b2edadcb5c8124b7a8d2324325c266c009180b844",
+        "path": "turbo-windows-x64/bin/turbo.exe",
+        "binary": "75b9788e47da3a1e6c0d3aaf53d7e69005aa8ecad4ecb1cbb1b21678c22a62b9"
+      },
+      "win32-arm64": {
+        "url": "https://registry.npmjs.org/@turbo/windows-arm64/-/windows-arm64-2.11.18.tgz",
+        "size": 31653169,
+        "sha256": "9c594a776bcda78f90857200209b20dc3198b1645db3752ed876059f819c2453",
+        "path": "turbo-windows-arm64/bin/turbo.exe",
+        "binary": "75b9788e47da3a1e6c0d3aaf53d7e69005aa8ecad4ecb1cbb1b21678c22a62b9"
+      }
+    }
+  },
+  "pytest-xdist": {
+    "version": "3.8.0",
+    "url": "https://files.pythonhosted.org/packages/ca/31/d4e37e9e550c2b92a9cbc2e4d0b7420a27224968580b5a447f420847c975/pytest_xdist-3.8.0-py3-none-any.whl",
+    "size": 46396,
+    "sha256": "202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88"
+  },
+  "execnet": {
+    "version": "2.1.1",
+    "url": "https://files.pythonhosted.org/packages/43/09/2aea36ff60d16dd8879bdb2f5b3ee0ba8d08cbbdcdfe870e695ce3784385/execnet-2.1.1-py3-none-any.whl",
+    "size": 40612,
+    "sha256": "26dee51f1b80cebd6d0ca8e74dd8745419761d3bef34163928cbebbdc4749fdc"
+  }
+}

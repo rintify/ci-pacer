@@ -75,7 +75,10 @@ endforeach()
   const parallel = commands(read());
   assert.equal(parallel[2], "cmake --build build");
   const execute = (line, i) => {
-    const [cmd, ...args] = line.split(" ");
+    const id = line.match(/--id ([0-9a-f]+)/)?.[1];
+    const [cmd, ...args] = id
+      ? [process.execPath, ".cipacer/run.cjs", "boost", "--id", id]
+      : line.split(" ");
     const start = performance.now();
     const r = spawnSync(cmd, args, options);
     const ms = Math.round(performance.now() - start);
@@ -100,10 +103,22 @@ endforeach()
   ]) {
     const result = measured.trials.find((t) => t.command === command);
     assert.equal(result.tests, count, JSON.stringify(result));
-    assert.equal(commands(read()).includes(result.after), result.adopted);
+    assert.equal(
+      measured.accelerated.some((a) => a.command === command),
+      result.adopted,
+    );
   }
+  assert.deepEqual(cli("setup").changes, []);
+  cli("uninstall");
+  cli("setup", "--parallel", "2");
   put("tests/test_bad.py", "def test_failure():\n    assert False\n");
-  const [cmd, ...args] = parallel[0].split(" ");
+  const [cmd, ...args] = [
+    process.execPath,
+    ".cipacer/run.cjs",
+    "boost",
+    "--id",
+    parallel[0].match(/--id ([0-9a-f]+)/)[1],
+  ];
   const failure = spawnSync(cmd, args, options);
   assert.equal(failure.status, 1);
   assert.match(failure.stdout, /1 failed, 6 passed/);

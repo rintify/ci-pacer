@@ -5,10 +5,12 @@
 Node.js 22.14以降とnpmがある環境で、対象リポジトリのルートから実行します。GitHubへのログイン、npmへのログイン、グローバルインストールは不要です。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.4.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.5.0/ci-pacer.tgz setup
 ```
 
-URLの `v1.4.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
+URLの `v1.5.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
+
+`setup` は検査に合わせて **Turborepo、moon、pytest-xdist と execnet** をリポジトリ外へ自動導入します。実行するマシンでも不足分を取得します。適用したコマンドは `accelerated`、選んだツールと取得状況は `engines` に表示します。[対応条件と自動実行の例](docs/engines.md)を確認できます。
 
 初回の差分を通常の手順でコミットして反映すると、以後は起動時に互換リリースを確認し、リポジトリ内の設定ファイルを編集せずに新しい本体を使います。CI Pacerは利用側のコミット、push、必須チェックの変更を行いません。
 

@@ -28,6 +28,13 @@ jobs:
       - run: npm run lint
       - run: npm run bundle
       - run: node scripts/smoke-install.mjs
+      - name: Exercise automatic engine installation in an empty cache
+        if: matrix.node == 24
+        run: |
+          python3 -m venv "$RUNNER_TEMP/pytest-only"
+          source "$RUNNER_TEMP/pytest-only/bin/activate"
+          python -m pip install --disable-pip-version-check pytest==9.0.2
+          node scripts/engine-check.mjs
       - name: Check the standalone workflow analyzer
         run: node dist/ci-pacer.mjs analyze --runs examples/casru/gate-runs.json --gate pr-ci --definition examples/casru/needs.yml --out .ci-pacer/gate.json
       - id: plan

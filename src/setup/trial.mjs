@@ -8,7 +8,7 @@ import { junit } from "../junit.mjs";
 
 // Only the explicit --benchmark-tests mode invokes project code. Use fresh
 // reports and compare complete test identities, not just counts or exit codes.
-export function timed(root, command, framework) {
+export function timed(root, command, framework, extra = {}) {
   const temp = mkdtempSync(join(tmpdir(), "pacer-trial-"));
   try {
     const file = join(temp, "result.xml");
@@ -19,6 +19,7 @@ export function timed(root, command, framework) {
     const start = performance.now();
     const result = spawnSync(bin, args, {
       cwd: root,
+      env: { ...process.env, ...extra },
       timeout: 900000,
       stdio: ["ignore", 2, 2],
       windowsHide: true,

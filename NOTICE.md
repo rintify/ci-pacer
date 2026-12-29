@@ -4,6 +4,10 @@ JUnit XMLの読込には [sax 2.0.1](https://github.com/isaacs/sax-js) を使い
 
 ワークフローの依存関係の読込には [yaml 2.9.1](https://github.com/eemeli/yaml) を使います。著作権者はEemeli Aro、ライセンスはISCです。配布用CLIに同パッケージのLICENSE全文を含めています。
 
+取得したアーカイブの読込には [modern-tar 0.8.7](https://github.com/ayuhito/modern-tar) を使います。Copyright (c) 2025 Ayuhito。単体 CLI に MIT ライセンスの全文を含めています。
+
+[Turborepo](https://github.com/vercel/turborepo)、[moon](https://github.com/moonrepo/moon)、[pytest-xdist](https://github.com/pytest-dev/pytest-xdist)、[execnet](https://github.com/pytest-dev/execnet) は必要に応じて各配布元から取得する外部ツールです。配布ファイルとバージョンは [tools.json](src/engines/tools.json) を参照してください。
+
 開発用に [Biome](https://github.com/biomejs/biome) と [esbuild](https://github.com/evanw/esbuild) を使います。CIはGitHubの [checkout](https://github.com/actions/checkout) と [setup-node](https://github.com/actions/setup-node) をコミット固定で使用します。
 
 次のプロジェクトを調査し、アルゴリズムや運用上の考え方を参考にして実装しています。各プロジェクトのソースの転載は行っていません。

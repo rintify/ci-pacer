@@ -6,7 +6,11 @@ const sax = JSON.parse(readFileSync("node_modules/sax/package.json", "utf8"));
 const yamlLicense = readFileSync("node_modules/yaml/LICENSE", "utf8")
   .trim()
   .replaceAll("\r\n", "\n");
+const tarLicense = readFileSync("node_modules/modern-tar/LICENSE", "utf8")
+  .trim()
+  .replaceAll("\r\n", "\n");
 const notice =
+  `/*! Includes modern-tar (MIT)\n${tarLicense}\n*/\n` +
   "/*! Includes sax " +
   sax.version +
   " by Isaac Z. Schlueter and contributors. " +

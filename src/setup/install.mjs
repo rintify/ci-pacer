@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import pkg from "../../package.json" with { type: "json" };
 import { check } from "../balance.mjs";
+import { analyzeLine, projectInfo } from "../engines/catalog.mjs";
+import { requirements, versions } from "../engines/provision.mjs";
 import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
 import { companionPath, inspect } from "./detect.mjs";
@@ -21,8 +23,10 @@ import {
 import { application, detach, integrate } from "./hooks.mjs";
 import { checkMigration, enginePath, migrate } from "./migration.mjs";
 import { nativePlan, workers } from "./native.mjs";
-import { trial } from "./trial.mjs";
+import { starter } from "./starter.mjs";
+import { timed, trial } from "./trial.mjs";
 
+const managedHook = (h) => h.type === "engine" || h.type === "native";
 const statePath = ".cipacer/install.lock";
 const settings = ".cipacer/config.json";
 const loader = ".cipacer/run.cjs";
@@ -202,7 +206,9 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   const root = rootDir(options.dir);
   const found = inspect(root);
   const context = nativeContext(root);
+  const project = projectInfo(root);
   if (command === "detect") {
+    if (options.provision) context.managed = project;
     for (const item of found.ci) {
       if (item.kind !== "yaml" || (item.provider === "github" && !item.eligible)) continue;
       try {
@@ -214,7 +220,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
         if (candidates.length) item.parallel = candidates;
       } catch {}
     }
-    return found;
+    return { ...found, checks: project.checks, engines: project.engines };
   }
   const files = new Set(found.ci.map((i) => i.file));
   const prev = load(root, files);
@@ -235,6 +241,8 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     return {
       ...found,
       installed: state?.version ?? null,
+      engines: state?.engines ?? [],
+      checks: project.checks,
       engine: version,
       targets: state?.targets ?? [],
       companion: !!state?.companion,
@@ -284,6 +292,12 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   if (priorConfig === null) pending.push(edit(settings, null, config));
   const observe = state?.observe ?? !!options["observe-only"];
   const parallel = options.parallel === undefined ? undefined : workers(options.parallel);
+  const managed = !observe && (options.provision || !!state?.engines);
+  if (managed) {
+    context.managed = project;
+    context.onlyManaged = !parallel;
+    if (!parallel && Array.isArray(state?.declined)) context.declined = new Set(state.declined);
+  }
   const trials = new Map();
   if (options["benchmark-tests"]) {
     check(
@@ -291,11 +305,22 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       "--benchmark-tests needs --parallel N and cannot run during --dry-run",
     );
     check(
-      !state?.targets.some((t) => t.hooks.some((h) => h.type === "native")),
+      !state?.targets.some((t) => t.hooks.some(managedHook)),
       "Benchmark against the original commands before enabling native parallelism",
     );
     context.allow = (cmd, after, framework) => {
-      if (!trials.has(cmd)) trials.set(cmd, trial(root, cmd, after, framework));
+      if (!trials.has(cmd))
+        trials.set(
+          cmd,
+          trial(root, cmd, after, framework, (dir, command, kind) =>
+            timed(
+              dir,
+              command,
+              kind,
+              kind === "pytest" && command === after ? options.testEnv : {},
+            ),
+          ),
+        );
       return trials.get(cmd).adopted;
     };
   }
@@ -325,19 +350,23 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     tracked.add(file);
     pending.push(edit(file, source, format(change.text)));
   };
-  const github = companion(found.ci);
+  const locks = cacheInputs(root, found.locks);
+  const bootstrap = managed && !found.ci.length ? starter(root, project, locks) : null;
+  const github = bootstrap ?? companion(found.ci);
   if (github) {
     const current = textFile(root, companionPath);
     if (current !== null && !state?.companion)
       warnings.push(`Existing ${companionPath} left untouched`);
     else {
       next.companion = sum(github);
+      if (bootstrap) next.starter = true;
       if (current === null || textHash(current) !== next.companion)
         pending.push(edit(companionPath, current, github));
     }
   } else if (state?.companion) {
     next.companion = state.companion;
-    warnings.push("Previously detected GitHub workflows are no longer available");
+    if (state.starter) next.starter = true;
+    warnings.push("Previously generated GitHub workflow retained. Check the environment.");
   }
 
   if (!observe && files.has(pr) && !tracked.has(pr) && !tracked.has(tools)) {
@@ -357,7 +386,6 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       attach(tools, app.ts, app.change.ts);
     }
   }
-  const locks = cacheInputs(root, found.locks);
   if (state?.policy) next.policy = state.policy;
   if (options.migrate) {
     check(
@@ -374,7 +402,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     const prior = next.targets.find((t) => t.file === item.file);
     if (
       prior &&
-      (!parallel ||
+      ((!parallel && (!managed || prior.hooks.some(managedHook))) ||
         pending.some((p) => p.path === item.file) ||
         prior.hooks.some((h) => h.type.startsWith("app-")))
     )
@@ -390,24 +418,24 @@ export function installProject(command, options = {}, getRuntime = runtime) {
             observe,
             partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
           });
-      if (!parallel) {
+      if (!parallel && !managed) {
         attach(item.file, source, changes);
         continue;
       }
       const base = prior?.hooks ?? changes?.hooks ?? [];
-      const native = base.filter((h) => h.type === "native");
+      const native = base.filter(managedHook);
       const text = changes?.text ?? input;
       const plan = nativePlan(
         native.length ? detach(text, native) : text,
         item.provider,
         context,
-        parallel,
+        parallel ?? 2,
       );
       if (native.length && !plan.hooks.length) {
         warnings.push(`Preserved existing parallel settings in ${item.file}`);
         continue;
       }
-      const hooks = [...base.filter((h) => h.type !== "native"), ...plan.hooks];
+      const hooks = [...base.filter((h) => !managedHook(h)), ...plan.hooks];
       check(hooks.length <= 501, "Too many commands");
       if (prior) {
         check(detach(plan.text, hooks) === detach(input, base), "Parallel edit is not reversible");
@@ -428,10 +456,23 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     next.fallback = state.fallback;
   }
   const accelerated = next.targets.flatMap(({ file, hooks }) =>
-    hooks
-      .filter((h) => h.type === "native")
-      .map(({ cmd, count }) => ({ file, command: cmd, workers: count })),
+    hooks.filter(managedHook).map(({ type, cmd, count }) => ({
+      file,
+      command: cmd,
+      workers: count,
+      ...(type === "engine" ? { engine: analyzeLine(cmd).engine } : {}),
+    })),
   );
+  if (managed) {
+    const declined = options["benchmark-tests"]
+      ? [...trials.entries()].filter(([, trial]) => !trial.adopted).map(([cmd]) => cmd)
+      : state?.declined;
+    if (declined?.length) next.declined = declined;
+    next.engines = requirements([
+      ...project.engines,
+      ...accelerated.map((a) => a.engine).filter(Boolean),
+    ]).map((name) => ({ name, version: versions[name] }));
+  }
   if (parallel && !accelerated.length)
     warnings.push("No eligible native parallel command. Existing test commands kept.");
   const skipped = found.ci.filter(
@@ -442,7 +483,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     warnings.push(
       `Detected ${item.provider} at ${item.file}. No safe automatic hook. Existing file preserved.`,
     );
-  if (!found.ci.length)
+  if (!found.ci.length && !next.starter)
     warnings.push("No known workflow found. Installed the portable runner only.");
   const checkPaths = [
     ...(next.policy
@@ -488,9 +529,11 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     version,
     dryRun,
     changes,
-    githubInsights: !!next.companion,
+    githubInsights: !!next.companion && !next.starter,
+    ...(next.starter ? { githubChecks: true } : {}),
     policy: !!next.policy,
     accelerated,
+    ...(managed ? { engines: next.engines, checks: project.checks } : {}),
     ...(options["benchmark-tests"] ? { trials: [...trials.values()] } : {}),
     targets: next.targets.map((t) => ({ file: t.file, hooks: t.hooks.map((h) => h.type) })),
     updates: JSON.parse(config.replace(/^\uFEFF/u, "")).updates,

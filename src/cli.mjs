@@ -24,7 +24,9 @@ import { tune } from "./tune.mjs";
 const help = [
   `CI Pacer ${pkg.version} · Node 22.14+`,
   "setup [--dir path] [--dry-run] [--observe-only] [--pinned] detects CI and installs the newest verified compatible release.",
-  "init accepts the same options and installs the bundled release without a network check.",
+  "init installs the bundled release. setup/init/upgrade provision selected engines. CI_PACER_OFFLINE=1 forbids network access.",
+  "engines [--dir path] [--dry-run] prepares verified OSS tools in the user cache.",
+  "checks [--dir path] [--only ID ... | --config tasks.json] [--jobs N] [--dry-run] [--reuse] runs detected checks or a task graph.",
   "--benchmark-tests with --parallel N executes local pytest/CTest suites up to four times. Trusted projects only.",
   "--parallel N enables native workers (2..16) on recognized build and test commands. See detect for candidates.",
   "--migrate transfers reviewed CI decision rules for a recognized project. Refuses unknown versions.",
@@ -60,6 +62,9 @@ const help = [
 const common = ["input", "glob"];
 const commands = {
   detect: ["dir"],
+  engines: ["dir", "dry-run"],
+  checks: ["dir", "dry-run", "jobs", "config", "only", "reuse"],
+  boost: ["id"],
   status: ["dir"],
   setup: ["dir", "dry-run", "pinned", "observe-only", "migrate", "parallel", "benchmark-tests"],
   init: ["dir", "dry-run", "pinned", "observe-only", "migrate", "parallel", "benchmark-tests"],
@@ -148,14 +153,24 @@ function parse(argv) {
           "benchmark-tests",
           "migrate",
           "matrix-only",
+          "reuse",
         ].includes(k)
           ? "boolean"
           : "string",
         multiple:
           (cmd === "evaluate" && ["before", "after"].includes(k)) ||
-          ["glob", "times", "junit", "log", "map", "solo", "suite", "focus", "evidence"].includes(
-            k,
-          ),
+          [
+            "glob",
+            "times",
+            "junit",
+            "log",
+            "map",
+            "solo",
+            "suite",
+            "focus",
+            "evidence",
+            "only",
+          ].includes(k),
       },
     ]),
   );
@@ -358,17 +373,56 @@ export async function main(argv) {
       reports.push(junit(read(path), o.key, { strict: cmd === "verify" }));
   }
   let result;
-  if (["detect", "init", "setup", "upgrade", "status", "uninstall"].includes(cmd)) {
+  if (cmd === "checks" || cmd === "boost") {
+    const { checks, boost } = await import("./engines/run.mjs");
+    result = cmd === "checks" ? await checks(o) : await boost(o.id);
+  } else if (
+    ["detect", "init", "setup", "upgrade", "status", "uninstall", "engines"].includes(cmd)
+  ) {
     const { installProject, forwardSetup } = await import("./setup/install.mjs");
     check(!o.out, "Redirect output instead of using --out during installation");
-    if (cmd === "setup") {
+    if (cmd === "setup" && !o["dry-run"]) {
       const code = await forwardSetup(argv, o);
       if (code !== undefined) {
         process.exitCode = code;
         return;
       }
     }
-    result = installProject(cmd === "setup" ? "init" : cmd, o);
+    const { rootDir } = await import("./setup/files.mjs");
+    const { prepare } = await import("./engines/provision.mjs");
+    const root = rootDir(o.dir);
+    if (cmd === "engines") {
+      const state = installProject("status", o);
+      const names = state.installed
+        ? state.engines.map((e) => e.name)
+        : installProject("detect", o).engines;
+      result = { engines: await prepare(root, names, { dryRun: o["dry-run"] }) };
+      if (result.engines.some((e) => e.state === "deferred")) process.exitCode = 1;
+    } else {
+      const provision = ["setup", "init", "upgrade"].includes(cmd);
+      if (provision && o["benchmark-tests"] && o.parallel && !o["dry-run"] && !o["observe-only"]) {
+        const { pythonEnv } = await import("./engines/pytest.mjs");
+        try {
+          o.testEnv = await pythonEnv(root, "python -m pytest");
+        } catch {}
+      }
+      result = installProject(cmd === "setup" ? "init" : cmd, {
+        ...o,
+        provision: provision || cmd === "detect",
+      });
+      if (provision && result.engines) {
+        result.engines = await prepare(
+          root,
+          result.engines.map((e) => e.name),
+          { dryRun: o["dry-run"] },
+        );
+        for (const e of result.engines)
+          if (e.state === "deferred")
+            result.warnings.push(
+              `${e.name} will be provisioned at execution. Original checks remain available.`,
+            );
+      }
+    }
   } else if (cmd === "ci") {
     const { ciInsights } = await import("./setup/insights.mjs");
     await ciInsights();

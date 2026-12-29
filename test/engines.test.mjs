@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import test from "node:test";
+import { parse } from "yaml";
+import { analyzeLine, hookId, projectInfo, wrapper } from "../src/engines/catalog.mjs";
+import { prepare, provision, requirements, valid } from "../src/engines/provision.mjs";
+import tools from "../src/engines/tools.json" with { type: "json" };
+import { validateTasks } from "../src/engines/turbo.mjs";
+import { sum } from "../src/setup/files.mjs";
+import { installProject } from "../src/setup/install.mjs";
+import { nativePlan, removeNative } from "../src/setup/native.mjs";
+
+const file = ".github/workflows/test.yml";
+const flow = (cmd) => `name: verify
+on: push
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ${cmd} # original
+`;
+function temp(t) {
+  const path = mkdtempSync(join(tmpdir(), "engine-test-"));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  return path;
+}
+function fixture(t, files) {
+  const root = temp(t);
+  const write = (path, text) => {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), text);
+  };
+  for (const [k, v] of Object.entries(files)) write(k, v);
+  return {
+    root,
+    write,
+    read: (path) => readFileSync(join(root, path), "utf8"),
+    run: (cmd = "init", opts = {}) =>
+      installProject(cmd, { dir: root, provision: true, ...opts }, () => ({
+        runner: "test\n",
+        compressed: Buffer.from("fake"),
+      })),
+  };
+}
+test("tool pins have verified URLs, platform coverage and immutable hashes", () => {
+  assert.equal(Object.keys(tools.moon.platforms).length, 7);
+  assert.equal(Object.keys(tools.turbo.platforms).length, 6);
+  for (const name of ["moon", "turbo"])
+    for (const key of ["linux-x64", "win32-x64", "darwin-arm64", "linux-arm64", "darwin-x64"]) {
+      const pin = tools[name].platforms[key];
+      assert.equal(new URL(pin.url).hostname, "registry.npmjs.org");
+      assert.match(pin.sha256, /^[a-f0-9]{64}$/);
+      assert.match(pin.binary, /^[a-f0-9]{64}$/);
+      assert.ok(pin.size > 1000000);
+    }
+  assert.deepEqual(requirements(["pytest-xdist", "execnet", "moon"]), [
+    "pytest-xdist",
+    "execnet",
+    "moon",
+  ]);
+});
+test("offline, corrupted, truncated and oversized payloads never become executable", async (t) => {
+  const root = temp(t),
+    cache = temp(t);
+  const env = { CI_PACER_CACHE_DIR: cache };
+  const offline = { ...env, CI_PACER_OFFLINE: "1" };
+  const file = join(cache, "fake");
+  writeFileSync(file, "other");
+  assert.equal(valid(file, sum("ok")), false);
+  assert.equal(valid(file, sum("other")), true);
+  assert.equal(
+    (await prepare(root, ["moon"], { env: offline, transport: assert.fail }))[0].state,
+    "deferred",
+  );
+  assert.equal(
+    (await prepare(root, ["moon"], { dryRun: true, transport: assert.fail }))[0].state,
+    "planned",
+  );
+  for (const size of [5, tools.execnet.size, tools.execnet.size + 1]) {
+    await assert.rejects(
+      provision(root, "execnet", { env, transport: async () => new Response(Buffer.alloc(size)) }),
+      /integrity|Oversized/,
+    );
+  }
+  await assert.rejects(
+    provision(root, "execnet", { env: { CI_PACER_CACHE_DIR: root } }),
+    /outside the checkout/,
+  );
+  await assert.rejects(provision(root, "__proto__", { env }), /Unknown engine/);
+});
+test("automatic provisioning is reversible and preserves existing config and quoted YAML, LF or CRLF", (t) => {
+  for (const nl of ["\n", "\r\n"]) {
+    const input = flow("'python -m pytest -q tests'").replaceAll("\n", nl);
+    const { root, read, run } = fixture(t, {
+      [file]: input,
+      "requirements.txt": "pytest==9.0.0\n",
+    });
+    const preview = run("init", { "dry-run": true });
+    assert.equal(preview.accelerated[0].engine, "pytest-xdist");
+    assert.ok(!existsSync(join(root, ".cipacer")));
+    const result = run();
+    assert.deepEqual(
+      result.engines.map((e) => e.name),
+      ["pytest-xdist", "execnet"],
+    );
+    assert.ok(read(file).includes(wrapper("python -m pytest -q tests", 2)));
+    assert.equal(read("requirements.txt"), "pytest==9.0.0\n");
+    assert.deepEqual(run().changes, []);
+    assert.deepEqual(run("upgrade").changes, []);
+    run("uninstall");
+    assert.equal(read(file), input);
+  }
+});
+test("automatic integration respects configured workers, sensitive jobs and edited hooks", (t) => {
+  const { run, read, write } = fixture(t, {
+    [file]: flow("pytest"),
+    "pytest.ini": "[pytest]\naddopts = --strict-markers\n",
+  });
+  assert.deepEqual(run().accelerated, []);
+  run("uninstall");
+  write("pytest.ini", "[pytest]\n");
+  write(file, flow("pytest").replace("on: push", "on: pull_request_target"));
+  assert.deepEqual(run().accelerated, []);
+  run("uninstall");
+  write(file, flow("pytest"));
+  run();
+  const mutated = read(file).replace("else pytest;", "else pytest -v;");
+  write(file, mutated);
+  assert.throws(() => run("uninstall"), /moved or edited/);
+  assert.equal(read(file), mutated);
+});
+test("workspace mode requires exact npm/Turbo directory, task and script equality", () => {
+  const packages = [
+    { location: "a/b", scripts: { lint: "node -v" } },
+    { location: "c", scripts: {} },
+  ];
+  const item = { directory: "a\\b", task: "lint", command: "node -v" };
+  assert.equal(validateTasks(packages, [item], ["lint"]), 1);
+  for (const mismatch of [
+    [],
+    [item, item],
+    [{ ...item, directory: "other" }],
+    [{ ...item, command: "node fake" }],
+  ])
+    assert.throws(() => validateTasks(packages, mismatch, ["lint"]), /differ/);
+});
+test("only complete allowlisted commands are reversible, with no extra shell interpretation", (t) => {
+  const { root } = fixture(t, {
+    "package.json": '{"workspaces":["a/*"]}',
+    "package-lock.json": "{}",
+  });
+  const context = { managed: projectInfo(root), onlyManaged: true };
+  for (const cmd of [
+    "pytest",
+    "go vet ./... && go test ./...",
+    "npm run lint --workspaces --if-present",
+  ]) {
+    const { text, hooks } = nativePlan(flow(cmd), "github", context, 3);
+    assert.equal(hooks[0].type, "engine");
+    assert.ok(text.includes(hookId(cmd, 3)));
+    assert.equal(removeNative(text, hooks), flow(cmd));
+  }
+  for (const cmd of [
+    "npm run deploy",
+    "pytest || true",
+    "pytest; exit 0",
+    "go test ./... && echo done",
+    "pytest -n 7",
+    "pytest\n",
+    "npm run lint && npm run lint",
+  ]) {
+    assert.equal(analyzeLine(cmd), undefined);
+  }
+});
+test("fresh GitHub checkout gains a real CI job and no provider is fabricated for unrelated origins", (t) => {
+  for (const host of ["github.com", "example.org"]) {
+    const { root, read, run } = fixture(t, {
+      "package.json": '{"scripts":{"lint":"node -v","test":"node --test"}}',
+      "package-lock.json": "{}",
+    });
+    const git = (...args) => execFileSync("git", args, { cwd: root, stdio: "ignore" });
+    git("init", "-q");
+    git("remote", "add", "origin", `https://${host}/example/fixture.git`);
+    git("add", "package.json", "package-lock.json");
+    const result = run();
+    assert.equal(!!result.githubChecks, host === "github.com");
+    if (result.githubChecks) {
+      const config = parse(read(".github/workflows/ci-pacer.yml"));
+      assert.equal(config.permissions.contents, "read");
+      assert.equal(config.jobs.checks.steps.at(-1).run, "node .cipacer/run.cjs checks");
+      assert.deepEqual(run().changes, []);
+    }
+    run("uninstall");
+    assert.ok(!existsSync(join(root, ".github/workflows/ci-pacer.yml")));
+  }
+});

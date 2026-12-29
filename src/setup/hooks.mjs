@@ -106,10 +106,10 @@ function removeScalar(text, after, width) {
   return restored;
 }
 export function detach(source, hooks) {
-  const native = hooks.filter((h) => h.type === "native");
+  const native = hooks.filter((h) => h.type === "native" || h.type === "engine");
   let text = native.length ? removeNative(source, native) : source;
   for (const spec of [...hooks].reverse()) {
-    if (spec.type === "native") continue;
+    if (spec.type === "native" || spec.type === "engine") continue;
     const [before, after] = snippet(spec);
     check(
       text.split(after).length === 2,

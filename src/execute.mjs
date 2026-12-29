@@ -31,11 +31,12 @@ export async function withProcesses(body) {
     stopped = signal;
     for (const child of active) child.kill(signal);
   }
-  function launch(command, extra = {}) {
+  function launch(command, extra = {}, cwd) {
     check(!stopped, "Interrupted");
     const start = performance.now();
     return new Promise((resolve, reject) => {
       const child = spawn(command[0], command.slice(1), {
+        cwd,
         env: { ...process.env, ...extra },
         stdio: ["ignore", "inherit", "inherit"],
         shell: false,
