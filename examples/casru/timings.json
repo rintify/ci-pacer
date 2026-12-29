@@ -1,0 +1,36 @@
+{
+  "ui": {
+    ".features-gen/features/web/export-search.feature.spec.js": 104339,
+    ".features-gen/features/web/search.feature.spec.js": 260781,
+    ".features-gen/features/web/attachments.feature.spec.js": 19009,
+    ".features-gen/features/web/backfill.feature.spec.js": 25468,
+    ".features-gen/features/web/dialogs.feature.spec.js": 62340,
+    ".features-gen/features/web/export.feature.spec.js": 89620,
+    ".features-gen/features/web/live.feature.spec.js": 117495,
+    ".features-gen/features/web/management.feature.spec.js": 71584,
+    ".features-gen/features/web/motion.feature.spec.js": 62929,
+    ".features-gen/features/web/reactions.feature.spec.js": 19218,
+    ".features-gen/features/web/roundtrip.feature.spec.js": 15526,
+    ".features-gen/features/web/settings.feature.spec.js": 9869,
+    ".features-gen/features/web/vector-panel.feature.spec.js": 12057,
+    ".features-gen/features/workflow/health.feature.spec.js": 8459
+  },
+  "integration": {
+    ".features-gen/features/api/session.feature.spec.js": 11600,
+    ".features-gen/features/archive/capacity.feature.spec.js": 16156,
+    ".features-gen/features/api/timeline-race.feature.spec.js": 6813,
+    ".features-gen/features/archive/erasure.feature.spec.js": 106678,
+    ".features-gen/features/archive/icons.feature.spec.js": 12184,
+    ".features-gen/features/archive/reactions.feature.spec.js": 59349,
+    ".features-gen/features/archive/timeline-files.feature.spec.js": 6167,
+    ".features-gen/features/archive/versions.feature.spec.js": 19040,
+    ".features-gen/features/backfill/period.feature.spec.js": 11991,
+    ".features-gen/features/discord/gateway.feature.spec.js": 22054,
+    ".features-gen/features/scope/order.feature.spec.js": 6078,
+    ".features-gen/features/scope/outage.feature.spec.js": 13487,
+    ".features-gen/features/search/delivery.feature.spec.js": 125244,
+    ".features-gen/features/backfill/capture.feature.spec.js": 134249,
+    ".features-gen/features/search/lookup.feature.spec.js": 37193,
+    ".features-gen/features/search/switch.feature.spec.js": 169892
+  }
+}

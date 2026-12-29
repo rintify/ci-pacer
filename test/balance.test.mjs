@@ -1,0 +1,43 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { balance, verify, learn } from "../src/index.mjs";
+
+test("skew, cold start and noisy history", () => {
+  const ids = ["late", "tiny", "big", "small", "new"];
+  const history = learn([
+    {big: 500, small: 200, tiny: 1, late: 400, retired: 99},
+    {big: 502, small: 200, tiny: 1, late: 400},
+    {big: 90000, small: 200, tiny: 1, late: 400}
+  ]);
+  const plan = balance(ids, history, {shards: 3, startupMs: 100});
+  verify(ids, plan);
+  assert.equal(plan.peakMs, 602);
+  assert.deepEqual(plan.unknown, ["new"]);
+  assert.deepEqual(balance([...ids].reverse(), history, {shards: 3, startupMs: 100}), plan);
+  assert.equal(balance(ids, {}, {shards: 10}).lanes.length, 5);
+  assert.equal(balance(ids, {}, {shards: 5, targetMs: 11000, startupMs: 3000}).lanes.length, 1);
+  assert.equal(balance(ids, {}, {shards: 5, targetMs: 4500, startupMs: 3000}).lanes.length, 5);
+});
+
+test("reject broken plans, duplicates, invalid values and unscheduled work", () => {
+  for (const bad of [[], ["a","a"], ["a",""], ["\n"], [null]]) {
+    assert.throws(() => balance(bad, {}, {shards: 2}));
+  }
+  for (const bad of [-1, 0, 1.1, 257, "2", NaN]) assert.throws(() => balance(["a"], {}, {shards: bad}));
+  for (const bad of [-1, "2", Infinity, null]) assert.throws(() => learn([{a:bad}]));
+  const plan = balance(["a","b"], {}, {shards: 2});
+  assert.throws(() => verify(["a","b","c"], plan));
+  plan.lanes[0].items = plan.lanes[1].items;
+  assert.throws(() => verify(["a","b"], plan));
+});
+
+test("preserve inventory, even with hostile IDs, under many lengths and shard counts", () => {
+  for (let n=1; n<=120; n++) {
+    const ids = ["__proto__", "constructor", ...Array.from({length:n},(_,i)=>"日本語 "+i)];
+    const costs = Object.fromEntries(ids.map((id,i)=>[id, (i*1703+n)%151]));
+    const plan = balance(ids, learn([costs]), {shards: (n%11)+1});
+    verify(ids, plan);
+    assert.deepEqual(plan.lanes.flatMap(l=>l.items).sort(),ids.sort());
+    assert.ok(plan.lanes.every(l=>l.items.length>0));
+  }
+});

@@ -1,0 +1,88 @@
+name: Pinned application replay
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [balanced, baseline, list]
+        default: list
+        required: true
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pacer: ${{ steps.plan.outputs.pacer }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: CASru-IT/CASruDiscordArchive
+          ref: 8333063e4df85831270563ed3f568afb6459b2e5
+          persist-credentials: false
+          path: app
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: app/.node-version
+          package-manager-cache: false
+      - id: plan
+        run: |
+          node examples/casru/install.mjs app --apply
+          cd app
+          echo 'selection="all"' >> "$GITHUB_OUTPUT"
+          node .github/ci-pacer/examples/casru/prepare.mjs
+          grep -q '^pacer=' "$GITHUB_OUTPUT"
+  replay:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: ${{ fromJSON(inputs.mode == 'list' && '["inventory"]' || '["inventory","ui-1/3","ui-2/3","ui-3/3","integration-1/2","integration-2/2"]') }}
+    defaults:
+      run:
+        working-directory: app
+    env:
+      SUITE: ${{ matrix.suite }}
+      SELECTION: '"all"'
+      CI_PACER: ${{ needs.plan.outputs.pacer }}
+      TURBO_TELEMETRY_DISABLED: 1
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: CASru-IT/CASruDiscordArchive
+          ref: 8333063e4df85831270563ed3f568afb6459b2e5
+          persist-credentials: false
+          path: app
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version-file: app/.node-version
+          package-manager-cache: false
+      - run: |
+          node ../examples/casru/install.mjs . --apply
+          npm install -g pnpm@11.25.0
+          pnpm install --frozen-lockfile
+      - if: matrix.suite == 'inventory'
+        run: |
+          pnpm exec turbo run build --filter=@casru/api
+          pnpm bdd:gen
+          node ../examples/casru/list.mjs
+      - name: Run the selected suite with container coverage
+        if: matrix.suite != 'inventory'
+        env:
+          MODE: ${{ inputs.mode }}
+        run: |
+          test -n "$CI_PACER"
+          if [ "$MODE" = baseline ]; then unset CI_PACER; fi
+          GITHUB_EVENT_NAME=push node tools/ci.ts
+          sudo chmod -R a+rX coverage/raw
+          node tools/record.ts pack "$SUITE"
