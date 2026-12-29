@@ -15,10 +15,12 @@ import { gunzipSync } from "node:zlib";
 import { unpackTar } from "modern-tar";
 import { check } from "../balance.mjs";
 import updater from "../setup/bootstrap.cjs";
+import { installNx, nxVersion } from "./npm.mjs";
 import tools from "./tools.json" with { type: "json" };
 
 const digest = (bytes) => createHash("sha256").update(bytes).digest("hex");
 export const versions = Object.fromEntries(Object.entries(tools).map(([k, v]) => [k, v.version]));
+versions.nx = nxVersion;
 export function platformKey(name, platform = process.platform, arch = process.arch) {
   const musl =
     platform === "linux" &&
@@ -81,6 +83,7 @@ async function download(pin, transport) {
   return content;
 }
 export async function provision(root, name, { env = process.env, transport = fetch } = {}) {
+  if (name === "nx") return installNx(privateDir(root, env), platformKey("moon"), env);
   check(Object.hasOwn(tools, name), "Unknown engine");
   const tool = tools[name];
   const pin = tool.platforms ? tool.platforms[platformKey(name)] : tool;

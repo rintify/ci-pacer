@@ -6,7 +6,7 @@ JUnit XMLの読込には [sax 2.0.1](https://github.com/isaacs/sax-js) を使い
 
 取得したアーカイブの読込には [modern-tar 0.8.7](https://github.com/ayuhito/modern-tar) を使います。Copyright (c) 2025 Ayuhito。単体 CLI に MIT ライセンスの全文を含めています。
 
-[Turborepo](https://github.com/vercel/turborepo)、[moon](https://github.com/moonrepo/moon)、[pytest-xdist](https://github.com/pytest-dev/pytest-xdist)、[execnet](https://github.com/pytest-dev/execnet) は必要に応じて各配布元から取得する外部ツールです。配布ファイルとバージョンは [tools.json](src/engines/tools.json) を参照してください。
+[Nx](https://github.com/nrwl/nx)、[Turborepo](https://github.com/vercel/turborepo)、[moon](https://github.com/moonrepo/moon)、[pytest-xdist](https://github.com/pytest-dev/pytest-xdist)、[execnet](https://github.com/pytest-dev/execnet) は必要に応じて各配布元から取得する外部ツールです。配布ファイルとバージョンは [tools.json](src/engines/tools.json) と [nx-lock.json](src/engines/nx-lock.json) を参照してください。
 
 開発用に [Biome](https://github.com/biomejs/biome) と [esbuild](https://github.com/evanw/esbuild) を使います。CIはGitHubの [checkout](https://github.com/actions/checkout) と [setup-node](https://github.com/actions/setup-node) をコミット固定で使用します。
 

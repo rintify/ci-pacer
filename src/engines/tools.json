@@ -100,6 +100,53 @@
       }
     }
   },
+  "turbo@2.11.17": {
+    "version": "2.11.17",
+    "platforms": {
+      "darwin-x64": {
+        "url": "https://registry.npmjs.org/@turbo/darwin-64/-/darwin-64-2.11.17.tgz",
+        "size": 28967355,
+        "sha256": "b3fab2750a03c71a7a6f19b7540169ffe98fbd0d750021ccf1817ed3838ef2ac",
+        "path": "turbo-darwin-x64/bin/turbo",
+        "binary": "6cf0dd1e162d45c66ce538da0883705f1f1de833fd8c3666f44d37244163fa2f"
+      },
+      "darwin-arm64": {
+        "url": "https://registry.npmjs.org/@turbo/darwin-arm64/-/darwin-arm64-2.11.17.tgz",
+        "size": 26824589,
+        "sha256": "74c3bdd3c988e3fd14aa395a09a0640cf2f4777037b43256bb7a00692efed4a9",
+        "path": "turbo-darwin-arm64/bin/turbo",
+        "binary": "8705fcf1961e7e48ac10b0ca16c96237ae400934c820893e93dd5eb4086c0e7a"
+      },
+      "linux-x64": {
+        "url": "https://registry.npmjs.org/@turbo/linux-64/-/linux-64-2.11.17.tgz",
+        "size": 29763370,
+        "sha256": "90bd1ecdd11e9eec6bd38bfe904e63f575d119553de42f3009bdefe6793bbbbd",
+        "path": "turbo-linux-x64/bin/turbo",
+        "binary": "4b8e2e368429c536cf6f709e1a05ea83e5d8323994c7681a93dde55a3a89655c"
+      },
+      "linux-arm64": {
+        "url": "https://registry.npmjs.org/@turbo/linux-arm64/-/linux-arm64-2.11.17.tgz",
+        "size": 29158469,
+        "sha256": "cb41f0784fce3f6e5d0e68c9083fc39c7ee32f14f341e0764a8f9b50e4d775ed",
+        "path": "turbo-linux-arm64/bin/turbo",
+        "binary": "79085caf38e30697de1d588ceabd372bc23687b10e78d09ff01e957429dfe955"
+      },
+      "win32-x64": {
+        "url": "https://registry.npmjs.org/@turbo/windows-64/-/windows-64-2.11.17.tgz",
+        "size": 30579114,
+        "sha256": "fa936472ac77bf5fc6231884297fb4c49a4637fe9287691b26999475e8ccebad",
+        "path": "turbo-windows-x64/bin/turbo.exe",
+        "binary": "6cb6dda2dfbcda477ecc6fdd888be7ef035d5dd58fc87c016c42e4a99f1b84a8"
+      },
+      "win32-arm64": {
+        "url": "https://registry.npmjs.org/@turbo/windows-arm64/-/windows-arm64-2.11.17.tgz",
+        "size": 30579108,
+        "sha256": "03d88370d38477c710846a2655f45e0a5878f412359c161df60ff482a33a3d52",
+        "path": "turbo-windows-arm64/bin/turbo.exe",
+        "binary": "6cb6dda2dfbcda477ecc6fdd888be7ef035d5dd58fc87c016c42e4a99f1b84a8"
+      }
+    }
+  },
   "pytest-xdist": {
     "version": "3.8.0",
     "url": "https://files.pythonhosted.org/packages/ca/31/d4e37e9e550c2b92a9cbc2e4d0b7420a27224968580b5a447f420847c975/pytest_xdist-3.8.0-py3-none-any.whl",

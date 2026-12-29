@@ -47,7 +47,8 @@ jobs:
           if [ "$MODE" = list ]; then
             npm ci --ignore-scripts
             npm run bundle
-            CI_PACER_OFFLINE=1 npx --yes "file://$PWD/dist/ci-pacer.tgz" setup --migrate --dir app
+            CI_PACER_OFFLINE=1 npx --yes "file://$PWD/dist/ci-pacer.tgz" setup --dir app
+            test -f app/.cipacer/policy.ts
           else
             node examples/casru/install.mjs app --apply
           fi
@@ -97,7 +98,8 @@ jobs:
           if [ "$MODE" = list ]; then
             (cd .. && npm ci --ignore-scripts && npm run bundle)
             node ../scripts/replay-policy.mjs save "$RUNNER_TEMP/policy.json"
-            CI_PACER_OFFLINE=1 node ../dist/ci-pacer.mjs setup --migrate --dir .
+            CI_PACER_OFFLINE=1 node ../dist/ci-pacer.mjs setup --dir .
+            test -f .cipacer/policy.ts
             CI_PACER_OFFLINE=1 node .cipacer/run.cjs status
           else
             node ../examples/casru/install.mjs . --apply

@@ -207,6 +207,10 @@ export function nativePlan(source, provider, context = {}, count = 2) {
         );
       candidates.push({ framework, command: cmd, path, enabled });
       if (!enabled) continue;
+      if (managed && context.keepOriginal && !at(data, path.slice(0, -1))?.name) {
+        const job = at(data, path.slice(0, 2));
+        if (context.keepOriginal(job?.name ?? path[1], cmd)) continue;
+      }
       if (managed && /\b(?:cmd|shell: +(?:sh -|python|node|cmd))\b/i.test(source)) continue;
       const after = managed ? wrapper(cmd, workers(count)) : cmd + flags(workers(count));
       if (context.allow && !context.allow(cmd, cmd + flags(workers(count)), framework)) continue;
@@ -224,6 +228,12 @@ export function nativePlan(source, provider, context = {}, count = 2) {
     candidates,
     hooks: edits.map(({ cmd, path, managed }) => ({
       type: managed ? "engine" : "native",
+      ...(managed &&
+      context.onlyManaged &&
+      !analyzeLine(cmd).native &&
+      analyzeLine(cmd).engine !== "nx"
+        ? { adaptive: true }
+        : {}),
       path,
       cmd,
       count: workers(count),

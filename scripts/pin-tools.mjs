@@ -15,9 +15,10 @@ async function get(url, json = true) {
   if (!res.ok) throw Error(`${res.status} ${url}`);
   return json ? res.json() : Buffer.from(await res.arrayBuffer());
 }
-for (const [engine, module, version] of [
+for (const [engine, module, version, alias] of [
   ["moon", "@moonrepo/cli", "2.6.10"],
   ["turbo", "turbo", "2.11.18"],
+  ["turbo", "turbo", "2.11.17", "turbo@2.11.17"],
 ]) {
   const registry = "https://registry.npmjs.org/";
   const parent = await get(`${registry}${module}/${version}`);
@@ -44,7 +45,7 @@ for (const [engine, module, version] of [
     };
     console.log(engine, target);
   }
-  tools[engine] = { version, platforms };
+  tools[alias ?? engine] = { version, platforms };
 }
 for (const [name, version] of [
   ["pytest-xdist", "3.8.0"],

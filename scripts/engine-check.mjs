@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse } from "yaml";
-import { npmCommand } from "../src/engines/turbo.mjs";
+import { npmCommand } from "../src/engines/npm.mjs";
 
 // A real release bundle prepares all tools in an empty cache. No project
 // dependency, global binary or preinstalled plugin is needed for these tests.
@@ -86,7 +86,11 @@ try {
   const ws = join(tmp, "workspace");
   put(ws, "package.json", { name: "example", private: true, workspaces: ["packages/*"] });
   for (const name of ["one", "two"]) {
-    put(ws, `packages/${name}/package.json`, { name, scripts: { lint: "node lint.cjs" } });
+    put(ws, `packages/${name}/package.json`, {
+      name,
+      scripts: { lint: "node lint.cjs" },
+      ...(name === "two" ? { dependencies: { one: "*" } } : {}),
+    });
     put(ws, `packages/${name}/lint.cjs`, `console.log("linted-${name}")`);
   }
   invoke(ws, npmCommand(["install", "--no-audit", "--no-fund", "--ignore-scripts"]));
@@ -100,6 +104,41 @@ try {
   assert.deepEqual(readFileSync(join(ws, "package-lock.json")), baseline);
   assert.ok(!existsSync(join(ws, "turbo.json")));
   turbo.undo();
+  const git = (...args) =>
+    invoke(ws, [
+      "git",
+      "-c",
+      "user.name=fixture",
+      "-c",
+      "user.email=fixture@example.invalid",
+      "-c",
+      "commit.gpgsign=false",
+      ...args,
+    ]).trim();
+  put(ws, ".gitignore", "node_modules/\n.turbo/\n.nx/\n");
+  git("init", "-q");
+  git("add", ".");
+  git("commit", "-qm", "base");
+  const base = git("rev-parse", "HEAD");
+  put(ws, "packages/one/input.txt", "changed");
+  git("add", ".");
+  git("commit", "-qm", "upstream change");
+  const nx = (...args) => invoke(ws, [process.execPath, cli, ...args], { CI_PACER_OFFLINE: "1" });
+  const nxGraph = JSON.parse(nx("graph", "--base", base));
+  assert.equal(nxGraph.scope, "affected");
+  assert.deepEqual(nxGraph.projects.find((p) => p.id === "two").dependsOn, ["one"]);
+  assert.deepEqual(nxGraph.affected, ["one", "two"]);
+  const targets = nx("checks", "--target", "lint", "--jobs", "2");
+  assert.match(targets, /"engine": "nx"/);
+  assert.match(targets, /linted-one/);
+  assert.match(targets, /linted-two/);
+  assert.ok(!existsSync(join(ws, "nx.json")));
+  assert.equal(git("status", "--porcelain"), "");
+  put(ws, "untracked.txt", "unknown");
+  assert.equal(JSON.parse(nx("graph", "--base", base)).scope, "all");
+  console.log(
+    "Nx: discovered dependencies without nx.json, verified affected projects and dirty fallback, executed both targets",
+  );
   console.log(
     "Turborepo: exact two-workspace execution, disabled fallback, unchanged lock and reversible install",
   );

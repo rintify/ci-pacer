@@ -5,6 +5,7 @@ import { gzipSync } from "node:zlib";
 import pkg from "../../package.json" with { type: "json" };
 import { check } from "../balance.mjs";
 import { analyzeLine, projectInfo } from "../engines/catalog.mjs";
+import { observationKey } from "../engines/feedback.mjs";
 import { requirements, versions } from "../engines/provision.mjs";
 import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
@@ -23,9 +24,11 @@ import {
 import { application, detach, integrate } from "./hooks.mjs";
 import { checkMigration, enginePath, migrate } from "./migration.mjs";
 import { nativePlan, workers } from "./native.mjs";
+import { speedCache } from "./speed.mjs";
 import { starter } from "./starter.mjs";
 import { timed, trial } from "./trial.mjs";
 
+const managedEdit = (h) => h.type === "timings" || managedHook(h);
 const managedHook = (h) => h.type === "engine" || h.type === "native";
 const statePath = ".cipacer/install.lock";
 const settings = ".cipacer/config.json";
@@ -298,6 +301,12 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     context.onlyManaged = !parallel;
     if (!parallel && Array.isArray(state?.declined)) context.declined = new Set(state.declined);
   }
+  const fast = new Map(
+    (!parallel && Array.isArray(state?.fast) ? state.fast : []).map((record) => [
+      record.key,
+      record,
+    ]),
+  );
   const trials = new Map();
   if (options["benchmark-tests"]) {
     check(
@@ -387,22 +396,49 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     }
   }
   if (state?.policy) next.policy = state.policy;
+  check(!(options.migrate && options["keep-policy"]), "Choose either --migrate or --keep-policy");
+  if ((state?.keepPolicy || options["keep-policy"]) && !options.migrate && !state?.policy)
+    next.keepPolicy = true;
+  const adapter = next.targets.find(
+    (t) => t.file === tools && t.hooks.some((h) => h.type === "app-function"),
+  );
   if (options.migrate) {
     check(
-      !observe &&
-        !options["observe-only"] &&
-        next.targets.some(
-          (t) => t.file === tools && t.hooks.some((h) => h.type === "app-function"),
-        ),
+      !observe && !options["observe-only"] && adapter,
       "Migration requires a recognized CASru checkout and active adapter",
     );
-    next.policy ??= migrate(root, pending, next.targets.find((t) => t.file === tools).hooks);
+    next.policy ??= migrate(root, pending, adapter.hooks);
+  } else if (
+    managed &&
+    adapter &&
+    !next.policy &&
+    !next.keepPolicy &&
+    !options["observe-only"] &&
+    command === "init"
+  ) {
+    // The transformer mutates staged entries. Isolate the complete attempt
+    // so an unknown source hash can never result in a partial extraction.
+    const candidate = pending.map((edit) => ({ ...edit }));
+    try {
+      const policy = migrate(root, candidate, adapter.hooks);
+      pending.splice(0, pending.length, ...candidate);
+      next.policy = policy;
+    } catch {
+      warnings.push(
+        "CI policy differs from the reviewed revision. Preserved application decisions.",
+      );
+    }
   }
   for (const item of found.ci) {
     const prior = next.targets.find((t) => t.file === item.file);
+    const adoptingTimings =
+      prior &&
+      command === "init" &&
+      state?.version === "1.5.0" &&
+      prior.hooks.filter(managedHook).every((h) => h.type === "engine" && h.count === 2);
     if (
       prior &&
-      ((!parallel && (!managed || prior.hooks.some(managedHook))) ||
+      ((!parallel && (!managed || (!adoptingTimings && prior.hooks.some(managedHook)))) ||
         pending.some((p) => p.path === item.file) ||
         prior.hooks.some((h) => h.type.startsWith("app-")))
     )
@@ -423,19 +459,31 @@ export function installProject(command, options = {}, getRuntime = runtime) {
         continue;
       }
       const base = prior?.hooks ?? changes?.hooks ?? [];
-      const native = base.filter(managedHook);
+      const native = base.filter(managedEdit);
       const text = changes?.text ?? input;
-      const plan = nativePlan(
+      context.keepOriginal =
+        managed && !parallel && item.provider === "github"
+          ? (job, cmd) => {
+              const key = observationKey(item.file, job, cmd);
+              const sample = options.stepHistory?.get(key);
+              if (sample && sample.medianMs <= 3000)
+                fast.set(key, { key, command: cmd, file: item.file, ...sample });
+              else if (sample) fast.delete(key);
+              return fast.has(key);
+            }
+          : undefined;
+      let plan = nativePlan(
         native.length ? detach(text, native) : text,
         item.provider,
         context,
         parallel ?? 2,
       );
+      if (item.provider === "github") plan = speedCache(plan, item.file);
       if (native.length && !plan.hooks.length) {
         warnings.push(`Preserved existing parallel settings in ${item.file}`);
         continue;
       }
-      const hooks = [...base.filter((h) => !managedHook(h)), ...plan.hooks];
+      const hooks = [...base.filter((h) => !managedEdit(h)), ...plan.hooks];
       check(hooks.length <= 501, "Too many commands");
       if (prior) {
         check(detach(plan.text, hooks) === detach(input, base), "Parallel edit is not reversible");
@@ -468,9 +516,12 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       ? [...trials.entries()].filter(([, trial]) => !trial.adopted).map(([cmd]) => cmd)
       : state?.declined;
     if (declined?.length) next.declined = declined;
+    if (fast.size) next.fast = [...fast.values()];
     next.engines = requirements([
       ...project.engines,
-      ...accelerated.map((a) => a.engine).filter(Boolean),
+      ...accelerated
+        .map((a) => (a.engine === "turbo" ? project.turboTool : a.engine))
+        .filter(Boolean),
     ]).map((name) => ({ name, version: versions[name] }));
   }
   if (parallel && !accelerated.length)
@@ -533,6 +584,16 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     ...(next.starter ? { githubChecks: true } : {}),
     policy: !!next.policy,
     accelerated,
+    ...(next.fast
+      ? {
+          keptShort: next.fast.map(({ command, file, count, medianMs }) => ({
+            command,
+            file,
+            count,
+            medianMs,
+          })),
+        }
+      : {}),
     ...(managed ? { engines: next.engines, checks: project.checks } : {}),
     ...(options["benchmark-tests"] ? { trials: [...trials.values()] } : {}),
     targets: next.targets.map((t) => ({ file: t.file, hooks: t.hooks.map((h) => h.type) })),

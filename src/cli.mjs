@@ -25,11 +25,12 @@ const help = [
   `CI Pacer ${pkg.version} · Node 22.14+`,
   "setup [--dir path] [--dry-run] [--observe-only] [--pinned] detects CI and installs the newest verified compatible release.",
   "init installs the bundled release. setup/init/upgrade provision selected engines. CI_PACER_OFFLINE=1 forbids network access.",
+  "graph [--dir path] [--base sha] uses Nx or Turbo to discover projects, target names, dependencies and affected projects.",
   "engines [--dir path] [--dry-run] prepares verified OSS tools in the user cache.",
-  "checks [--dir path] [--only ID ... | --config tasks.json] [--jobs N] [--dry-run] [--reuse] runs detected checks or a task graph.",
+  "checks [--dir path] [--only ID ... | --target task ... | --config tasks.json] [--jobs N] [--dry-run] [--reuse] runs detected checks or a task graph.",
   "--benchmark-tests with --parallel N executes local pytest/CTest suites up to four times. Trusted projects only.",
   "--parallel N enables native workers (2..16) on recognized build and test commands. See detect for candidates.",
-  "--migrate transfers reviewed CI decision rules for a recognized project. Refuses unknown versions.",
+  "setup migrates exact reviewed CI policy versions. --keep-policy preserves application policy. --migrate requires a match.",
   "policy prints the portable TypeScript decision library for any project.",
   "detect | status [--dir path] inspects the project without edits.",
   "upgrade | uninstall [--dir path] [--dry-run] preserves user edits and settings.",
@@ -63,11 +64,30 @@ const common = ["input", "glob"];
 const commands = {
   detect: ["dir"],
   engines: ["dir", "dry-run"],
-  checks: ["dir", "dry-run", "jobs", "config", "only", "reuse"],
+  graph: ["dir", "base"],
+  checks: ["dir", "dry-run", "jobs", "config", "only", "reuse", "target"],
   boost: ["id"],
   status: ["dir"],
-  setup: ["dir", "dry-run", "pinned", "observe-only", "migrate", "parallel", "benchmark-tests"],
-  init: ["dir", "dry-run", "pinned", "observe-only", "migrate", "parallel", "benchmark-tests"],
+  setup: [
+    "dir",
+    "dry-run",
+    "pinned",
+    "observe-only",
+    "migrate",
+    "keep-policy",
+    "parallel",
+    "benchmark-tests",
+  ],
+  init: [
+    "dir",
+    "dry-run",
+    "pinned",
+    "observe-only",
+    "migrate",
+    "keep-policy",
+    "parallel",
+    "benchmark-tests",
+  ],
   upgrade: ["dir", "dry-run"],
   uninstall: ["dir", "dry-run"],
   ci: [],
@@ -152,6 +172,7 @@ function parse(argv) {
           "observe-only",
           "benchmark-tests",
           "migrate",
+          "keep-policy",
           "matrix-only",
           "reuse",
         ].includes(k)
@@ -170,6 +191,7 @@ function parse(argv) {
             "focus",
             "evidence",
             "only",
+            "target",
           ].includes(k),
       },
     ]),
@@ -373,7 +395,10 @@ export async function main(argv) {
       reports.push(junit(read(path), o.key, { strict: cmd === "verify" }));
   }
   let result;
-  if (cmd === "checks" || cmd === "boost") {
+  if (cmd === "graph") {
+    const { projectGraph } = await import("./engines/graph.mjs");
+    result = await projectGraph(o);
+  } else if (cmd === "checks" || cmd === "boost") {
     const { checks, boost } = await import("./engines/run.mjs");
     result = cmd === "checks" ? await checks(o) : await boost(o.id);
   } else if (
@@ -400,6 +425,19 @@ export async function main(argv) {
       if (result.engines.some((e) => e.state === "deferred")) process.exitCode = 1;
     } else {
       const provision = ["setup", "init", "upgrade"].includes(cmd);
+      if (
+        provision &&
+        !o.parallel &&
+        !o["dry-run"] &&
+        !o["observe-only"] &&
+        process.env.CI_PACER_OFFLINE !== "1"
+      ) {
+        const { historicalSteps } = await import("./engines/feedback.mjs");
+        o.stepHistory = await historicalSteps(
+          root,
+          installProject("detect", { ...o, provision: true }),
+        );
+      }
       if (provision && o["benchmark-tests"] && o.parallel && !o["dry-run"] && !o["observe-only"]) {
         const { pythonEnv } = await import("./engines/pytest.mjs");
         try {

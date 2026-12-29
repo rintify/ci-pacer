@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { stringify } from "yaml";
 import { textFile } from "./files.mjs";
 
-function github(root) {
+export function githubOrigin(root) {
   if (!existsSync(join(root, ".git"))) return false;
   try {
     const origin = execFileSync("git", ["config", "--local", "--get", "remote.origin.url"], {
@@ -13,9 +13,11 @@ function github(root) {
       windowsHide: true,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    return /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)[\w.-]+\/[\w.-]+\/?$/i.test(
-      origin,
-    );
+    const match =
+      /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)\/?$/i.exec(
+        origin,
+      );
+    return match?.[1]?.replace(/\.git$/i, "") ?? null;
   } catch {
     return false;
   }
@@ -25,8 +27,11 @@ function github(root) {
 // CI. No project command is run during setup. Mixed stacks need a declared
 // environment and are left to the portable runner.
 export function starter(root, project, locks) {
-  if (!project.checks.length || !github(root)) return null;
+  const workspace =
+    project.npm && project.workspace && project.workspaceTargets?.length && !project.checks.length;
+  if ((!project.checks.length && !workspace) || !githubOrigin(root)) return null;
   const stacks = new Set(project.checks.map((c) => c.id.split("-")[0]));
+  if (workspace) stacks.add("npm");
   if (stacks.size !== 1) return null;
   const [stack] = stacks;
   const steps = [
@@ -42,7 +47,7 @@ export function starter(root, project, locks) {
   if (stack === "npm") {
     if (
       !project.npm ||
-      project.workspace ||
+      (project.workspace && !workspace) ||
       !locks.some((l) => ["package-lock.json", "npm-shrinkwrap.json"].includes(l))
     )
       return null;
@@ -56,7 +61,10 @@ export function starter(root, project, locks) {
       return null;
     steps.push({ run: "python -m pip install -r requirements.txt" });
   } else if (!["go", "rust"].includes(stack)) return null;
-  steps.push({ name: "Run detected checks", run: "node .cipacer/run.cjs checks" });
+  steps.push({
+    name: "Run detected checks",
+    run: `node .cipacer/run.cjs checks${workspace ? project.workspaceTargets.map((t) => ` --target ${t}`).join("") : ""}`,
+  });
   return stringify(
     {
       name: "CI Pacer checks",

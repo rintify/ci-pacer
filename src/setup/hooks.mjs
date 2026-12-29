@@ -3,6 +3,7 @@ import { isAlias, isMap, isScalar, isSeq, visit } from "yaml";
 import { check } from "../balance.mjs";
 import { parseCI } from "./detect.mjs";
 import { removeNative } from "./native.mjs";
+import { removeSpeed } from "./speed.mjs";
 
 const command =
   "(command -v node >/dev/null 2>&1 && test -f .cipacer/run.cjs && node .cipacer/run.cjs ci) || true";
@@ -106,10 +107,11 @@ function removeScalar(text, after, width) {
   return restored;
 }
 export function detach(source, hooks) {
+  source = removeSpeed(source, hooks);
   const native = hooks.filter((h) => h.type === "native" || h.type === "engine");
   let text = native.length ? removeNative(source, native) : source;
   for (const spec of [...hooks].reverse()) {
-    if (spec.type === "native" || spec.type === "engine") continue;
+    if (spec.type === "native" || spec.type === "engine" || spec.type === "timings") continue;
     const [before, after] = snippet(spec);
     check(
       text.split(after).length === 2,

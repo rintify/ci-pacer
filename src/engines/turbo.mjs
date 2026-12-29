@@ -1,18 +1,13 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { check } from "../balance.mjs";
 import { sum } from "../setup/files.mjs";
 import { manifest, projectInfo, scriptName } from "./catalog.mjs";
+import { npmCommand } from "./npm.mjs";
 import { privateDir, provision } from "./provision.mjs";
 
-export function npmCommand(args) {
-  if (process.platform !== "win32") return ["npm", ...args];
-  const cli = join(dirname(process.execPath), "node_modules", "npm", "bin", "npm-cli.js");
-  check(existsSync(cli), "Cannot locate npm-cli.js");
-  return [process.execPath, cli, ...args];
-}
 function query(root, [bin, ...args], extra = {}) {
   return JSON.parse(
     execFileSync(bin, args, {
@@ -111,4 +106,44 @@ export async function turboPlan(root, commands, jobs, { workspace = false, reuse
     close();
     throw e;
   }
+}
+
+export async function configuredTurbo(root, project = projectInfo(root)) {
+  const local = join(root, "node_modules/turbo/bin/turbo");
+  let command;
+  if (existsSync(local)) command = [process.execPath, local];
+  else {
+    const tool = await provision(root, project.turboTool);
+    check(
+      !project.declared || project.declared === tool.version,
+      "Project pins a different Turbo release. Install its declared dependencies.",
+    );
+    command = [tool.path, "--skip-infer"];
+  }
+  const env = { TURBO_TELEMETRY_DISABLED: "1", TURBO_NO_UPDATE_NOTIFIER: "1" };
+  return { command, env, query: (args) => query(root, [...command, ...args], env) };
+}
+export async function configuredPlan(root, targets, jobs) {
+  check(
+    targets.length > 0 &&
+      targets.length <= 16 &&
+      targets.every((t) => /^[\w][\w:-]{0,63}$/.test(t)),
+    "Invalid Turbo targets",
+  );
+  const { command, env, query } = await configuredTurbo(root);
+  const args = ["run", ...targets, `--concurrency=${jobs}`];
+  const { tasks } = query([...args, "--dry=json"]);
+  check(
+    targets.every((name) =>
+      tasks.some((t) => t.task === name && t.command && t.command !== "<NONEXISTENT>"),
+    ),
+    "Missing Turbo target",
+  );
+  return {
+    command: [...command, ...args],
+    env,
+    cwd: root,
+    count: tasks.length,
+    tasks: tasks.map((t) => ({ id: t.taskId, needs: t.dependencies })),
+  };
 }

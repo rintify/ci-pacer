@@ -6,9 +6,12 @@ import { pipeline } from "../pipeline.mjs";
 import { rootDir, textFile } from "../setup/files.mjs";
 import { workers } from "../setup/native.mjs";
 import { analyzeLine, hookId, projectInfo } from "./catalog.mjs";
+import { feedback } from "./feedback.mjs";
 import { moonPlan } from "./moon.mjs";
+import { npmCommand } from "./npm.mjs";
+import { defaultTargets, nxPlan } from "./nx.mjs";
 import { pythonEnv } from "./pytest.mjs";
-import { npmCommand, turboPlan } from "./turbo.mjs";
+import { configuredPlan, turboPlan } from "./turbo.mjs";
 
 function original(cmd) {
   const [bin, ...args] = cmd.split(" ");
@@ -35,11 +38,13 @@ async function batch(
   const lines = commands.map(analyzeLine);
   check(lines.every(Boolean), "Unsupported managed command");
   const selected =
-    lines.every((l) => l.engine === "turbo") && projectInfo(root).npm
-      ? "turbo"
-      : lines.length === 1 && lines[0].engine === "pytest-xdist"
-        ? "pytest-xdist"
-        : "moon";
+    lines.length === 1 && lines[0].engine === "nx"
+      ? "nx"
+      : lines.every((l) => l.engine === "turbo") && (lines[0].native || projectInfo(root).npm)
+        ? "turbo"
+        : lines.length === 1 && lines[0].engine === "pytest-xdist"
+          ? "pytest-xdist"
+          : "moon";
   const tasks = commands.map((cmd, i) => ({ id: String(i), command: original(cmd) }));
   check(!reuse || (selected === "turbo" && !hook), "Only explicit npm checks support --reuse");
   return withProcesses(async (launch) => {
@@ -61,8 +66,12 @@ async function batch(
             ],
             count: 1,
           };
+        } else if (selected === "nx") {
+          plan = await nxPlan(root, lines[0].targets, jobs);
         } else if (selected === "turbo") {
-          plan = await turboPlan(root, commands, jobs, { workspace, reuse });
+          plan = lines[0].native
+            ? await configuredPlan(root, lines[0].targets, jobs)
+            : await turboPlan(root, commands, jobs, { workspace, reuse });
         } else {
           plan = await moonPlan(root, tasks, jobs);
         }
@@ -101,17 +110,31 @@ export async function boost(id) {
     .find((h) => h.type === "engine" && hookId(h.cmd, h.count) === id);
   const line = analyzeLine(spec?.cmd);
   check(line, "Managed command unavailable");
-  return batch(root, line.commands, workers(spec.count), {
+  const off = disabled(root, true);
+  const choice =
+    !off && spec.adaptive && line.engine !== "nx" ? feedback(root, id, line.engine) : null;
+  const start = performance.now();
+  const result = await batch(root, line.commands, workers(spec.count), {
     workspace: line.workspace,
     hook: true,
-    disabled: disabled(root, true),
+    disabled: off || choice?.mode === "original",
   });
+  if (choice && (result.engine === "original") === (choice.mode === "original")) {
+    const elapsedMs = Math.max(1, Math.round(performance.now() - start));
+    choice.record(elapsedMs);
+    result.feedback = { mode: choice.mode, previous: choice.samples, elapsedMs };
+  }
+  return result;
 }
 
 export async function checks(options) {
   const root = rootDir(options.dir);
   const jobs = Number(options.jobs ?? Math.min(4, availableParallelism()));
   check(Number.isInteger(jobs) && jobs >= 1 && jobs <= 16, "Expected --jobs from 1 to 16");
+  check(
+    !options.target || (!options.only && !options.config),
+    "Choose either --target, --only or --config",
+  );
   if (options.config) {
     check(!options.reuse && !options.only, "--config uses the complete pipeline");
     const config = JSON.parse(readFileSync(options.config, "utf8"));
@@ -139,6 +162,20 @@ export async function checks(options) {
     });
   }
   const project = projectInfo(root);
+  if (project.turbo && (options.target || (!options.only && !project.checks.length))) {
+    const targets = options.target ?? ["test"];
+    if (options["dry-run"]) return { engine: "turbo", targets, jobs };
+    const plan = await configuredPlan(root, targets, jobs);
+    await withProcesses((launch) => execute(plan, launch));
+    return { engine: "turbo", jobs, tasks: plan.tasks };
+  }
+  if (options.target || (project.nx && !options.only && !project.checks.length)) {
+    const targets = options.target ?? defaultTargets;
+    if (options["dry-run"]) return { engine: "nx", targets, jobs };
+    const plan = await nxPlan(root, targets, jobs, { reuse: !!options.reuse });
+    await withProcesses((launch) => execute(plan, launch));
+    return { engine: "nx", jobs, tasks: plan.tasks };
+  }
   const selected = project.checks.filter((c) => !options.only || options.only.includes(c.id));
   if (options.only) check(selected.length === options.only.length, "Unknown or repeated check ID");
   if (options["dry-run"]) return { checks: selected, jobs, engines: project.engines };

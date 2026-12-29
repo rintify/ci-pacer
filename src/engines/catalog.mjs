@@ -1,6 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { sum, textFile } from "../setup/files.mjs";
+import { locate, sum, textFile } from "../setup/files.mjs";
 
 const scripts = [
   "lint",
@@ -16,12 +16,21 @@ const single = new RegExp(`^npm (?:run ${scriptPattern}|test)$`);
 const workspace = new RegExp(
   `^npm (?:run ${scriptPattern}|test) (?:--workspaces --if-present|--if-present --workspaces)$`,
 );
+const nxCmd = new RegExp(
+  `^(?:npx )?nx run-many (?:-t |--target=)(${scriptPattern}(?: ${scriptPattern}){0,5})$`,
+);
+const turboCmd = new RegExp(`^(?:npx )?turbo run (${scriptPattern}(?: ${scriptPattern}){0,5})$`);
 const py = /^(?:python3? -m )?pytest(?: -(?:q|v|vv))?(?: tests?\/?)?$/;
 const native =
   /^(?:go (?:test|vet) \.\/\.\.\.|cargo (?:test|check|clippy|fmt --check)|dotnet (?:test|build)|swift test|(?:mvn|\.\/mvnw) (?:-B )?test|(?:\.\/gradlew|gradle) (?:test|check)|ctest(?: --test-dir (?:build|out|\.))?(?: --output-on-failure)?|ruff (?:check|format --check) \.|mypy \.)$/;
 
 export function analyzeLine(command) {
   if (typeof command !== "string" || command.length > 240 || /[\r\n]/.test(command)) return;
+  const turbo = turboCmd.exec(command);
+  if (turbo)
+    return { engine: "turbo", native: true, targets: turbo[1].split(" "), commands: [command] };
+  const nx = nxCmd.exec(command);
+  if (nx) return { engine: "nx", commands: [command], targets: nx[1].split(" ") };
   if (py.test(command)) return { engine: "pytest-xdist", commands: [command] };
   if (workspace.test(command)) return { engine: "turbo", workspace: true, commands: [command] };
   const commands = command.split(" && ");
@@ -47,11 +56,49 @@ export function manifest(root) {
     return {};
   }
 }
+function workspaceTargets(root, workspaces) {
+  const groups = Array.isArray(workspaces) ? workspaces : workspaces?.packages;
+  if (!Array.isArray(groups) || groups.length > 64) return [];
+  const targets = new Set();
+  const visited = new Set();
+  for (const group of groups) {
+    const m = typeof group === "string" && /^([a-zA-Z0-9_-]+)\/\*$/.exec(group);
+    if (!m) return [];
+    try {
+      const folder = locate(root, m[1], true);
+      for (const entry of readdirSync(folder, { withFileTypes: true })) {
+        if (!entry.isDirectory() || entry.name.startsWith(".") || entry.name === "node_modules")
+          continue;
+        const path = locate(root, `${m[1]}/${entry.name}`, true);
+        if (visited.has(path)) continue;
+        visited.add(path);
+        if (visited.size > 256) return [];
+        const child = manifest(path);
+        for (const key of ["test", "lint", "typecheck", "type-check"]) {
+          const cmd = child.scripts?.[key];
+          if (
+            typeof cmd === "string" &&
+            cmd.trim() &&
+            !/\b(?:turbo|nx|moon|ci-pacer|\.cipacer)\b|no test specified/i.test(cmd)
+          )
+            targets.add(key);
+        }
+      }
+    } catch {
+      return [];
+    }
+  }
+  return [...targets].sort();
+}
+
 export function projectInfo(root) {
   const pkg = manifest(root);
   const has = (f) => existsSync(join(root, f));
   const locked = has("package-lock.json") || has("npm-shrinkwrap.json");
-  const nativeTurbo = has("turbo.json") || has("turbo.jsonc") || has("nx.json");
+  const turbo = has("turbo.json") || has("turbo.jsonc");
+  const nativeTurbo = turbo || has("nx.json");
+  const declared = pkg.devDependencies?.turbo ?? pkg.dependencies?.turbo;
+  const turboTool = declared === "2.11.17" ? "turbo@2.11.17" : "turbo";
   const manager =
     ["pnpm-lock.yaml", "yarn.lock", "bun.lockb", "bun.lock"].some(has) ||
     (pkg.packageManager && !/^npm@/.test(pkg.packageManager))
@@ -104,20 +151,37 @@ export function projectInfo(root) {
       id: "gradle-check",
       command: has("gradlew") ? "./gradlew check" : "gradle check",
     });
+  const nx =
+    has("nx.json") ||
+    has("project.json") ||
+    (!has("turbo.json") && !has("turbo.jsonc") && (!!pkg.workspaces || has("pnpm-workspace.yaml")));
   const engines = new Set();
-  if (npm) engines.add("turbo");
+  if (nx) engines.add("nx");
+  if (npm || turbo) engines.add(turboTool);
   if (python) engines.add("pytest-xdist");
   if (
     !engines.size ||
     checks.some(({ command }) => analyzeLine(command)?.engine === "moon") ||
     new Set(checks.map(({ command }) => analyzeLine(command)?.engine)).size > 1 ||
-    (!npm && available.length)
+    (!nx && !turbo && !npm && available.length)
   )
     engines.add("moon");
-  return { npm, available, workspace: Boolean(pkg.workspaces), checks, engines: [...engines] };
+  return {
+    npm,
+    nx,
+    turbo,
+    turboTool,
+    declared,
+    available,
+    workspace: Boolean(pkg.workspaces),
+    workspaceTargets: npm && pkg.workspaces ? workspaceTargets(root, pkg.workspaces) : [],
+    checks,
+    engines: [...engines],
+  };
 }
 export function eligible(line, project) {
   if (line.engine === "turbo") {
+    if (line.native) return project.turbo;
     if (!project.npm) return false;
     if (line.workspace) return project.workspace;
     return (
