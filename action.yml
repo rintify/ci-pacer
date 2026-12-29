@@ -7,6 +7,9 @@ inputs:
   input:
     description: Path to a JSON task ID array
     required: false
+  plan-file:
+    description: Write the plan to this path and emit only the matrix. Transfer the file separately.
+    required: false
   times:
     description: File with milliseconds per item, one path per line. Missing cache files are cold starts.
     required: false

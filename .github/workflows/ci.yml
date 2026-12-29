@@ -1,11 +1,14 @@
 name: CI
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
 permissions:
   contents: read
   actions: read
 concurrency:
-  group: pacer-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  group: pacer-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
   test:
     runs-on: ubuntu-latest

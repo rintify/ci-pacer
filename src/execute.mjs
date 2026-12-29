@@ -24,32 +24,18 @@ export async function queue(items, jobs, task) {
   return results;
 }
 
-export async function executeLane(o, plan, command) {
-  const lane = o.lane === "auto" ? parallelLane(plan.lanes.length) : Number(o.lane);
-  check(Number.isInteger(lane) && lane > 0 && lane <= plan.lanes.length, "Invalid lane");
-  const { items } = plan.lanes[lane - 1];
-  check(!(o.each && o.playwright), "Choose one invocation mode");
-  check(!(o.record || o.emit || o.jobs) || o.each, "--record, --jobs and --emit require --each");
-  check(
-    (!o.map && !o.trace) || (o.each && o.trace && o.map?.length === 1),
-    "Trace requires --each --trace node|lcov --map <path>",
-  );
-  const trace = o.trace && { version: 1, base: cleanHead(), items: [] };
+export async function withProcesses(body) {
   const active = new Set();
   let stopped;
   function stop(signal) {
     stopped = signal;
     for (const child of active) child.kill(signal);
   }
-  function execute(args, extra = {}) {
+  function launch(command, extra = {}) {
     check(!stopped, "Interrupted");
-    check(
-      args.every((arg) => !arg.startsWith("-") && !arg.startsWith("@")),
-      "Refusing option/response-file-like task ID",
-    );
     const start = performance.now();
     return new Promise((resolve, reject) => {
-      const child = spawn(command[0], [...command.slice(1), ...args], {
+      const child = spawn(command[0], command.slice(1), {
         env: { ...process.env, ...extra },
         stdio: ["ignore", "inherit", "inherit"],
         shell: false,
@@ -59,7 +45,7 @@ export async function executeLane(o, plan, command) {
       child.once("error", reject);
       child.once("close", (status, signal) => {
         active.delete(child);
-        if (status === 0 && !stopped) resolve(Math.round(performance.now() - start));
+        if (status === 0 && !stopped) resolve(Math.max(1, Math.round(performance.now() - start)));
         else
           reject(
             Object.assign(new Error(`Command failed: ${signal ?? stopped ?? status}`), {
@@ -69,10 +55,43 @@ export async function executeLane(o, plan, command) {
       });
     });
   }
-  const start = performance.now();
   process.on("SIGINT", stop);
   process.on("SIGTERM", stop);
   try {
+    return await body(launch, () => stopped);
+  } finally {
+    process.off("SIGINT", stop);
+    process.off("SIGTERM", stop);
+  }
+}
+
+export async function executeLane(o, plan, command) {
+  const lane = o.lane === "auto" ? parallelLane(plan.lanes.length) : Number(o.lane);
+  check(Number.isInteger(lane) && lane > 0 && lane <= plan.lanes.length, "Invalid lane");
+  const { items } = plan.lanes[lane - 1];
+  const batches = o["batch-size"] !== undefined;
+  const limit = Number(o["batch-size"]);
+  check(
+    !batches || (Number.isInteger(limit) && limit >= 1 && limit <= 1000000),
+    "Invalid batch size",
+  );
+  check([o.each, o.playwright, batches].filter(Boolean).length <= 1, "Choose one invocation mode");
+  check(!(o.record || o.emit) || o.each, "--record and --emit require --each");
+  check(o.jobs === undefined || o.each || batches, "--jobs requires --each or --batch-size");
+  check(
+    (!o.map && !o.trace) || (o.each && o.trace && o.map?.length === 1),
+    "Trace requires --each --trace node|lcov --map <path>",
+  );
+  const trace = o.trace && { version: 1, base: cleanHead(), items: [] };
+  const start = performance.now();
+  return withProcesses(async (launch, interrupted) => {
+    function execute(args, extra) {
+      check(
+        args.every((arg) => !arg.startsWith("-") && !arg.startsWith("@")),
+        "Refusing option/response-file-like task ID",
+      );
+      return launch([...command, ...args], extra);
+    }
     let costs;
     if (o.each) {
       const failed = [];
@@ -83,7 +102,7 @@ export async function executeLane(o, plan, command) {
             : { ms: await execute([id]) };
           return { id, ...observation };
         } catch (error) {
-          if (error.exitCode && !stopped) failed.push(id);
+          if (error.exitCode && !interrupted()) failed.push(id);
           error.failed = failed;
           throw error;
         }
@@ -93,6 +112,10 @@ export async function executeLane(o, plan, command) {
         check(cleanHead() === trace.base, "Worktree changed while tracing");
         trace.items = results.map(({ id, files }) => ({ id, files }));
       }
+    } else if (batches) {
+      const groups = [];
+      for (let i = 0; i < items.length; i += limit) groups.push(items.slice(i, i + limit));
+      await queue(groups, Number(o.jobs ?? 1), (args) => execute(args));
     } else {
       await execute(o.playwright ? [filters(plan.lanes)[lane - 1]] : items);
     }
@@ -106,8 +129,5 @@ export async function executeLane(o, plan, command) {
         wallMs: Math.round(performance.now() - start),
       },
     };
-  } finally {
-    process.off("SIGINT", stop);
-    process.off("SIGTERM", stop);
-  }
+  });
 }

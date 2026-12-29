@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "tasks": {
+    "lint": {
+      "command": [
+        "node",
+        "node_modules/@biomejs/biome/bin/biome",
+        "check",
+        ".",
+        "--reporter=summary"
+      ]
+    },
+    "build": { "command": ["node", "scripts/build.mjs"] },
+    "test": { "command": ["node", "--test", "--test-reporter=dot"], "estimateMs": 3000 },
+    "replay": { "command": ["node", "scripts/replay.mjs"] },
+    "bundle-help": { "needs": ["build"], "command": ["node", "dist/ci-pacer.mjs", "--help"] },
+    "bundle-plan": {
+      "needs": ["build"],
+      "command": [
+        "node",
+        "dist/ci-pacer.mjs",
+        "plan",
+        "--glob",
+        "test/*.test.mjs",
+        "--shards",
+        "3",
+        "--out",
+        ".ci-pacer/verified.json"
+      ]
+    },
+    "bundle-verify": {
+      "needs": ["bundle-plan"],
+      "command": [
+        "node",
+        "dist/ci-pacer.mjs",
+        "verify",
+        "--glob",
+        "test/*.test.mjs",
+        "--plan",
+        ".ci-pacer/verified.json"
+      ]
+    }
+  }
+}

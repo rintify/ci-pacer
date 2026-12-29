@@ -1,7 +1,13 @@
 # Copy this example into .github/workflows/ci.yml and dist/ci-pacer.mjs into tools/.
 # Node's built-in test runner is an example. Replace the glob and command together.
 name: Measured checks
-on: [push, pull_request]
+on:
+  push:
+    branches: [main]
+  pull_request:
+concurrency:
+  group: pacer-${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 permissions:
   contents: read
   actions: read

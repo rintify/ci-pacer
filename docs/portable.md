@@ -31,3 +31,32 @@ node tools/ci-pacer.mjs run --glob 'tests/**/test_*.py' --plan plan.json --lane 
 全台が成功したことをCI側で確認します。結果を集計する場合は各台で異なるファイル名を指定し、`learn --times lane1.json --times lane2.json --times lane3.json --out times.json` のようにまとめます。ランナーにファイル名の順序を任せるツールでは、優先順位の指定に `--each` が必要です。
 
 このリポジトリで実際にGitHub Actionsに載せているのはGitHub向けの処理です。ほかのCIは環境変数・台数検証とコマンド実行をローカルで再現しています。各サービス上での権限、artifact受け渡し、キャッシュは利用先に依存します。
+
+## Rustのテストバイナリ
+
+`cargo test --locked --no-run --message-format=json` の `compiler-artifact` のうち `profile.test` が真の実行ファイルを1つ選び、環境変数 `TEST_BIN` に入れます。実行ファイルごとにID一覧と記録を分けます。[列挙スクリプト](../examples/rust-libtest.mjs)はRust標準のlibtestの出力を想定し、ベンチマークや無視対象が混じる場合は止めます。
+
+```sh
+node tools/rust-libtest.mjs "$TEST_BIN" > ids.json
+node tools/ci-pacer.mjs plan --input ids.json --shards 2 --out plan.json
+node tools/ci-pacer.mjs run --input ids.json --plan plan.json --lane 1 -- "$TEST_BIN" --exact
+node tools/ci-pacer.mjs run --input ids.json --plan plan.json --lane 2 -- "$TEST_BIN" --exact
+```
+
+両方を順番に試す例です。検証ではWindows上でCASruDiscordArchiveの `packages/zipper` をコピーしてRust 1.99.1でビルドし、実際の2テストを各担当1件ずつ実行しました。実行対象のバイナリは信頼できるものだけを指定します。ドキュメントテストやほかのテストバイナリも必要なら別途実行します。
+
+## .NETのテストプロジェクト
+
+`dotnet restore` を完了してから、独立したテストプロジェクトを1件ずつ渡します。ビルド出力を共有するなら先にビルドを完了し、実行時は `--no-build` も指定します。
+
+```sh
+node tools/ci-pacer.mjs local --glob '**/*.Tests.csproj' --jobs 2 --record .ci-pacer/dotnet.json -- dotnet test --no-restore --nologo
+```
+
+Windowsの.NET SDK 9.0.321とxUnit 2.9.2で、小さな独立プロジェクト2個の3テストが通ることを確認しています。
+
+## 大きな一覧
+
+GitHubで環境変数の上限に近い場合は `plan --github --matrix-only --out plan.json` を指定します。数値の行列だけがステップ出力に残ります。Actionでは `plan-file: plan.json` と同じ動作です。計画は同じ実行のartifactとして各担当に渡し、`run --plan plan.json` で使います。
+
+コマンドの引数が長くなる場合は `run --batch-size 100` で最大100件ずつに分けます。`--jobs 2` などで複数のまとまりを同時起動できます。分割するとセットアップや後処理も複数回走ります。個別の計測が必要なら `--each`、まとめて測る場合はJUnitなどを使います。`--batch-size` と `--each` や `--playwright` は併用できません。

@@ -11,5 +11,8 @@
 - [testpick](https://github.com/rubenmaas/testpick) のテスト別カバレッジと保守的な判定
 - [siftwise](https://github.com/PramodBasavarajMenasi/siftwise) の全件実行との照合による見逃しの確認
 - [Playwright](https://playwright.dev/docs/api/class-reporter) のレポーターAPI
+- [Turborepo](https://turborepo.dev/docs/crafting-your-repository/configuring-tasks) のタスク依存関係と [GitLab resource groups](https://docs.gitlab.com/ci/resource_groups/) の排他制御
+
+開発時に [actionlint](https://github.com/rhysd/actionlint) でもワークフローを検査しました。Python向けの例は [pytest](https://github.com/pytest-dev/pytest) と [coverage.py](https://github.com/coveragepy/coveragepy) を使います。これらのツール本体は配布ファイルに含めません。
 
 `examples/casru/` には [CASruDiscordArchive](https://github.com/CASru-IT/CASruDiscordArchive) の公開CIで観測したファイル別の時間、件数、実行IDなどの集計と、導入用の処理が含まれます。元アプリや生ログを同梱していません。

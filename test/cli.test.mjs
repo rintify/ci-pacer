@@ -99,6 +99,39 @@ test("invalid invocation cannot silently produce a successful check", (t) => {
   assert.equal(run("run", ...args, "--plan", "p", "--lane", "1", "--", process.execPath).status, 1);
 });
 
+test("large matrices transfer as files and commands accept bounded batches", (t) => {
+  const { good, put, get, run } = sandbox(t);
+  const ids = Array.from(
+    { length: 5000 },
+    (_, i) => `long/path/to/test/file-${String(i).padStart(4, "0")}.js`,
+  );
+  put("ids", ids);
+  const common = ["--input", "ids"];
+  const args = ["plan", ...common, "--shards", "100", "--out", "shared.json", "--github"];
+  assert.equal(run(...args).status, 1);
+  good(...args, "--matrix-only");
+  assert.doesNotMatch(get("out"), /plan=/);
+  assert.equal(JSON.parse(get("out").slice(7)).include.length, 100);
+  const launch = ["run", ...common, "--plan", "shared.json", "--lane", "1", "--batch-size", "19"];
+  good(
+    ...launch,
+    "--",
+    process.execPath,
+    "-e",
+    "require('fs').appendFileSync('batches',JSON.stringify(process.argv.slice(1))+'\\n')",
+  );
+  const batches = get("batches")
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line));
+  assert.deepEqual(
+    batches.map((group) => group.length),
+    [19, 19, 12],
+  );
+  assert.deepEqual(batches.flat(), JSON.parse(get("shared.json")).lanes[0].items);
+  assert.equal(run(...launch, "--each", "--", process.execPath).status, 1);
+});
+
 test("local retries the failed ID first, then runs all remaining items on recovery", (t) => {
   const { run, put, get, good } = sandbox(t);
   put("ids", ["a", "b", "c"]);

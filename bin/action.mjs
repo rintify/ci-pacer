@@ -2,6 +2,8 @@ import { existsSync } from "node:fs";
 import { main } from "../src/cli.mjs";
 
 const args = ["plan", "--github"];
+if (process.env["INPUT_PLAN-FILE"])
+  args.push("--out", process.env["INPUT_PLAN-FILE"], "--matrix-only");
 for (const key of [
   "glob",
   "input",

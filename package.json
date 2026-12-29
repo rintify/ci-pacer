@@ -18,6 +18,7 @@
   "scripts": {
     "test": "node --test",
     "demo": "node examples/demo.mjs",
+    "pipeline": "node bin/pacer.mjs pipeline --config examples/pipeline.json --jobs 3 --record .ci-pacer/pipeline.json",
     "lint": "biome check . --reporter=summary",
     "replay": "node scripts/replay.mjs",
     "build": "node scripts/build.mjs"

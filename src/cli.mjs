@@ -5,12 +5,14 @@ import { parseArgs } from "node:util";
 import { analyze, workflowRuns } from "./analyze.mjs";
 import { automatic, emit } from "./auto.mjs";
 import { balance, check, learn, verify } from "./balance.mjs";
+import { greenDiff } from "./base.mjs";
 import { compare } from "./compare.mjs";
 import { executeLane } from "./execute.mjs";
 import { api, recent } from "./github.mjs";
 import { guardedPlan } from "./guard.mjs";
 import { matrixJob, train } from "./history.mjs";
 import { changes, impact, shadow } from "./impact.mjs";
+import { pipeline } from "./pipeline.mjs";
 import { parseList } from "./playwright.mjs";
 import { focused, prioritize } from "./priority.mjs";
 import { profile } from "./profile.mjs";
@@ -18,9 +20,11 @@ import { tracedImpact } from "./trace.mjs";
 
 const help = [
   "CI Pacer · Node 22.14+",
+  "pipeline --config tasks.json [--jobs N] [--record times.json] [--dry-run] [--auto ci.yml --job checks] [--emit]",
   "profile [--path .] [--interval-ms 2000] [--out report.json] -- command ...",
   "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
   "Plan option: --solo ID reserves a dedicated worker for one item (repeatable).",
+  "Large plans: plan --github --matrix-only --out plan.json, transfer the file, run --plan plan.json --batch-size N.",
   "plan --baseline existing.json [--min-gain-percent 10] retains a complete split unless worth changing.",
   "plan --shards N --slack-percent 5 uses fewer runners if within 5% of the predicted maximum-capacity time.",
   "plan/local --focus path (repeatable): run previous failures, changed traces or selected IDs first, keeping all checks.",
@@ -32,12 +36,13 @@ const help = [
   "verify  --input ids.json | --glob 'tests/**'  --plan plan.json",
   "learn   [--times file] [--junit file --key file|classname|name] [--log playwright.log]",
   "history --repo owner/repo --group ui [--workflow pr.yml] [--branch main] [--limit 3] [--job validate]",
-  "impact  --input ids.json (--config rules.json | --map file ...) --base <green-ancestor-sha> [--failed ids.json | --junit file] [--write-input file --enforce]",
+  "impact  --input ids.json (--config rules.json | --map file ...) (--base <green-ancestor-sha> | --auto ci.yml [--repo owner/repo]) [--failed ids.json | --junit file] [--write-input file --enforce]",
   "All commands print JSON unless --out file is given. Repeat --times, --glob, --log or --junit.",
   "Lanes start at 1. --lane auto reads GitLab, CircleCI, Buildkite or CI_PACER_LANE + CI_PACER_LANES. GitHub accepts CI_PACER_PLAN.",
 ].join("\n");
 const common = ["input", "glob"];
 const commands = {
+  pipeline: ["config", "jobs", "record", "dry-run", "auto", "job", "repo", "branch", "emit"],
   profile: ["path", "interval-ms"],
   compare: ["repo", "before", "after", "job", "suite"],
   analyze: ["repo", "workflow", "event", "limit", "gate", "branch"],
@@ -54,6 +59,7 @@ const commands = {
     "target-ms",
     "startup-ms",
     "github",
+    "matrix-only",
     "auto",
     "repo",
     "job",
@@ -61,10 +67,35 @@ const commands = {
   ],
   verify: [...common, "plan"],
   local: [...common, "jobs", "record", "trace", "map", "emit", "focus", "key"],
-  run: [...common, "jobs", "plan", "lane", "each", "playwright", "record", "trace", "map", "emit"],
+  run: [
+    ...common,
+    "jobs",
+    "plan",
+    "lane",
+    "each",
+    "playwright",
+    "record",
+    "trace",
+    "map",
+    "emit",
+    "batch-size",
+  ],
   learn: ["times", "log", "junit", "key", "emit"],
   history: ["repo", "group", "workflow", "branch", "limit", "job"],
-  impact: [...common, "config", "base", "failed", "junit", "key", "write-input", "enforce", "map"],
+  impact: [
+    ...common,
+    "config",
+    "base",
+    "auto",
+    "repo",
+    "branch",
+    "failed",
+    "junit",
+    "key",
+    "write-input",
+    "enforce",
+    "map",
+  ],
 };
 
 function parse(argv) {
@@ -74,7 +105,15 @@ function parse(argv) {
     [...commands[cmd], "out"].map((k) => [
       k,
       {
-        type: ["github", "each", "playwright", "enforce", "emit"].includes(k)
+        type: [
+          "github",
+          "each",
+          "playwright",
+          "enforce",
+          "emit",
+          "dry-run",
+          "matrix-only",
+        ].includes(k)
           ? "boolean"
           : "string",
         multiple: ["glob", "times", "junit", "log", "map", "solo", "suite", "focus"].includes(k),
@@ -134,15 +173,18 @@ function readPlan(o) {
   check(process.env.CI_PACER_PLAN, "Supply --plan or CI_PACER_PLAN");
   return JSON.parse(Buffer.from(process.env.CI_PACER_PLAN, "base64url").toString("utf8"));
 }
-function github(plan) {
+function github(plan, matrixOnly) {
   check(process.env.GITHUB_OUTPUT, "Missing GITHUB_OUTPUT");
   const matrix = { include: plan.lanes.map((_, i) => ({ lane: i + 1 })) };
-  const encoded = Buffer.from(JSON.stringify(plan)).toString("base64url");
+  const encoded = matrixOnly ? "" : Buffer.from(JSON.stringify(plan)).toString("base64url");
   check(
     encoded.length < 120000,
-    "Plan too large for an environment variable. Transfer a file instead.",
+    "Plan too large for an environment variable. Use --matrix-only --out plan.json and transfer that file.",
   );
-  appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nplan=${encoded}\n`);
+  appendFileSync(
+    process.env.GITHUB_OUTPUT,
+    `matrix=${JSON.stringify(matrix)}\n${encoded ? `plan=${encoded}\n` : ""}`,
+  );
   if (process.env.GITHUB_STEP_SUMMARY) {
     const seconds = (ms) => (ms == null || plan.unknown.length ? "—" : (ms / 1000).toFixed(1));
     const count = plan.lanes.reduce((n, l) => n + l.items.length, 0);
@@ -216,7 +258,21 @@ export async function main(argv) {
     for (const path of o.junit) reports.push(junit(read(path), o.key));
   }
   let result;
-  if (cmd === "profile") {
+  if (cmd === "pipeline") {
+    check(o.config, "Expected --config with pipeline tasks");
+    const config = json(o.config);
+    const samples = o.record && existsSync(o.record) ? [json(o.record)] : [];
+    if (o.auto) samples.push(await automatic(Object.keys(config.tasks), o));
+    result = await pipeline(config, {
+      jobs: o.jobs === undefined ? undefined : Number(o.jobs),
+      history: learn(samples),
+      dryRun: o["dry-run"],
+    });
+    if (result.costs) {
+      if (o.record) save(o.record, result.costs);
+      if (o.emit) emit(result.costs);
+    }
+  } else if (cmd === "profile") {
     result = await profile(command, { path: o.path, interval: Number(o["interval-ms"] ?? 2000) });
     process.exitCode = result.exitCode;
   } else if (cmd === "compare") {
@@ -255,9 +311,16 @@ export async function main(argv) {
     result = learn(samples);
     if (o.emit) emit(result);
   } else if (cmd === "impact") {
-    check(Boolean(o.config) !== Boolean(o.map) && o.base, "Supply --config or --map and --base");
+    check(
+      Boolean(o.config) !== Boolean(o.map) && Boolean(o.base) !== Boolean(o.auto),
+      "Supply --config or --map and either --base or --auto",
+    );
     const ids = inventory(o);
-    const diff = changes(o.base);
+    const {
+      base,
+      baseRun,
+      paths: diff,
+    } = o.auto ? await greenDiff(o) : { base: o.base, paths: changes(o.base) };
     if (o.map) {
       const traces = o.map.map((path) => {
         try {
@@ -266,7 +329,7 @@ export async function main(argv) {
           return null;
         }
       });
-      result = tracedImpact(ids, traces, o.base, diff);
+      result = tracedImpact(ids, traces, base, diff);
     } else {
       const configPath = relative(process.cwd(), resolve(o.config)).replaceAll("\\", "/");
       check(configPath && !configPath.startsWith("../"), "Config must be inside the repository");
@@ -275,7 +338,7 @@ export async function main(argv) {
     const failures = [...(o.failed ? json(o.failed) : []), ...reports.flatMap((r) => r.failed)];
     const missed = shadow(result, failures);
     const enforce = Boolean(o.enforce && !missed.length);
-    result = { ...result, missed, enforce };
+    result = { ...result, base, baseRun, missed, enforce };
     if (o["write-input"]) save(o["write-input"], enforce ? result.selected : ids);
     if (missed.length) process.exitCode = 2;
   } else {
@@ -311,7 +374,8 @@ export async function main(argv) {
         });
       }
       result = await ordered(result, o);
-      if (o.github) github(result);
+      check(!o["matrix-only"] || (o.github && o.out), "--matrix-only requires --github and --out");
+      if (o.github) github(result, o["matrix-only"]);
     } else {
       const plan = readPlan(o);
       verify(ids, plan);

@@ -5,6 +5,7 @@ CIのテストを、過去の所要時間から並列ジョブへ配分するCLI
 **既定では検査を減らしません。** 分割前の一覧と全担当の和を照合し、新規・重複・欠落・空の担当を確認します。失敗したコマンドの終了コードも引き継ぎます。変更の影響を受ける検査だけを実行する機能は明示的に有効化します。
 
 - [CASruDiscordArchiveでの検証と導入](docs/casru.md)
+- [ビルド・検査・テストの依存順実行](docs/pipeline.md)
 - [Python・pytest・coverage.pyでの使い方](docs/python.md)
 - [GitHub Actionsの実装例](examples/github.yml) ｜ [GitLab CI・CircleCI・Buildkite・自前CI](docs/portable.md)
 - [検査選択と見逃しの検証](docs/impact.md) ｜ [優先実行と配分判断](docs/tuning.md)
@@ -18,6 +19,7 @@ cd ci-pacer
 npm ci --ignore-scripts
 npm test
 npm run demo
+npm run pipeline
 npm run replay
 npm run build
 ```
@@ -26,7 +28,7 @@ npm run build
 
 ## 1台ですぐ試す
 
-このリポジトリで実行できます。初回に履歴を収集し、同じコマンドをもう一度実行すると重いファイルから順に、空いたワーカーへ渡します。
+このリポジトリで実行できます。初回に履歴を収集し、同じコマンドをもう一度実行すると重いファイルから順に、空いたワーカーへ渡します。ビルドや静的検査も一緒に走らせる場合は [`pipeline`](docs/pipeline.md) を使います。
 
 ```sh
 node dist/ci-pacer.mjs local --glob 'test/*.test.mjs' --jobs 4 --record .ci-pacer/times.json -- node --test
