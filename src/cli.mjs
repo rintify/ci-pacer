@@ -1,22 +1,26 @@
-import { execFileSync, spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { analyze, workflowRuns } from "./analyze.mjs";
 import { automatic, emit } from "./auto.mjs";
 import { balance, check, learn, verify } from "./balance.mjs";
+import { compare } from "./compare.mjs";
+import { executeLane } from "./execute.mjs";
 import { api, recent } from "./github.mjs";
 import { matrixJob, train } from "./history.mjs";
 import { changes, impact, shadow } from "./impact.mjs";
-import { filters, parseList } from "./playwright.mjs";
-import { cleanHead, tracedImpact, traceOne } from "./trace.mjs";
+import { parseList } from "./playwright.mjs";
+import { tracedImpact } from "./trace.mjs";
 
 const help = [
+  "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
   "CI Pacer · Node 22.14+",
+  "compare --repo owner/repo --before runID --after runID [--job validate] (Playwright list)",
   "Self-tuning: plan --auto ci.yml --job test [--repo owner/repo] [--branch main] reads run --each --emit or learn --emit logs.",
   "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name] [--branch main] [--limit 10]",
   "plan    --input ids.json | --glob 'tests/**'  --shards N [--times file] [--target-ms N] [--startup-ms N] [--github]",
-  "run     --input ids.json | --glob 'tests/**'  --plan plan.json --lane N [--each | --playwright] [--record file] [--trace node|lcov --map file] -- command ...",
+  "run     --input ids.json | --glob 'tests/**'  --plan plan.json --lane N [--each [--jobs N] | --playwright] [--record file] [--trace node|lcov --map file] -- command ...",
   "verify  --input ids.json | --glob 'tests/**'  --plan plan.json",
   "learn   [--times file] [--junit file --key file|classname|name] [--log playwright.log]",
   "history --repo owner/repo --group ui [--workflow pr.yml] [--branch main] [--limit 3] [--job validate]",
@@ -26,6 +30,7 @@ const help = [
 ].join("\n");
 const common = ["input", "glob"];
 const commands = {
+  compare: ["repo", "before", "after", "job"],
   analyze: ["repo", "workflow", "event", "limit", "gate", "branch"],
   plan: [
     ...common,
@@ -40,7 +45,8 @@ const commands = {
     "branch",
   ],
   verify: [...common, "plan"],
-  run: [...common, "plan", "lane", "each", "playwright", "record", "trace", "map", "emit"],
+  local: [...common, "jobs", "record", "trace", "map", "emit"],
+  run: [...common, "jobs", "plan", "lane", "each", "playwright", "record", "trace", "map", "emit"],
   learn: ["times", "log", "junit", "key", "emit"],
   history: ["repo", "group", "workflow", "branch", "limit", "job"],
   impact: [...common, "config", "base", "failed", "junit", "key", "write-input", "enforce", "map"],
@@ -72,8 +78,8 @@ function parse(argv) {
     used.add(token.name);
   }
   check(
-    cmd === "run" ? split >= 0 && split < rest.length - 1 : split < 0,
-    "Only run requires -- command ...",
+    ["run", "local"].includes(cmd) ? split >= 0 && split < rest.length - 1 : split < 0,
+    "run and local require -- command ...",
   );
   return [cmd, values, rest.slice(split + 1)];
 }
@@ -123,50 +129,12 @@ function github(plan) {
   );
   appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nplan=${encoded}\n`);
 }
-function run(o, plan, command) {
-  const lane = Number(o.lane);
-  check(Number.isInteger(lane) && lane > 0 && lane <= plan.lanes.length, "Invalid lane");
-  const { items } = plan.lanes[lane - 1];
-  check(!(o.each && o.playwright), "Choose one invocation mode");
-  check(!(o.record || o.emit) || o.each, "--record and --emit require --each");
-  check(
-    (!o.map && !o.trace) || (o.each && o.trace && o.map?.length === 1),
-    "Trace requires --each --trace node|lcov --map <path>",
-  );
-  const trace = o.trace && { version: 1, base: cleanHead(), items: [] };
-  const recorded = new Map();
-  const execute = (args, extra = {}) => {
-    check(
-      args.every((arg) => !arg.startsWith("-") && !arg.startsWith("@")),
-      "Refusing option/response-file-like task ID",
-    );
-    const start = performance.now();
-    const child = spawnSync(command[0], [...command.slice(1), ...args], {
-      env: { ...process.env, ...extra },
-      stdio: ["ignore", "inherit", "inherit"],
-      shell: false,
-      windowsHide: true,
-    });
-    if (child.error) throw child.error;
-    if (child.status !== 0) {
-      process.exitCode = child.status ?? 1;
-      throw Error(`Command failed: ${child.signal ?? child.status}`);
-    }
-    return Math.round(performance.now() - start);
-  };
-  if (trace) {
-    for (const id of items) {
-      const { ms, files } = traceOne(o.trace, id, execute);
-      trace.items.push({ id, files });
-      recorded.set(id, ms);
-    }
-    check(cleanHead() === trace.base, "Worktree changed while tracing");
-    save(o.map[0], trace);
-  } else if (o.each) for (const id of items) recorded.set(id, execute([id]));
-  else execute(o.playwright ? [filters(plan.lanes)[lane - 1]] : items);
-  if (o.record) save(o.record, Object.fromEntries(recorded));
-  if (o.emit) emit(Object.fromEntries(recorded));
-  return { lane, items: items.length, success: true };
+async function run(o, plan, command) {
+  const { result, costs, trace } = await executeLane(o, plan, command);
+  if (trace) save(o.map[0], trace);
+  if (o.record) save(o.record, costs);
+  if (o.emit) emit(costs);
+  return result;
 }
 
 export async function main(argv) {
@@ -178,7 +146,9 @@ export async function main(argv) {
     for (const path of o.junit) reports.push(junit(read(path), o.key));
   }
   let result;
-  if (cmd === "analyze") {
+  if (cmd === "compare") {
+    result = await compare(api(o.repo, AbortSignal.timeout(90000)), o);
+  } else if (cmd === "analyze") {
     const runs = await workflowRuns(api(o.repo, AbortSignal.timeout(90000)), {
       limit: Number(o.limit ?? 10),
       workflow: o.workflow,
@@ -237,7 +207,10 @@ export async function main(argv) {
     if (missed.length) process.exitCode = 2;
   } else {
     const ids = inventory(o);
-    if (cmd === "plan") {
+    if (cmd === "local") {
+      const history = o.record && existsSync(o.record) ? json(o.record) : {};
+      result = await run({ ...o, each: true, lane: 1 }, balance(ids, history), command);
+    } else if (cmd === "plan") {
       const samples = (o.times ?? []).map(json);
       if (o.auto) {
         const weights = await automatic(ids, o);
@@ -255,7 +228,7 @@ export async function main(argv) {
       verify(ids, plan);
       result =
         cmd === "run"
-          ? run(o, plan, command)
+          ? await run(o, plan, command)
           : { ok: true, items: ids.length, lanes: plan.lanes.length };
     }
   }

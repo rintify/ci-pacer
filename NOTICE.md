@@ -1,0 +1,15 @@
+# 利用しているOSSと考え方
+
+実行時の外部ライブラリはJUnit XML読込用の [sax 2.0.1](https://github.com/isaacs/sax-js) です。Isaac Z. Schlueter と各貢献者による [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0) の対象で、単体CLIにもライセンスへのリンクを含めています。
+
+開発用に [Biome](https://github.com/biomejs/biome) と [esbuild](https://github.com/evanw/esbuild) を使います。CIはGitHubの [checkout](https://github.com/actions/checkout) と [setup-node](https://github.com/actions/setup-node) をコミット固定で使用します。
+
+次のプロジェクトを調査し、アルゴリズムや運用上の考え方を参考にして実装しています。各プロジェクトのソースの転載は行っていません。
+
+- [pytest-split](https://github.com/jerry-git/pytest-split) と [Knapsack](https://github.com/KnapsackPro/knapsack_pro-ruby) の所要時間に応じた分割
+- [bazel-diff](https://github.com/Tinder/bazel-diff) の依存関係を考慮した差分選択
+- [testpick](https://github.com/rubenmaas/testpick) のテスト別カバレッジと保守的な判定
+- [siftwise](https://github.com/PramodBasavarajMenasi/siftwise) の全件実行との照合による見逃しの確認
+- [Playwright](https://playwright.dev/docs/api/class-reporter) のレポーターAPI
+
+`examples/casru/` には [CASruDiscordArchive](https://github.com/CASru-IT/CASruDiscordArchive) の公開CIで観測したファイル別の時間、件数、実行IDなどの集計と、導入用の処理が含まれます。元アプリや生ログを同梱していません。

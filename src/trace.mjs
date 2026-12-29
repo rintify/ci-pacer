@@ -66,12 +66,12 @@ export function cleanHead() {
   return sha;
 }
 
-export function traceOne(format, id, execute) {
+export async function traceOne(format, id, execute) {
   check(format === "node" || format === "lcov", "Expected --trace node or lcov");
   const dir = mkdtempSync(join(tmpdir(), "ci-pacer-"));
   try {
     const output = join(dir, "trace.info");
-    const ms = execute(
+    const ms = await execute(
       [id],
       format === "node" ? { NODE_V8_COVERAGE: dir } : { CI_PACER_LCOV: output },
     );

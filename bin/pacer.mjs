@@ -8,5 +8,5 @@ try {
     ? "External command failed. Check GitHub CLI, Git and repository permissions."
     : error.message;
   console.error(`ci-pacer: ${String(message).replace(/\p{Cc}/gu, " ")}`);
-  process.exitCode ||= 1;
+  process.exitCode ||= error.exitCode || 1;
 }

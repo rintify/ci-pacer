@@ -1,0 +1,87 @@
+# CI Pacer
+
+CIのテストを、過去の所要時間から並列ジョブへ配分するCLIとGitHub Actionです。テストファイルや検査IDを受け取り、Python・Rust・Java・Node.jsなどの既存コマンドに引数として渡します。開発言語にかかわらず、実行側にNode.js 22.14以降が必要です。
+
+**既定では検査を減らしません。** 分割前の一覧と全担当の和を照合し、新規・重複・欠落・空の担当を確認します。失敗したコマンドの終了コードも引き継ぎます。変更の影響を受ける検査だけを実行する機能は明示的に有効化します。
+
+- [CASruDiscordArchiveでの検証と導入](docs/casru.md)
+- [GitHub Actionsの実装例](examples/github.yml) ｜ [検査選択と見逃しの検証](docs/impact.md)
+- [仕組みと制約](docs/design.md) ｜ [参考にしたOSS](NOTICE.md)
+
+## まず試す
+
+```sh
+git clone https://github.com/rintify/ci-pacer.git
+cd ci-pacer
+npm ci --ignore-scripts
+npm test
+npm run demo
+npm run replay
+npm run build
+```
+
+`demo` は合成データです。`replay` は公開アプリの過去11回から直近5回ずつを使い、次の1回を予測した結果です。`build` で生成した **`dist/ci-pacer.mjs` だけ**を他のリポジトリへコピーできます。実行時のnpmインストールや専用サーバーは不要です。
+
+## 1台ですぐ試す
+
+このリポジトリで実行できます。初回に履歴を収集し、同じコマンドをもう一度実行すると重いファイルから順に、空いたワーカーへ渡します。
+
+```sh
+node dist/ci-pacer.mjs local --glob 'test/*.test.mjs' --jobs 4 --record .ci-pacer/times.json -- node --test
+```
+
+独立した項目に使います。共有DBを更新するテストやもともと並列実行されるテストは、同じ環境で同時実行せず、下記のジョブ分割を使ってください。失敗した場合は新規の割り当てを止め、実行中の検査の終了を待ち、計測ファイルを更新しません。
+
+## 待ち時間を調べる
+
+GitHub CLIにログインした環境で実行します。`--gate` にはマージを待たせているジョブの表示名を指定します。
+
+```sh
+node dist/ci-pacer.mjs analyze --repo CASru-IT/CASruDiscordArchive --workflow pr.yml --event pull_request --gate pr-ci --limit 10
+```
+
+- `wall` は起動からゲート完了まで、`totalJobTime` は成功ジョブの時間の合計です。単位はミリ秒です。
+- `lastFinishCounts` はゲート前に最後に終わったジョブの回数です。ゲートと無関係なジョブも含み得ます。
+- `theoreticalPoolHeadroom` は同じ分割群の最長と平均の差です。実際の短縮保証ではありません。
+- `slowSteps` で依存導入やビルドのばらつきも確認できます。
+
+## 実行時間を学習して配分する
+
+以下では生成したファイルを対象リポジトリの `tools/ci-pacer.mjs` に置きます。実行例はリポジトリ直下からです。
+
+```sh
+node tools/ci-pacer.mjs plan --glob 'tests/**/test_*.py' --shards 3 --out .ci-pacer/plan.json
+node tools/ci-pacer.mjs run --glob 'tests/**/test_*.py' --plan .ci-pacer/plan.json --lane 1 -- python -m pytest
+```
+
+上の `run` は1台目だけを実行します。実際のCIでは `lanes` の数だけ、1から順に別々のランナーへ渡します。GitHubでは `--github` で必要な台数の行列を出力できます。**計画は必ず一度だけ生成し、全台で同じものを使います。** 実行前には各台で一覧を再照合します。
+
+| 実行方法                                  | 計測方法                                                                                 |
+| ----------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 既存のテストコマンドに複数ファイルを渡す  | JUnit XMLまたはテストランナーのレポートを収集                                            |
+| `run --each --record lane.json`           | 1項目1プロセスで起動から終了までを計測。長い検査向け                                     |
+| `run --each --emit` または `learn --emit` | GitHubのジョブログにIDのハッシュと所要時間を出力                                         |
+| `plan --auto ci.yml --job test --github`  | 直近の成功したmainへのpushから同名ジョブの計測値を取得。取得できなければ通常の配分へ復帰 |
+| `run --playwright`                        | 正規表現をエスケープしたファイルフィルターを作成。最終担当が未知のファイルを引き受ける   |
+
+`--glob` はGitのglobです。追跡中のファイルと無視されていない新規ファイルが対象です。生成物や任意の検査IDにはJSON配列の `--input ids.json` を使えます。履歴がない場合もIDの一覧は必須です。
+
+### JUnit・Playwrightから移行
+
+```sh
+node tools/ci-pacer.mjs learn --junit results.xml --key file --out .ci-pacer/times.json
+node tools/ci-pacer.mjs plan --input ids.json --times .ci-pacer/times.json --shards 6 --startup-ms 15000 --target-ms 180000 --out .ci-pacer/plan.json
+node tools/ci-pacer.mjs verify --input ids.json --plan .ci-pacer/plan.json
+```
+
+- JUnitは `file`、`classname`、`name` のいずれかを指定できます。使うキーを一覧のIDと一致させます。同じIDの時間は一つのレポート内で合計します。
+- `--times`、`--junit`、`--log` は複数指定できます。複数回の観測はIDごとに中央値を使います。
+- Playwrightの時刻付きリストログには `learn --log job.log` を使います。[専用レポーター](src/reporter.mjs)も利用できます。
+- `--shards` は上限です。`--target-ms` 指定時は、起動コスト込みで目標時間を満たす少ない台数を探索します。指定しない場合は項目数まで上限を使います。
+- 機密データをIDに含めないでください。`--emit` のハッシュは匿名化を保証しません。生ログやトークンの送信先を追加することはありません。
+
+## 配布と運用
+
+このリポジトリは非公開です。公開リポジトリからの利用に個人アクセストークンを渡す必要はありません。生成したCLIを利用側に置く方法を推奨します。CI Pacer本体をnpmや外部サービスへ公開する処理は含みません。
+
+依存の取得、テスト環境の構築、保護ブランチの必須チェック、独立レビュー、配布前の全件確認は利用側の責任です。テスト自体の削除や失敗の成功扱いは行いません。

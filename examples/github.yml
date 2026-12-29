@@ -1,0 +1,53 @@
+# Copy this example into .github/workflows/ci.yml and dist/ci-pacer.mjs into tools/.
+# Node's built-in test runner is an example. Replace the glob and command together.
+name: Measured checks
+on: [push, pull_request]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.split.outputs.matrix }}
+      plan: ${{ steps.split.outputs.plan }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - id: split
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node tools/ci-pacer.mjs plan --glob 'test/*.test.mjs' --auto ci.yml --job test --shards 3 --github
+  test:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - env:
+          CI_PACER_PLAN: ${{ needs.plan.outputs.plan }}
+          LANE: ${{ matrix.lane }}
+        run: node tools/ci-pacer.mjs run --glob 'test/*.test.mjs' --lane "$LANE" --each --emit -- node --test
+  gate:
+    if: always()
+    needs: [plan, test]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          PLAN: ${{ needs.plan.result }}
+          TEST: ${{ needs.test.result }}
+        run: test "$PLAN" = success && test "$TEST" = success
