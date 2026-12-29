@@ -204,6 +204,8 @@ export function inspect(root) {
     "requirements.txt",
     "pyproject.toml",
     "pom.xml",
+    "build.gradle",
+    "build.gradle.kts",
   ].filter((file) => existsSync(locate(root, file)));
   return { stacks, locks, ci };
 }

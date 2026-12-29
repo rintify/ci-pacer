@@ -97,6 +97,97 @@ function improvePair(lanes, sorted, cost, startup) {
   search(1, cost.get(sorted[0]), 0);
   return lanes;
 }
+// Meet in the middle: the closest subset to half of the work is sufficient.
+// Integer millisecond totals remain exact, and each mask has at most 17 bits.
+function splitPair(initial, ids, cost, startup) {
+  const total = initial[0].ms + initial[1].ms - 2 * startup;
+  const lower = Math.max(cost.get(ids[0]), Math.ceil(total / 2));
+  let best = Math.max(...initial.map((l) => l.ms)) - startup;
+  if (best === lower) return initial;
+  const mid = Math.floor(ids.length / 2);
+  function sums(group) {
+    const values = new Float64Array(1 << group.length);
+    for (let i = 1; i < values.length; i++) {
+      const bit = i & -i;
+      values[i] = values[i - bit] + cost.get(group[31 - Math.clz32(bit)]);
+    }
+    return values;
+  }
+  const left = sums(ids.slice(0, mid)),
+    right = sums(ids.slice(mid));
+  const order = Array.from(right.keys()).sort((a, b) => right[a] - right[b]);
+  let masks;
+  for (let i = 1; i < left.length && best > lower; i += 2) {
+    const target = total / 2 - left[i];
+    let lo = 0,
+      hi = order.length;
+    while (lo < hi) {
+      const k = (lo + hi) >>> 1;
+      if (right[order[k]] < target) lo = k + 1;
+      else hi = k;
+    }
+    for (const j of [order[lo], order[lo - 1]]) {
+      if (j === undefined) continue;
+      const sum = left[i] + right[j],
+        peak = Math.max(sum, total - sum);
+      if (peak < best) {
+        best = peak;
+        masks = [i, j];
+      }
+    }
+  }
+  if (!masks) return initial;
+  const lanes = [
+    { items: [], ms: startup },
+    { items: [], ms: startup },
+  ];
+  for (const [i, id] of ids.entries()) {
+    const chosen = i < mid ? masks[0] & (1 << i) : masks[1] & (1 << (i - mid));
+    const lane = lanes[chosen ? 0 : 1];
+    lane.items.push(id);
+    lane.ms += cost.get(id);
+  }
+  return lanes;
+}
+// Deterministic search budget keeps plans identical across CI machines.
+// The original heuristic is always an admissible incumbent.
+function refine(initial, ids, cost, startup) {
+  const size = initial.length;
+  let best = Math.max(...initial.map((l) => l.ms)),
+    result = initial;
+  const total = initial.reduce((s, l) => s + l.ms, 0);
+  const bound = Math.max(
+    Math.ceil(total / size),
+    startup + cost.get(ids[0]),
+    startup + cost.get(ids[size - 1]) + cost.get(ids[size]),
+  );
+  if (best <= bound) return initial;
+  const lanes = initial.map(() => ({ items: [], ms: startup }));
+  let remaining = 50000;
+  function search(i, peak) {
+    if (peak >= best || best <= bound || --remaining < 0) return;
+    if (i === ids.length) {
+      best = peak;
+      result = lanes.map((l) => ({ items: [...l.items], ms: l.ms }));
+      return;
+    }
+    const id = ids[i],
+      work = cost.get(id);
+    let last = -1;
+    for (const lane of [...lanes].sort((a, b) => a.ms - b.ms)) {
+      if (remaining < 0 || best <= bound || lane.ms + work >= best) break;
+      if (lane.ms === last) continue;
+      last = lane.ms;
+      lane.ms += work;
+      lane.items.push(id);
+      search(i + 1, Math.max(peak, lane.ms));
+      lane.items.pop();
+      lane.ms -= work;
+    }
+  }
+  search(0, startup);
+  return result;
+}
 function schedule(sorted, cost, size, startupMs) {
   const lanes = Array.from({ length: size }, () => ({ ms: startupMs, items: [] }));
   // Longest processing time first; break ties by stable lane index.
@@ -132,6 +223,9 @@ function schedule(sorted, cost, size, startupMs) {
     }
   }
   if (size === 2 && sorted.length <= 18) return improvePair(lanes, sorted, cost, startupMs);
+  if (size === 2 && sorted.length <= 34) return splitPair(lanes, sorted, cost, startupMs);
+  if (size >= 3 && size <= 8 && sorted.length > size && sorted.length <= 32)
+    return refine(lanes, sorted, cost, startupMs);
   return lanes;
 }
 

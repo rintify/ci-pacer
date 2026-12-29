@@ -25,6 +25,8 @@ const help = [
   `CI Pacer ${pkg.version} · Node 22.14+`,
   "setup [--dir path] [--dry-run] [--observe-only] [--pinned] detects CI and installs the newest verified compatible release.",
   "init accepts the same options and installs the bundled release without a network check.",
+  "--benchmark-tests with --parallel N executes local pytest/CTest suites up to four times. Trusted projects only.",
+  "--parallel N enables native workers (2..16) on recognized build and test commands. See detect for candidates.",
   "--migrate transfers reviewed CI decision rules for a recognized project. Refuses unknown versions.",
   "policy prints the portable TypeScript decision library for any project.",
   "detect | status [--dir path] inspects the project without edits.",
@@ -59,8 +61,8 @@ const common = ["input", "glob"];
 const commands = {
   detect: ["dir"],
   status: ["dir"],
-  setup: ["dir", "dry-run", "pinned", "observe-only", "migrate"],
-  init: ["dir", "dry-run", "pinned", "observe-only", "migrate"],
+  setup: ["dir", "dry-run", "pinned", "observe-only", "migrate", "parallel", "benchmark-tests"],
+  init: ["dir", "dry-run", "pinned", "observe-only", "migrate", "parallel", "benchmark-tests"],
   upgrade: ["dir", "dry-run"],
   uninstall: ["dir", "dry-run"],
   ci: [],
@@ -143,6 +145,7 @@ function parse(argv) {
           "dry-run",
           "pinned",
           "observe-only",
+          "benchmark-tests",
           "migrate",
           "matrix-only",
         ].includes(k)

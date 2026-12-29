@@ -20,6 +20,8 @@ import {
 } from "./files.mjs";
 import { application, detach, integrate } from "./hooks.mjs";
 import { checkMigration, enginePath, migrate } from "./migration.mjs";
+import { nativePlan, workers } from "./native.mjs";
+import { trial } from "./trial.mjs";
 
 const statePath = ".cipacer/install.lock";
 const settings = ".cipacer/config.json";
@@ -173,10 +175,47 @@ function cacheInputs(root, files) {
   }
 }
 
+function nativeContext(root) {
+  const has = (file, pattern) => {
+    try {
+      return pattern.test(textFile(root, file) ?? "");
+    } catch {
+      return true;
+    }
+  };
+  return {
+    xdist: (() => {
+      try {
+        return /^\s*pytest-xdist(?:==[\d.]+)?\s*$/mu.test(textFile(root, "requirements.txt") ?? "");
+      } catch {
+        return false;
+      }
+    })(),
+    pytestConfigured: ["pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "pytest.toml"].some(
+      (file) => has(file, /\baddopts\b/),
+    ),
+    gradleConfigured: has("gradle.properties", /org\.gradle\.(parallel|workers)/),
+    mavenConfigured: has(".mvn/maven.config", /\S/),
+  };
+}
 export function installProject(command, options = {}, getRuntime = runtime) {
   const root = rootDir(options.dir);
   const found = inspect(root);
-  if (command === "detect") return found;
+  const context = nativeContext(root);
+  if (command === "detect") {
+    for (const item of found.ci) {
+      if (item.kind !== "yaml" || (item.provider === "github" && !item.eligible)) continue;
+      try {
+        const { candidates } = nativePlan(
+          document(textFile(root, item.file)).input,
+          item.provider,
+          context,
+        );
+        if (candidates.length) item.parallel = candidates;
+      } catch {}
+    }
+    return found;
+  }
   const files = new Set(found.ci.map((i) => i.file));
   const prev = load(root, files);
   const state = prev?.data;
@@ -244,6 +283,24 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     formatted({ schema: 1, updates: options.pinned ? "pinned" : "compatible", enabled: true });
   if (priorConfig === null) pending.push(edit(settings, null, config));
   const observe = state?.observe ?? !!options["observe-only"];
+  const parallel = options.parallel === undefined ? undefined : workers(options.parallel);
+  const trials = new Map();
+  if (options["benchmark-tests"]) {
+    check(
+      parallel && !dryRun,
+      "--benchmark-tests needs --parallel N and cannot run during --dry-run",
+    );
+    check(
+      !state?.targets.some((t) => t.hooks.some((h) => h.type === "native")),
+      "Benchmark against the original commands before enabling native parallelism",
+    );
+    context.allow = (cmd, after, framework) => {
+      if (!trials.has(cmd)) trials.set(cmd, trial(root, cmd, after, framework));
+      return trials.get(cmd).adopted;
+    };
+  }
+  if (parallel)
+    check(!observe && !options["observe-only"], "Cannot combine --parallel with observation only");
   if (state && options["observe-only"] && !observe)
     warnings.push("Existing mode preserved. No mode changes on reinstall.");
   if (priorConfig && options.pinned)
@@ -314,16 +371,49 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     next.policy ??= migrate(root, pending, next.targets.find((t) => t.file === tools).hooks);
   }
   for (const item of found.ci) {
-    if (tracked.has(item.file)) continue;
+    const prior = next.targets.find((t) => t.file === item.file);
+    if (
+      prior &&
+      (!parallel ||
+        pending.some((p) => p.path === item.file) ||
+        prior.hooks.some((h) => h.type.startsWith("app-")))
+    )
+      continue;
     if (item.kind !== "yaml") continue;
     if (item.provider === "github" && (!item.eligible || observe)) continue;
     try {
       const source = textFile(root, item.file);
-      const changes = integrate(document(source).input, item.provider, locks, {
-        observe,
-        partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
-      });
-      attach(item.file, source, changes);
+      const { input, format } = document(source);
+      const changes = prior
+        ? null
+        : integrate(input, item.provider, locks, {
+            observe,
+            partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
+          });
+      if (!parallel) {
+        attach(item.file, source, changes);
+        continue;
+      }
+      const base = prior?.hooks ?? changes?.hooks ?? [];
+      const native = base.filter((h) => h.type === "native");
+      const text = changes?.text ?? input;
+      const plan = nativePlan(
+        native.length ? detach(text, native) : text,
+        item.provider,
+        context,
+        parallel,
+      );
+      if (native.length && !plan.hooks.length) {
+        warnings.push(`Preserved existing parallel settings in ${item.file}`);
+        continue;
+      }
+      const hooks = [...base.filter((h) => h.type !== "native"), ...plan.hooks];
+      check(hooks.length <= 501, "Too many commands");
+      if (prior) {
+        check(detach(plan.text, hooks) === detach(input, base), "Parallel edit is not reversible");
+        next.targets[next.targets.indexOf(prior)] = { file: item.file, hooks };
+        if (input !== plan.text) pending.push(edit(item.file, source, format(plan.text)));
+      } else attach(item.file, source, { text: plan.text, hooks });
     } catch {
       warnings.push(`Skipped unsupported syntax in ${item.file}`);
     }
@@ -337,6 +427,13 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     next.runner = state.runner;
     next.fallback = state.fallback;
   }
+  const accelerated = next.targets.flatMap(({ file, hooks }) =>
+    hooks
+      .filter((h) => h.type === "native")
+      .map(({ cmd, count }) => ({ file, command: cmd, workers: count })),
+  );
+  if (parallel && !accelerated.length)
+    warnings.push("No eligible native parallel command. Existing test commands kept.");
   const skipped = found.ci.filter(
     (item) =>
       !tracked.has(item.file) && !(item.provider === "github" && item.eligible && next.companion),
@@ -393,6 +490,8 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     changes,
     githubInsights: !!next.companion,
     policy: !!next.policy,
+    accelerated,
+    ...(options["benchmark-tests"] ? { trials: [...trials.values()] } : {}),
     targets: next.targets.map((t) => ({ file: t.file, hooks: t.hooks.map((h) => h.type) })),
     updates: JSON.parse(config.replace(/^\uFEFF/u, "")).updates,
     warnings,

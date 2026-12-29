@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isAlias, isMap, isScalar, isSeq, visit } from "yaml";
 import { check } from "../balance.mjs";
 import { parseCI } from "./detect.mjs";
+import { removeNative } from "./native.mjs";
 
 const command =
   "(command -v node >/dev/null 2>&1 && test -f .cipacer/run.cjs && node .cipacer/run.cjs ci) || true";
@@ -11,6 +12,7 @@ const cacheHooks = {
   "cache-yarn": "cache: yarn",
   "cache-pip": "cache: pip",
   "cache-maven": "cache: maven",
+  "cache-gradle": "cache: gradle",
   "gitlab-npm":
     "cache:\n  key:\n    prefix: ci-pacer-npm\n    files:\n      - package-lock.json\n  paths:\n    - .npm/_cacache/",
 };
@@ -104,8 +106,10 @@ function removeScalar(text, after, width) {
   return restored;
 }
 export function detach(source, hooks) {
-  let text = source;
+  const native = hooks.filter((h) => h.type === "native");
+  let text = native.length ? removeNative(source, native) : source;
   for (const spec of [...hooks].reverse()) {
+    if (spec.type === "native") continue;
     const [before, after] = snippet(spec);
     check(
       text.split(after).length === 2,
@@ -250,6 +254,18 @@ function caches(source, doc, data, locks) {
         )
       )
         manager = "maven";
+      if (
+        /^actions\/setup-java@(?:v[4-5](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
+        locks.some((l) => l === "build.gradle" || l === "build.gradle.kts") &&
+        !locks.includes("pom.xml") &&
+        !/GRADLE_USER_HOME|gradle\/(?:actions|gradle-build-action)|setup-gradle/iu.test(source) &&
+        rest.some((s) =>
+          /^(?:\.\/gradlew|gradle)(?: --no-daemon)? (?:build|test|check)(?: --no-daemon)?$/u.test(
+            s,
+          ),
+        )
+      )
+        manager = "gradle";
       if (!manager) continue;
       const entry = insert(
         source,

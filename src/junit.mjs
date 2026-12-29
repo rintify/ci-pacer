@@ -2,7 +2,8 @@ import { parser } from "sax";
 import { check, validId } from "./balance.mjs";
 
 // JUnit XML dialects differ by runner; require an explicit key, never merge ambiguous basenames.
-export function junit(xml, key = "file", { strict = false } = {}) {
+export function junit(xml, key = "file", { strict = false, identities = false } = {}) {
+  const ids = [];
   check(["file", "classname", "name"].includes(key), "Expected JUnit file, classname or name");
   check(
     typeof xml === "string" && xml.length <= 64 * 1024 * 1024,
@@ -43,6 +44,7 @@ export function junit(xml, key = "file", { strict = false } = {}) {
     }
     if (name === "testcase") {
       check(!current && stack.at(-1) === "testsuite", "Unexpected testcase");
+      if (identities) ids.push(JSON.stringify([a.classname ?? "", validId(a.name)]));
       const id = validId(a[key]).replaceAll("\\", "/").replace(/^\.\//u, "");
       const value = a.time ?? "0";
       check(
@@ -70,5 +72,10 @@ export function junit(xml, key = "file", { strict = false } = {}) {
   };
   p.write(xml).close();
   check(count && !stack.length, "No JUnit test cases");
-  return { costs: Object.fromEntries(times), failed: [...failed].sort(), count };
+  return {
+    costs: Object.fromEntries(times),
+    failed: [...failed].sort(),
+    count,
+    ...(identities ? { ids: ids.sort() } : {}),
+  };
 }
