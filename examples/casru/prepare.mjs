@@ -44,6 +44,7 @@ if (selection === "all" || selection?.ui === "all" || selection?.integration ===
       original,
       history,
       Math.max(1, Math.floor(availableParallelism() / 2)),
+      { trial: process.argv[2] === "--history" && process.argv[4] === "--trial" },
     );
     console.log("CI Pacer:", JSON.stringify(decisions));
     const value = JSON.stringify(patterns);

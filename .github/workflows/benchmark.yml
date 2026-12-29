@@ -48,7 +48,7 @@ jobs:
           cd app
           echo 'selection="all"' >> "$GITHUB_OUTPUT"
           if [ "$MODE" = calibrated ]; then
-            node .github/ci-pacer/examples/casru/prepare.mjs --history ../examples/casru/single-worker.json
+            node .github/ci-pacer/examples/casru/prepare.mjs --history ../examples/casru/single-worker.json --trial
           else
             node .github/ci-pacer/examples/casru/prepare.mjs
           fi

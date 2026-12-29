@@ -54,6 +54,52 @@ test("the GitHub Action can transport a file-backed plan with a fixed assignment
   assert.equal(JSON.parse(get("out").slice(7)).include.length, 2);
 });
 
+test("measured evidence is a baseline-only constraint in both CLI and Action", (t) => {
+  const { cwd, env, run, good, put, get } = sandbox(t);
+  const report = JSON.parse(
+    readFileSync(new URL("../examples/casru/comparison.json", import.meta.url), "utf8"),
+  );
+  put("evidence", report);
+  put("ids", ["a", "b", "c", "d"]);
+  put("history", { a: 80, b: 90, c: 20, d: 10 });
+  put("baseline", [
+    ["a", "b"],
+    ["c", "d"],
+  ]);
+  const args = [
+    "plan",
+    "--input",
+    "ids",
+    "--times",
+    "history",
+    "--workers",
+    "1",
+    "--evidence",
+    "evidence",
+  ];
+  assert.match(run(...args).stderr, /require --baseline/);
+  const plan = JSON.parse(good(...args, "--baseline", "baseline", "--evidence", "evidence"));
+  assert.equal(plan.decision.adopted, false);
+  for (const name of Object.keys(env)) if (name.startsWith("INPUT_")) delete env[name];
+  const action = fileURLToPath(new URL("../bin/action.mjs", import.meta.url));
+  const result = spawnSync(process.execPath, [action], {
+    cwd,
+    encoding: "utf8",
+    env: {
+      ...env,
+      INPUT_INPUT: "ids",
+      INPUT_SHARDS: "2",
+      INPUT_TIMES: "history",
+      INPUT_BASELINE: "baseline",
+      INPUT_WORKERS: "1",
+      INPUT_EVIDENCE: "evidence\nevidence",
+      "INPUT_PLAN-FILE": "file.json",
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(get("file.json")), plan);
+});
+
 test("matrix transport, literal arguments, records and stale-plan detection", (t) => {
   const { put, good, get, env, run } = sandbox(t);
   const ids = ["a path", "a; echo oops", "日本語", "x+y$"];

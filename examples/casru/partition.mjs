@@ -7,6 +7,7 @@ import { filters } from "../../src/playwright.mjs";
 
 export const pools = { ui: 3, integration: 2 };
 export const seed = JSON.parse(readFileSync(new URL("./timings.json", import.meta.url), "utf8"));
+const evidence = JSON.parse(readFileSync(new URL("./evidence.json", import.meta.url), "utf8"));
 
 export function inventory(root, project) {
   const dir = join(root, "features");
@@ -18,7 +19,7 @@ export function inventory(root, project) {
     .sort();
 }
 
-export function choose(project, ids, originalGroups, samples, maxWorkers) {
+export function choose(project, ids, originalGroups, samples, maxWorkers, { trial = false } = {}) {
   const shards = pools[project];
   const workers = Math.min(maxWorkers, project === "ui" ? 1 : 2);
   const complete = samples.filter(
@@ -35,11 +36,12 @@ export function choose(project, ids, originalGroups, samples, maxWorkers) {
     solo,
     workers,
     observedWorkers,
+    evidence: trial ? undefined : (evidence[project] ?? []),
   });
   return { reason, gain, plan, workers, source: complete.length ? "history" : "seed" };
 }
 
-export function partition(inventories, original, samples, maxWorkers) {
+export function partition(inventories, original, samples, maxWorkers, options) {
   const patterns = { ...original },
     decisions = {};
   for (const [project, shards] of Object.entries(pools)) {
@@ -54,7 +56,14 @@ export function partition(inventories, original, samples, maxWorkers) {
       const re = new RegExp(original[name], "i");
       return ids.filter((id) => re.test(`/${id}`));
     });
-    const { plan, ...decision } = choose(project, ids, originalGroups, samples, maxWorkers);
+    const { plan, ...decision } = choose(
+      project,
+      ids,
+      originalGroups,
+      samples,
+      maxWorkers,
+      options,
+    );
     decisions[project] = decision;
     if (plan) {
       const chosen = filters(plan.lanes);

@@ -40,6 +40,12 @@ inputs:
   min-gain-percent:
     description: Minimum estimated percentage improvement to accept a new baseline assignment
     required: false
+  evidence:
+    description: Require successful measured comparisons for the same split, one JSON path per line
+    required: false
+  workers:
+    description: Processes per runner for matching evidence with a baseline (defaults to one)
+    required: false
   solo:
     description: Reserve one lane per listed ID, one ID per line
     required: false

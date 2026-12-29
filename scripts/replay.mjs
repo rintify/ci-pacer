@@ -10,7 +10,13 @@ const data = JSON.parse(
 );
 const groups = ["ui", "integration"];
 const exploratory = replay(data, groups);
-const guarded = replay(data, groups, 5, ({ group, ids, original, history, workers }) =>
-  choose(group, ids, original, history.filter((r) => r.main).slice(-1), Math.min(...workers)),
+const simulate = (trial) =>
+  replay(data, groups, 5, ({ group, ids, original, history, workers }) =>
+    choose(group, ids, original, history.filter((r) => r.main).slice(-1), Math.min(...workers), {
+      trial,
+    }),
+  );
+// Retrospective illustration only. The measurements used by admitted are later than the data.
+console.log(
+  JSON.stringify({ exploratory, guarded: simulate(true), admitted: simulate(false) }, null, 2),
 );
-console.log(JSON.stringify({ exploratory, guarded }, null, 2));

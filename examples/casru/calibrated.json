@@ -12,6 +12,48 @@
   "complete": {
     "run": "52578794690",
     "cases": 136,
+    "inventory": "69c281dd5b24ab13131098e0fd7b1d282e6d724093c1a58086eb2c4cfd857036",
+    "layout": [
+      [
+        "0b323927c2c87f4673ac6191734ce8fe926408413e63f344bb18419b6205df66",
+        "4cc065deff0c8fa4ef80447a4a6a8f02e2dd851f33d128b52c889a95c6425421",
+        "569d64436b374763ac377350bf610dc8028201d1a18aa81d35b2562db32456ac",
+        "96a409368d633ab52c5abea575447aa40c8956e97bd65865a07fc0dfc66f0be4",
+        "9f1b7492ead47bf75185d56397dd2ee31c98ab1cdc182748908cf06cdb091497",
+        "a8fbbaad242fd5b3c0813ac8bfc733bd62938b5fdc827dddcae10e9c6d11580b",
+        "ad42d714eb69327c00efc2a5f7c0a43995ef2f155972b2fd886d345d9b11d0e7",
+        "adaf3b31a3caf44b0f075eec6b57d3b425de15fe1ca0385da3e191f823df1c3e",
+        "b18b1a34bb08066e6ba9a273b1e98e2df1b5670870cef5fbad95a7a90b117cae"
+      ],
+      [
+        "151195ff27050f600255ee6f4b86dffde8c2d01f30162e67cd1c485e112de971",
+        "4e0f484f227a5f881c9bb3bb1caf6bf193541f483f14d6f49b03f18ddfb23779",
+        "5e930e3289fbf796828a01de126f4047b963673a3554691b974514bc4793ff7c",
+        "6273fb87e049c714eeea18242ba85eb8723368c1e9abdf357425be2b6ffd49fd",
+        "9e85b43e96d1c2421553d27af0623d5c996646e2695dfc19ca2772579902ab32",
+        "be6b2fcb436e25bf823df10c767451e0ceafb685f0596c0229ac893d59d9aeab",
+        "e1ac5b2f4e05c2ecc2134ac5e32064c0342b211ce8128b3f87c7e740b16db50b"
+      ],
+      [
+        "1e4ac38fef2b29ef6f6915f70b1fe7f97265e9b43b0ad5e8b6df57c8e9ee1b63",
+        "23364cfffac835afc917a8a92e77f1a9af1800580346eccb469dd75c4aca8d3b",
+        "6219f232d6b0ed76d58e73ad6e4d2aca59e7f8a78a11e2248642241c374942af",
+        "7ab2f968db67b582c3a057ee2c5046efba372004ad48b3b07e03e02c2425c46a",
+        "866add3441a778a42e72f0b61a49c82fe28b26d3c2f134521340e1ae98c36d3c",
+        "fe36264ce268b9137b13d9b5462e1d6931f15b296b0cd7a0b221c8e7958da7fb"
+      ],
+      ["221a9368602d73ecff268a8719b137158cecea6d3dd70042e6a5a17cc8168c3a"],
+      [
+        "06589e4ca1f1d002920fe52aec0e238aeb01cbd5777d2c7840c995d68e7f9712",
+        "2b5380776598be97e66fd3af6773adc3e909fdfcec82a2aebef0afb173aaf0bd",
+        "9bd0196f8c137fcda025f95c22fba4a1f796eb80fab7f2efe71f83e5bca6516f",
+        "a1320389fb5f389cddcbc38186a9be704bec190112205700ed7cd26e53844918",
+        "ada9065da27b7f6c8aa9abd3927ce74265fd14cd65e1f113e5c289762a812d08",
+        "b8d0924aa0d7b4aff11d425eb8f15d7fc4cc5c5a9432c190d58b5cd0a213d16a",
+        "e1199405f61103c5d9c8b0e86e6f40ee46ee81174063d1d41eddb820ca1c3d14"
+      ]
+    ],
+    "workers": 1,
     "caseSet": "d2edcf163d20d043d046720c7f15750281c2b7a8a95062a8b265a9aa9a17c7ee",
     "spanMs": 1020000,
     "peakMs": 1019000,
@@ -64,6 +106,25 @@
     "before": {
       "run": "52571942012",
       "cases": 50,
+      "inventory": "62b2945756a63dc91101160304ac2c99c9f1ef86b9e5136e9a47997633c12d9d",
+      "layout": [
+        ["b8d0924aa0d7b4aff11d425eb8f15d7fc4cc5c5a9432c190d58b5cd0a213d16a"],
+        [
+          "06589e4ca1f1d002920fe52aec0e238aeb01cbd5777d2c7840c995d68e7f9712",
+          "1e4ac38fef2b29ef6f6915f70b1fe7f97265e9b43b0ad5e8b6df57c8e9ee1b63",
+          "23364cfffac835afc917a8a92e77f1a9af1800580346eccb469dd75c4aca8d3b",
+          "2b5380776598be97e66fd3af6773adc3e909fdfcec82a2aebef0afb173aaf0bd",
+          "6219f232d6b0ed76d58e73ad6e4d2aca59e7f8a78a11e2248642241c374942af",
+          "7ab2f968db67b582c3a057ee2c5046efba372004ad48b3b07e03e02c2425c46a",
+          "866add3441a778a42e72f0b61a49c82fe28b26d3c2f134521340e1ae98c36d3c",
+          "9bd0196f8c137fcda025f95c22fba4a1f796eb80fab7f2efe71f83e5bca6516f",
+          "a1320389fb5f389cddcbc38186a9be704bec190112205700ed7cd26e53844918",
+          "ada9065da27b7f6c8aa9abd3927ce74265fd14cd65e1f113e5c289762a812d08",
+          "e1199405f61103c5d9c8b0e86e6f40ee46ee81174063d1d41eddb820ca1c3d14",
+          "fe36264ce268b9137b13d9b5462e1d6931f15b296b0cd7a0b221c8e7958da7fb"
+        ]
+      ],
+      "workers": 1,
       "caseSet": "d91db7b092d6039475632c45abe236221c60c63c77ffbacf7792e8a3d2fe04a5",
       "spanMs": 959000,
       "peakMs": 959000,
@@ -90,6 +151,27 @@
     "after": {
       "run": "52578794690",
       "cases": 50,
+      "inventory": "62b2945756a63dc91101160304ac2c99c9f1ef86b9e5136e9a47997633c12d9d",
+      "layout": [
+        [
+          "1e4ac38fef2b29ef6f6915f70b1fe7f97265e9b43b0ad5e8b6df57c8e9ee1b63",
+          "23364cfffac835afc917a8a92e77f1a9af1800580346eccb469dd75c4aca8d3b",
+          "6219f232d6b0ed76d58e73ad6e4d2aca59e7f8a78a11e2248642241c374942af",
+          "7ab2f968db67b582c3a057ee2c5046efba372004ad48b3b07e03e02c2425c46a",
+          "866add3441a778a42e72f0b61a49c82fe28b26d3c2f134521340e1ae98c36d3c",
+          "fe36264ce268b9137b13d9b5462e1d6931f15b296b0cd7a0b221c8e7958da7fb"
+        ],
+        [
+          "06589e4ca1f1d002920fe52aec0e238aeb01cbd5777d2c7840c995d68e7f9712",
+          "2b5380776598be97e66fd3af6773adc3e909fdfcec82a2aebef0afb173aaf0bd",
+          "9bd0196f8c137fcda025f95c22fba4a1f796eb80fab7f2efe71f83e5bca6516f",
+          "a1320389fb5f389cddcbc38186a9be704bec190112205700ed7cd26e53844918",
+          "ada9065da27b7f6c8aa9abd3927ce74265fd14cd65e1f113e5c289762a812d08",
+          "b8d0924aa0d7b4aff11d425eb8f15d7fc4cc5c5a9432c190d58b5cd0a213d16a",
+          "e1199405f61103c5d9c8b0e86e6f40ee46ee81174063d1d41eddb820ca1c3d14"
+        ]
+      ],
+      "workers": 1,
       "caseSet": "d91db7b092d6039475632c45abe236221c60c63c77ffbacf7792e8a3d2fe04a5",
       "spanMs": 603000,
       "peakMs": 602000,
@@ -113,6 +195,11 @@
         }
       ]
     },
+    "recommendation": {
+      "adopt": true,
+      "workersChanged": false,
+      "reason": "observed improvement"
+    },
     "wallSavedPercent": 37.1,
     "peakSavedPercent": 37.2,
     "jobTimeSavedPercent": 18.1
@@ -122,6 +209,30 @@
     "before": {
       "run": "52571942012",
       "cases": 63,
+      "inventory": "afd8643379b2c8aa2d8ed2a7ad378898fb798e7b206897586d78ab5999870bbe",
+      "layout": [
+        [
+          "0b323927c2c87f4673ac6191734ce8fe926408413e63f344bb18419b6205df66",
+          "151195ff27050f600255ee6f4b86dffde8c2d01f30162e67cd1c485e112de971",
+          "4cc065deff0c8fa4ef80447a4a6a8f02e2dd851f33d128b52c889a95c6425421",
+          "569d64436b374763ac377350bf610dc8028201d1a18aa81d35b2562db32456ac",
+          "5e930e3289fbf796828a01de126f4047b963673a3554691b974514bc4793ff7c",
+          "6273fb87e049c714eeea18242ba85eb8723368c1e9abdf357425be2b6ffd49fd",
+          "9e85b43e96d1c2421553d27af0623d5c996646e2695dfc19ca2772579902ab32",
+          "9f1b7492ead47bf75185d56397dd2ee31c98ab1cdc182748908cf06cdb091497",
+          "a8fbbaad242fd5b3c0813ac8bfc733bd62938b5fdc827dddcae10e9c6d11580b",
+          "ad42d714eb69327c00efc2a5f7c0a43995ef2f155972b2fd886d345d9b11d0e7",
+          "adaf3b31a3caf44b0f075eec6b57d3b425de15fe1ca0385da3e191f823df1c3e",
+          "b18b1a34bb08066e6ba9a273b1e98e2df1b5670870cef5fbad95a7a90b117cae",
+          "be6b2fcb436e25bf823df10c767451e0ceafb685f0596c0229ac893d59d9aeab"
+        ],
+        [
+          "4e0f484f227a5f881c9bb3bb1caf6bf193541f483f14d6f49b03f18ddfb23779",
+          "96a409368d633ab52c5abea575447aa40c8956e97bd65865a07fc0dfc66f0be4",
+          "e1ac5b2f4e05c2ecc2134ac5e32064c0342b211ce8128b3f87c7e740b16db50b"
+        ]
+      ],
+      "workers": 1,
       "caseSet": "d2270406750b930992612fadfab3531442da92539e2e8a508d5cbad579e23a42",
       "spanMs": 1027000,
       "peakMs": 1027000,
@@ -148,6 +259,30 @@
     "after": {
       "run": "52578794690",
       "cases": 63,
+      "inventory": "afd8643379b2c8aa2d8ed2a7ad378898fb798e7b206897586d78ab5999870bbe",
+      "layout": [
+        [
+          "0b323927c2c87f4673ac6191734ce8fe926408413e63f344bb18419b6205df66",
+          "4cc065deff0c8fa4ef80447a4a6a8f02e2dd851f33d128b52c889a95c6425421",
+          "569d64436b374763ac377350bf610dc8028201d1a18aa81d35b2562db32456ac",
+          "96a409368d633ab52c5abea575447aa40c8956e97bd65865a07fc0dfc66f0be4",
+          "9f1b7492ead47bf75185d56397dd2ee31c98ab1cdc182748908cf06cdb091497",
+          "a8fbbaad242fd5b3c0813ac8bfc733bd62938b5fdc827dddcae10e9c6d11580b",
+          "ad42d714eb69327c00efc2a5f7c0a43995ef2f155972b2fd886d345d9b11d0e7",
+          "adaf3b31a3caf44b0f075eec6b57d3b425de15fe1ca0385da3e191f823df1c3e",
+          "b18b1a34bb08066e6ba9a273b1e98e2df1b5670870cef5fbad95a7a90b117cae"
+        ],
+        [
+          "151195ff27050f600255ee6f4b86dffde8c2d01f30162e67cd1c485e112de971",
+          "4e0f484f227a5f881c9bb3bb1caf6bf193541f483f14d6f49b03f18ddfb23779",
+          "5e930e3289fbf796828a01de126f4047b963673a3554691b974514bc4793ff7c",
+          "6273fb87e049c714eeea18242ba85eb8723368c1e9abdf357425be2b6ffd49fd",
+          "9e85b43e96d1c2421553d27af0623d5c996646e2695dfc19ca2772579902ab32",
+          "be6b2fcb436e25bf823df10c767451e0ceafb685f0596c0229ac893d59d9aeab",
+          "e1ac5b2f4e05c2ecc2134ac5e32064c0342b211ce8128b3f87c7e740b16db50b"
+        ]
+      ],
+      "workers": 1,
       "caseSet": "d2270406750b930992612fadfab3531442da92539e2e8a508d5cbad579e23a42",
       "spanMs": 1019000,
       "peakMs": 1019000,
@@ -171,6 +306,11 @@
         }
       ]
     },
+    "recommendation": {
+      "adopt": false,
+      "workersChanged": false,
+      "reason": "increased total job time"
+    },
     "wallSavedPercent": 0.8,
     "peakSavedPercent": 0.8,
     "jobTimeSavedPercent": -5.5
@@ -180,6 +320,45 @@
     "before": {
       "run": "52571942012",
       "cases": 113,
+      "inventory": "875faa298c9ecf526692698fb8e06115c22d723df3a722cab18361a90e00b9b3",
+      "layout": [
+        [
+          "0b323927c2c87f4673ac6191734ce8fe926408413e63f344bb18419b6205df66",
+          "151195ff27050f600255ee6f4b86dffde8c2d01f30162e67cd1c485e112de971",
+          "4cc065deff0c8fa4ef80447a4a6a8f02e2dd851f33d128b52c889a95c6425421",
+          "569d64436b374763ac377350bf610dc8028201d1a18aa81d35b2562db32456ac",
+          "5e930e3289fbf796828a01de126f4047b963673a3554691b974514bc4793ff7c",
+          "6273fb87e049c714eeea18242ba85eb8723368c1e9abdf357425be2b6ffd49fd",
+          "9e85b43e96d1c2421553d27af0623d5c996646e2695dfc19ca2772579902ab32",
+          "9f1b7492ead47bf75185d56397dd2ee31c98ab1cdc182748908cf06cdb091497",
+          "a8fbbaad242fd5b3c0813ac8bfc733bd62938b5fdc827dddcae10e9c6d11580b",
+          "ad42d714eb69327c00efc2a5f7c0a43995ef2f155972b2fd886d345d9b11d0e7",
+          "adaf3b31a3caf44b0f075eec6b57d3b425de15fe1ca0385da3e191f823df1c3e",
+          "b18b1a34bb08066e6ba9a273b1e98e2df1b5670870cef5fbad95a7a90b117cae",
+          "be6b2fcb436e25bf823df10c767451e0ceafb685f0596c0229ac893d59d9aeab"
+        ],
+        [
+          "4e0f484f227a5f881c9bb3bb1caf6bf193541f483f14d6f49b03f18ddfb23779",
+          "96a409368d633ab52c5abea575447aa40c8956e97bd65865a07fc0dfc66f0be4",
+          "e1ac5b2f4e05c2ecc2134ac5e32064c0342b211ce8128b3f87c7e740b16db50b"
+        ],
+        ["b8d0924aa0d7b4aff11d425eb8f15d7fc4cc5c5a9432c190d58b5cd0a213d16a"],
+        [
+          "06589e4ca1f1d002920fe52aec0e238aeb01cbd5777d2c7840c995d68e7f9712",
+          "1e4ac38fef2b29ef6f6915f70b1fe7f97265e9b43b0ad5e8b6df57c8e9ee1b63",
+          "23364cfffac835afc917a8a92e77f1a9af1800580346eccb469dd75c4aca8d3b",
+          "2b5380776598be97e66fd3af6773adc3e909fdfcec82a2aebef0afb173aaf0bd",
+          "6219f232d6b0ed76d58e73ad6e4d2aca59e7f8a78a11e2248642241c374942af",
+          "7ab2f968db67b582c3a057ee2c5046efba372004ad48b3b07e03e02c2425c46a",
+          "866add3441a778a42e72f0b61a49c82fe28b26d3c2f134521340e1ae98c36d3c",
+          "9bd0196f8c137fcda025f95c22fba4a1f796eb80fab7f2efe71f83e5bca6516f",
+          "a1320389fb5f389cddcbc38186a9be704bec190112205700ed7cd26e53844918",
+          "ada9065da27b7f6c8aa9abd3927ce74265fd14cd65e1f113e5c289762a812d08",
+          "e1199405f61103c5d9c8b0e86e6f40ee46ee81174063d1d41eddb820ca1c3d14",
+          "fe36264ce268b9137b13d9b5462e1d6931f15b296b0cd7a0b221c8e7958da7fb"
+        ]
+      ],
+      "workers": 1,
       "caseSet": "b5df6b067e4f4609c22cfdabc127aaf5c26061af4f2aca64a83d88afb44f8c3c",
       "spanMs": 1027000,
       "peakMs": 1027000,
@@ -222,6 +401,47 @@
     "after": {
       "run": "52578794690",
       "cases": 113,
+      "inventory": "875faa298c9ecf526692698fb8e06115c22d723df3a722cab18361a90e00b9b3",
+      "layout": [
+        [
+          "0b323927c2c87f4673ac6191734ce8fe926408413e63f344bb18419b6205df66",
+          "4cc065deff0c8fa4ef80447a4a6a8f02e2dd851f33d128b52c889a95c6425421",
+          "569d64436b374763ac377350bf610dc8028201d1a18aa81d35b2562db32456ac",
+          "96a409368d633ab52c5abea575447aa40c8956e97bd65865a07fc0dfc66f0be4",
+          "9f1b7492ead47bf75185d56397dd2ee31c98ab1cdc182748908cf06cdb091497",
+          "a8fbbaad242fd5b3c0813ac8bfc733bd62938b5fdc827dddcae10e9c6d11580b",
+          "ad42d714eb69327c00efc2a5f7c0a43995ef2f155972b2fd886d345d9b11d0e7",
+          "adaf3b31a3caf44b0f075eec6b57d3b425de15fe1ca0385da3e191f823df1c3e",
+          "b18b1a34bb08066e6ba9a273b1e98e2df1b5670870cef5fbad95a7a90b117cae"
+        ],
+        [
+          "151195ff27050f600255ee6f4b86dffde8c2d01f30162e67cd1c485e112de971",
+          "4e0f484f227a5f881c9bb3bb1caf6bf193541f483f14d6f49b03f18ddfb23779",
+          "5e930e3289fbf796828a01de126f4047b963673a3554691b974514bc4793ff7c",
+          "6273fb87e049c714eeea18242ba85eb8723368c1e9abdf357425be2b6ffd49fd",
+          "9e85b43e96d1c2421553d27af0623d5c996646e2695dfc19ca2772579902ab32",
+          "be6b2fcb436e25bf823df10c767451e0ceafb685f0596c0229ac893d59d9aeab",
+          "e1ac5b2f4e05c2ecc2134ac5e32064c0342b211ce8128b3f87c7e740b16db50b"
+        ],
+        [
+          "1e4ac38fef2b29ef6f6915f70b1fe7f97265e9b43b0ad5e8b6df57c8e9ee1b63",
+          "23364cfffac835afc917a8a92e77f1a9af1800580346eccb469dd75c4aca8d3b",
+          "6219f232d6b0ed76d58e73ad6e4d2aca59e7f8a78a11e2248642241c374942af",
+          "7ab2f968db67b582c3a057ee2c5046efba372004ad48b3b07e03e02c2425c46a",
+          "866add3441a778a42e72f0b61a49c82fe28b26d3c2f134521340e1ae98c36d3c",
+          "fe36264ce268b9137b13d9b5462e1d6931f15b296b0cd7a0b221c8e7958da7fb"
+        ],
+        [
+          "06589e4ca1f1d002920fe52aec0e238aeb01cbd5777d2c7840c995d68e7f9712",
+          "2b5380776598be97e66fd3af6773adc3e909fdfcec82a2aebef0afb173aaf0bd",
+          "9bd0196f8c137fcda025f95c22fba4a1f796eb80fab7f2efe71f83e5bca6516f",
+          "a1320389fb5f389cddcbc38186a9be704bec190112205700ed7cd26e53844918",
+          "ada9065da27b7f6c8aa9abd3927ce74265fd14cd65e1f113e5c289762a812d08",
+          "b8d0924aa0d7b4aff11d425eb8f15d7fc4cc5c5a9432c190d58b5cd0a213d16a",
+          "e1199405f61103c5d9c8b0e86e6f40ee46ee81174063d1d41eddb820ca1c3d14"
+        ]
+      ],
+      "workers": 1,
       "caseSet": "b5df6b067e4f4609c22cfdabc127aaf5c26061af4f2aca64a83d88afb44f8c3c",
       "spanMs": 1020000,
       "peakMs": 1019000,
@@ -260,6 +480,11 @@
           "elapsedMs": 437785
         }
       ]
+    },
+    "recommendation": {
+      "adopt": false,
+      "workersChanged": false,
+      "reason": "insufficient observed gain"
     },
     "wallSavedPercent": 0.7,
     "peakSavedPercent": 0.8,

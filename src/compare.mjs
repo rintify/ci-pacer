@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { stripVTControlCharacters } from "node:util";
 import { check } from "./balance.mjs";
+import { assess, fingerprint, inventoryHash } from "./evidence.mjs";
 import { parseList } from "./playwright.mjs";
 
 // Same test location AND title. Ignore the order, wall time, shard index and printed ordinal.
@@ -43,7 +44,9 @@ export async function measure(get, id, prefix = "validate", only) {
   check(/^\d+$/u.test(String(id)), "Invalid run ID");
   const data = JSON.parse(await get(`runs/${id}/jobs?per_page=100`));
   check(data.jobs.length === data.total_count, "Comparison requires a single page of jobs");
-  const jobs = suites(data.jobs, prefix, only);
+  const jobs = suites(data.jobs, prefix, only).sort((a, b) =>
+    a.name.localeCompare(b.name, "en", { numeric: true }),
+  );
   check(
     jobs.length > 0 &&
       jobs.length <= 64 &&
@@ -51,12 +54,14 @@ export async function measure(get, id, prefix = "validate", only) {
     "Expected successful numbered matrix jobs",
   );
   const ids = [],
+    groups = [],
     metrics = [];
   for (let i = 0; i < jobs.length; i += 4) {
     const group = await Promise.all(
-      jobs.slice(i, i + 4).map(async (j) => {
+      jobs.slice(i, i + 4).map(async (j, offset) => {
         const log = await get(`jobs/${j.id}/logs`);
-        const { project, count, workers, elapsedMs } = parseList(log);
+        const { project, count, workers, elapsedMs, costs } = parseList(log);
+        groups[i + offset] = Object.keys(costs);
         const keys = caseIds(log);
         check(keys.length === count, "Unrecognized test ID");
         ids.push(...keys);
@@ -73,14 +78,19 @@ export async function measure(get, id, prefix = "validate", only) {
     Math.min(...jobs.map((j) => Date.parse(j.started_at)));
   const totalMs = metrics.reduce((sum, j) => sum + j.jobMs, 0);
   const peakMs = Math.max(...metrics.map((j) => j.jobMs));
+  const files = groups.flat();
+  const unique = new Set(files).size === files.length;
   return {
     run: String(id),
     cases: ids.length,
+    inventory: unique ? inventoryHash(files) : null,
+    layout: unique ? fingerprint(groups) : null,
+    workers: metrics.every((m) => m.workers === metrics[0].workers) ? metrics[0].workers : null,
     caseSet: createHash("sha256").update(ids.sort().join("\n")).digest("hex"),
     spanMs,
     peakMs,
     totalMs,
-    jobs: metrics.sort((a, b) => a.name.localeCompare(b.name)),
+    jobs: metrics,
   };
 }
 export async function compare(get, { before, after, job = "validate", suite }) {
@@ -93,6 +103,7 @@ export async function compare(get, { before, after, job = "validate", suite }) {
     scope: suite ?? "all numbered matrix jobs",
     before: a,
     after: b,
+    recommendation: assess({ before: a, after: b }),
     wallSavedPercent: pct("spanMs"),
     peakSavedPercent: pct("peakMs"),
     jobTimeSavedPercent: pct("totalMs"),

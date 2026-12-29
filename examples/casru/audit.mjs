@@ -28,7 +28,7 @@ const [fixed] = load("samples.json");
 const verified = {};
 for (const [group, n] of Object.entries(pools)) {
   const original = fixed[group].map((j) => Object.keys(j.costs));
-  const { plan } = choose(group, original.flat(), original, history, 1);
+  const { plan } = choose(group, original.flat(), original, history, 1, { trial: true });
   assert.ok(plan);
   let cases = 0;
   for (let i = 0; i < n; i++) {

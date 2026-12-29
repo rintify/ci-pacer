@@ -50,6 +50,22 @@ node tools/ci-pacer.mjs plan --input ids.json --baseline groups.json --times tim
 - 外部から手動で与える時間は同じランナーと並列設定での値を用意します。`--solo` を併用する場合は元の担当にも専用の枠が必要です。
 - `--baseline` は台数を固定します。`--target-ms` や `--slack-percent` と同時には使いません。
 
+### 実測済みの分割だけを採用する
+
+GitHub ActionsでPlaywrightのlistレポーターを使っている場合、`compare` で同じテストが成功した2回を比較できます。下の例では担当名が `validate (ui-1/2)` と `validate (ui-2/2)` で、`ids.json` にログと同じ相対ファイル名を指定しています。
+
+```sh
+node tools/ci-pacer.mjs compare --repo owner/repo --before 100 --after 101 --job validate --suite ui-1/2 --suite ui-2/2 --out comparison.json
+node tools/ci-pacer.mjs plan --input ids.json --baseline groups.json --times times.json --evidence comparison.json --workers 1 --out next.json
+```
+
+`--workers` は1台の中のプロセス数です。`--evidence` は複数指定できます。GitHub Actionでは `evidence` に1行1ファイルを渡します。信頼できる同じコード・環境の実験を指定してください。テストIDや実行条件が異なる場合の因果関係までは判定できません。
+
+- 最初の開始から最後の完了までの時間と、最長ジョブの時間が**両方とも**既定で10%以上短縮し、ジョブ時間の合計が増えていないことを確認します。`--min-gain-percent` は予測と実測の両方に適用します。
+- 現在のファイル一覧、元の担当ごとの内訳、台数、台内の並列数を照合します。`--solo` の専用担当を全て除いて比較することもできます。ファイルのハッシュから元のIDに戻し、重複・欠落をもう一度確認します。
+- 測定した割り当てを最新の重みで再計算します。採用条件を下回った場合、対応する記録がない場合、実測同士が矛盾する場合は元を維持します。壊れた記録や不正な割り当てはエラーにします。
+- 実行間のテストID一致を検査できるのは比較した2回です。以後はファイル単位で照合するため、同じファイル内でテストの内容や数が変わることがあります。ファイル内の全テストを通常どおり実行します。
+
 ## ランナー台数を調整する
 
 ```sh

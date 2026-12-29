@@ -1,6 +1,7 @@
 export { analyze, workflowRuns } from "./analyze.mjs";
 export { balance, learn, verify } from "./balance.mjs";
 export { compare, measure } from "./compare.mjs";
+export { admission, assess } from "./evidence.mjs";
 export { guardedPlan, propose } from "./guard.mjs";
 export { matrixJob, observation, train } from "./history.mjs";
 export { changes, impact, shadow } from "./impact.mjs";

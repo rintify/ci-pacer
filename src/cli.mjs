@@ -26,7 +26,7 @@ const help = [
   "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
   "Plan option: --solo ID reserves a dedicated worker for one item (repeatable).",
   "Large plans: plan --github --matrix-only --out plan.json, transfer the file, run --plan plan.json --batch-size N.",
-  "plan --baseline existing.json [--min-gain-percent 10] retains a complete split unless worth changing.",
+  "plan --baseline existing.json [--min-gain-percent 10] [--evidence comparison.json ... --workers 1] retains a complete split unless worth changing.",
   "plan --shards N --slack-percent 5 uses fewer runners if within 5% of the predicted maximum-capacity time.",
   "plan/local --focus path (repeatable): run previous failures, changed traces or selected IDs first, keeping all checks.",
   "compare --repo owner/repo --before runID --after runID [--job validate] [--suite ui-1/3 ...] (Playwright list)",
@@ -53,6 +53,8 @@ const commands = {
     "key",
     "shards",
     "baseline",
+    "evidence",
+    "workers",
     "min-gain-percent",
     "slack-percent",
     "solo",
@@ -117,7 +119,17 @@ function parse(argv) {
         ].includes(k)
           ? "boolean"
           : "string",
-        multiple: ["glob", "times", "junit", "log", "map", "solo", "suite", "focus"].includes(k),
+        multiple: [
+          "glob",
+          "times",
+          "junit",
+          "log",
+          "map",
+          "solo",
+          "suite",
+          "focus",
+          "evidence",
+        ].includes(k),
       },
     ]),
   );
@@ -394,9 +406,14 @@ export async function main(argv) {
           ...options,
           shards: o.shards === undefined ? undefined : Number(o.shards),
           minGain: Number(o["min-gain-percent"] ?? 10) / 100,
+          evidence: o.evidence?.map(json),
+          workers: Number(o.workers ?? 1),
         });
       } else {
-        check(o["min-gain-percent"] === undefined, "--min-gain-percent requires --baseline");
+        check(
+          o["min-gain-percent"] === undefined && !o.evidence && o.workers === undefined,
+          "Evidence, workers and minimum gain require --baseline",
+        );
         result = balance(ids, times, {
           ...options,
           shards: Number(o.shards),

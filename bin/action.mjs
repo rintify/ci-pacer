@@ -12,6 +12,7 @@ for (const key of [
   "target-ms",
   "slack-percent",
   "baseline",
+  "workers",
   "min-gain-percent",
   "auto",
   "job",
@@ -20,7 +21,7 @@ for (const key of [
   const value = process.env[`INPUT_${key.toUpperCase()}`];
   if (value) args.push(`--${key}`, value);
 }
-for (const name of ["solo", "focus"]) {
+for (const name of ["solo", "focus", "evidence"]) {
   for (const value of (process.env[`INPUT_${name.toUpperCase()}`] ?? "")
     .split(/\r?\n/u)
     .filter(Boolean)) {

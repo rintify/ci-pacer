@@ -7,12 +7,14 @@ import { check } from "../../src/balance.mjs";
 const files = [
   "src/balance.mjs",
   "src/guard.mjs",
+  "src/evidence.mjs",
   "src/playwright.mjs",
   "src/history.mjs",
   "src/github.mjs",
   "examples/casru/partition.mjs",
   "examples/casru/prepare.mjs",
   "examples/casru/timings.json",
+  "examples/casru/evidence.json",
 ];
 
 function replaceOnce(text, before, after) {

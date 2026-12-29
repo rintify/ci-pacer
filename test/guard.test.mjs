@@ -58,7 +58,14 @@ test("CASru adapter separates search and honors project worker counts", () => {
   );
   const measured = partition(inventory, original, history, 1);
   assert.equal(measured.decisions.integration.source, "history");
-  assert.equal(measured.decisions.integration.reason, "predicted improvement");
+  assert.equal(measured.decisions.integration.reason, "increased total job time");
+  assert.equal(measured.patterns["integration-1/2"], original["integration-1/2"]);
+  assert.equal(measured.patterns["integration-2/2"], original["integration-2/2"]);
+  assert.equal(measured.decisions.ui.reason, "observed improvement");
+  assert.equal(
+    partition(inventory, original, history, 1, { trial: true }).decisions.integration.reason,
+    "predicted improvement",
+  );
   assert.equal(measured.patterns["ui-2/3"], patterns["ui-2/3"]);
   assert.equal(partition(inventory, original, history, 2).decisions.integration.source, "seed");
   const regex = Object.entries(patterns)
