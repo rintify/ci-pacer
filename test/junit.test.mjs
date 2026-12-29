@@ -25,3 +25,19 @@ test("JUnit aggregates files, reports failures, skips ignored cases", () => {
     assert.throws(() => junit(bad));
   }
 });
+
+test("verification rejects missing, disabled, skipped or failed cases including suite counters", () => {
+  const report = (a, body = '<testcase file="x"/>') =>
+    `<testsuites tests="1"><testsuite ${a}>${body}</testsuite></testsuites>`;
+  const strict = (xml) => junit(xml, "file", { strict: true });
+  assert.equal(strict(report('tests="1" errors="0"')).count, 1);
+  for (const xml of [
+    report('tests="2"'),
+    report('failures="1"'),
+    report('disabled="1"'),
+    report("", '<testcase file="x"><skipped/></testcase>'),
+    report("", '<testcase file="x"><failure/></testcase>'),
+    report("", '<testcase file="x" status="notrun"/>'),
+  ])
+    assert.throws(() => strict(xml));
+});

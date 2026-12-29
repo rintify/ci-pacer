@@ -11,17 +11,18 @@
       ]
     },
     "build": { "command": ["node", "scripts/build.mjs"] },
+    "inventory": { "command": ["node", "scripts/test-inventory.mjs"] },
     "test": { "command": ["node", "--test", "--test-reporter=dot"], "estimateMs": 3000 },
     "replay": { "command": ["node", "scripts/replay.mjs"] },
     "bundle-help": { "needs": ["build"], "command": ["node", "dist/ci-pacer.mjs", "--help"] },
     "bundle-plan": {
-      "needs": ["build"],
+      "needs": ["build", "inventory"],
       "command": [
         "node",
         "dist/ci-pacer.mjs",
         "plan",
-        "--glob",
-        "test/*.test.mjs",
+        "--input",
+        ".ci-pacer/tests.json",
         "--shards",
         "3",
         "--out",
@@ -34,8 +35,8 @@
         "node",
         "dist/ci-pacer.mjs",
         "verify",
-        "--glob",
-        "test/*.test.mjs",
+        "--input",
+        ".ci-pacer/tests.json",
         "--plan",
         ".ci-pacer/verified.json"
       ]

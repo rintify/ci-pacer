@@ -39,7 +39,7 @@ function suites(jobs, prefix, only) {
   check(matrix.size === expected && expected > 0, "Missing or duplicate matrix suite");
   return [...matrix.values()];
 }
-async function measure(get, id, prefix, only) {
+export async function measure(get, id, prefix = "validate", only) {
   check(/^\d+$/u.test(String(id)), "Invalid run ID");
   const data = JSON.parse(await get(`runs/${id}/jobs?per_page=100`));
   check(data.jobs.length === data.total_count, "Comparison requires a single page of jobs");

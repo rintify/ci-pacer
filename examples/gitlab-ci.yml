@@ -32,7 +32,7 @@ test:
 
 learn:
   stage: learn
-  needs: [test]
+  needs: [plan, test]
   rules:
     - if: '$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH && $CI_PIPELINE_SOURCE == "push"'
   cache:
@@ -40,4 +40,5 @@ learn:
     paths: [.ci-pacer/times.json]
     policy: push
   script:
+    - node tools/ci-pacer.mjs verify --glob 'test/*.test.mjs' --plan .ci-pacer/plan.json --times .ci-pacer/part-1.json --times .ci-pacer/part-2.json --times .ci-pacer/part-3.json
     - node tools/ci-pacer.mjs learn --times .ci-pacer/part-1.json --times .ci-pacer/part-2.json --times .ci-pacer/part-3.json --out .ci-pacer/times.json

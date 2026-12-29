@@ -2,7 +2,7 @@ import { parser } from "sax";
 import { check, validId } from "./balance.mjs";
 
 // JUnit XML dialects differ by runner; require an explicit key, never merge ambiguous basenames.
-export function junit(xml, key = "file") {
+export function junit(xml, key = "file", { strict = false } = {}) {
   check(["file", "classname", "name"].includes(key), "Expected JUnit file, classname or name");
   check(
     typeof xml === "string" && xml.length <= 64 * 1024 * 1024,
@@ -12,6 +12,7 @@ export function junit(xml, key = "file") {
   const times = new Map();
   const failed = new Set();
   const stack = [];
+  const expected = [];
   let current,
     roots = 0,
     count = 0;
@@ -25,6 +26,21 @@ export function junit(xml, key = "file") {
     check(stack.length < 128, "Too deeply nested");
     if (!stack.length)
       check(++roots === 1 && ["testsuites", "testsuite"].includes(name), "Expected JUnit root");
+    if (strict) {
+      if (name === "testsuites" || name === "testsuite") {
+        for (const field of ["errors", "failures", "skipped", "disabled"]) {
+          check(
+            a[field] === undefined || /^0+$/u.test(a[field]),
+            "JUnit reports failures or skipped cases",
+          );
+        }
+        check(a.tests === undefined || /^\d+$/u.test(a.tests), "Invalid JUnit case count");
+        expected.push(a.tests === undefined ? null : count + Number(a.tests));
+      }
+      check(!["error", "failure", "skipped"].includes(name), "JUnit has failed or skipped cases");
+      if (name === "testcase")
+        check(a.status !== "notrun" && a.result !== "suppressed", "Unexecuted JUnit case");
+    }
     if (name === "testcase") {
       check(!current && stack.at(-1) === "testsuite", "Unexpected testcase");
       const id = validId(a[key]).replaceAll("\\", "/").replace(/^\.\//u, "");
@@ -42,6 +58,10 @@ export function junit(xml, key = "file") {
   };
   p.onclosetag = (name) => {
     check(stack.pop() === name, "Malformed JUnit");
+    if (strict && (name === "testsuite" || name === "testsuites")) {
+      const n = expected.pop();
+      check(n === null || n === count, "JUnit case count differs from suite declaration");
+    }
     if (name === "testcase") {
       const { id, ms, skip } = current;
       if (!skip) times.set(id, (times.get(id) ?? 0) + ms);

@@ -72,6 +72,13 @@ test("matrix transport, literal arguments, records and stale-plan detection", (t
     all.push(...Object.keys(JSON.parse(get(file))));
   }
   assert.deepEqual(all.sort(), ids.sort());
+  const verified = JSON.parse(
+    good("verify", ...input, "--times", "lane1.json", "--times", "lane2.json"),
+  );
+  assert.equal(verified.matchedLanes, 2);
+  assert.equal(run("verify", ...input, "--times", "lane2.json", "--times", "lane1.json").status, 1);
+  assert.equal(run("verify", ...input, "--times", "lane1.json").status, 1);
+  assert.equal(run("verify", ...input, "--times", "lane2.json", "--times", "lane2.json").status, 1);
   assert.deepEqual(
     get("literal")
       .trim()

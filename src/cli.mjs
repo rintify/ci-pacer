@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { parseArgs } from "node:util";
+import pkg from "../package.json" with { type: "json" };
 import { analyze, workflowRuns } from "./analyze.mjs";
 import { automatic, emit } from "./auto.mjs";
 import { balance, check, learn, verify } from "./balance.mjs";
@@ -19,7 +20,7 @@ import { profile } from "./profile.mjs";
 import { tracedImpact } from "./trace.mjs";
 
 const help = [
-  "CI Pacer · Node 22.14+",
+  `CI Pacer ${pkg.version} · Node 22.14+`,
   "pipeline --config tasks.json [--jobs N] [--record times.json] [--dry-run] [--auto ci.yml --job checks] [--emit]",
   "profile [--path .] [--interval-ms 2000] [--out report.json] -- command ...",
   "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
@@ -33,7 +34,7 @@ const help = [
   "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name] [--branch main] [--limit 10]",
   "plan    --input ids.json | --glob 'tests/**'  --shards N [--times file] [--target-ms N] [--startup-ms N] [--github]",
   "run     --input ids.json | --glob 'tests/**'  --plan plan.json --lane N [--each [--jobs N] | --playwright] [--record file] [--trace node|lcov --map file] -- command ...",
-  "verify  --input ids.json | --glob 'tests/**'  --plan plan.json",
+  "verify  --input ids.json | --glob 'tests/**'  --plan plan.json [--times lane.json ... | --junit lane.xml ... | --log lane.log ...]",
   "learn   [--times file] [--junit file --key file|classname|name] [--log playwright.log]",
   "history --repo owner/repo --group ui [--workflow pr.yml] [--branch main] [--limit 3] [--job validate]",
   "impact  --input ids.json (--config rules.json | --map file ...) (--base <green-ancestor-sha> | --auto ci.yml [--repo owner/repo]) [--failed ids.json | --junit file] [--write-input file --enforce]",
@@ -65,7 +66,7 @@ const commands = {
     "job",
     "branch",
   ],
-  verify: [...common, "plan"],
+  verify: [...common, "plan", "times", "junit", "log", "key"],
   local: [...common, "jobs", "record", "trace", "map", "emit", "focus", "key"],
   run: [
     ...common,
@@ -227,6 +228,34 @@ async function ordered(plan, o, failed = []) {
   return prioritize(plan, { failed, focus });
 }
 
+function validateReports(ids, plan, o, reports) {
+  const result = { ok: true, items: ids.length, lanes: plan.lanes.length };
+  const sources = ["junit", "times", "log"].filter((key) => o[key]);
+  if (!sources.length) return result;
+  check(sources.length === 1, "Choose a single report format");
+  const kind = sources[0];
+  check(o[kind].length === plan.lanes.length, "Expected one report per lane, in lane order");
+  let project;
+  for (const [i, path] of o[kind].entries()) {
+    let costs;
+    if (kind === "times") costs = learn([json(path)]);
+    else if (kind === "junit") costs = reports[i].costs;
+    else {
+      const log = parseList(read(path));
+      project ??= log.project;
+      check(log.project === project, "Mixed Playwright projects");
+      costs = log.costs;
+    }
+    const actual = new Set(Object.keys(costs));
+    const { items } = plan.lanes[i];
+    check(
+      actual.size === items.length && items.every((id) => actual.has(id)),
+      `Report differs from planned lane ${i + 1}`,
+    );
+  }
+  return { ...result, reports: kind, matchedLanes: plan.lanes.length };
+}
+
 async function local(ids, o, command) {
   const history = o.record && existsSync(o.record) ? json(o.record) : {};
   const last = o.record && `${o.record}.failed.json`;
@@ -250,12 +279,14 @@ async function local(ids, o, command) {
 }
 
 export async function main(argv) {
+  if (argv.length === 1 && argv[0] === "--version") return console.log(pkg.version);
   if (!argv.length || (argv.includes("--help") && !argv.includes("--"))) return console.log(help);
   const [cmd, o, command] = parse(argv);
   const reports = [];
   if (o.junit) {
     const { junit } = await import("./junit.mjs");
-    for (const path of o.junit) reports.push(junit(read(path), o.key));
+    for (const path of o.junit)
+      reports.push(junit(read(path), o.key, { strict: cmd === "verify" }));
   }
   let result;
   if (cmd === "pipeline") {
@@ -379,10 +410,7 @@ export async function main(argv) {
     } else {
       const plan = readPlan(o);
       verify(ids, plan);
-      result =
-        cmd === "run"
-          ? await run(o, plan, command)
-          : { ok: true, items: ids.length, lanes: plan.lanes.length };
+      result = cmd === "run" ? await run(o, plan, command) : validateReports(ids, plan, o, reports);
     }
   }
   save(o.out, result);

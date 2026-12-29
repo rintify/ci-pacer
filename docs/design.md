@@ -23,6 +23,20 @@
 
 `--github` は数値の台番号だけを含む `matrix` と、Base64URLで符号化した `plan` を `GITHUB_OUTPUT` へ出力します。符号化は暗号化ではありません。シェルに文字列展開せず `CI_PACER_PLAN` 経由で渡します。大きな計画は `--out` で保存してartifact等で転送します。Windowsは環境変数やコマンド長の制限がより小さいため早めにファイルへ切り替えます。Windowsで子プロセスを起動する際は `.cmd` の代わりに `node path/to/cli.js` のように実行ファイルを指定してください。
 
+## 実行結果を照合する
+
+`verify` は通常、入力一覧と計画だけを検査します。実行を終えたら、**同じ実行で取得した新しいレポートを担当番号の順に1つずつ**渡すと、各担当が報告したIDと計画の一致も確認できます。
+
+```sh
+node tools/ci-pacer.mjs verify --input ids.json --plan plan.json --times lane1.json --times lane2.json
+node tools/ci-pacer.mjs verify --input ids.json --plan plan.json --junit lane1.xml --junit lane2.xml --key file
+node tools/ci-pacer.mjs verify --input ids.json --plan plan.json --log lane1.log --log lane2.log
+```
+
+3つの例からレポートの形式に合わせて1つを使います。担当数・担当内のIDの組が違えばエラーです。`--times` は今回成功した `run --each --record` の出力、`--log` は同一Playwrightプロジェクトの時刻付きlistログです。`--junit` では失敗・スキップ・無効化・宣言件数との不一致も検出したら失敗させます。
+
+時間マップの照合で分かるのはコマンド単位の完了です。ファイル単位の照合だけで内部の各テスト名の実行までは証明できません。過去の時間ファイルの再利用やログの書き換えは検出できないため、CI自体の成功条件と合わせて使います。
+
 ## 境界
 
 任意の既存配分と比較する場合はライブラリの `propose(ids, groups, times, { workers, observedWorkers, minGain, solo })` を使います。`groups` は現在の担当ごとのID配列です。ワーカー数、計測範囲、短縮の見込みを確認し、現在の配分を維持すべき場合は `plan: null` と理由を返します。通常の `balance` では新規IDも推定時間で割り当てます。

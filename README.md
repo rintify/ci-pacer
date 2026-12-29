@@ -4,6 +4,8 @@ CIのテストを、過去の所要時間から並列ジョブへ配分するCLI
 
 **既定では検査を減らしません。** 分割前の一覧と全担当の和を照合し、新規・重複・欠落・空の担当を確認します。失敗したコマンドの終了コードも引き継ぎます。変更の影響を受ける検査だけを実行する機能は明示的に有効化します。
 
+実アプリのUI 50件を同じ2台に再配分した[実測例](docs/casru.md)では、両方の担当が完了するまでの時間が15分59秒から10分08秒に短縮しました。1回ずつの測定で、PR全体の改善率は未確定です。
+
 - [CASruDiscordArchiveでの検証と導入](docs/casru.md)
 - [ビルド・検査・テストの依存順実行](docs/pipeline.md)
 - [Python・pytest・coverage.pyでの使い方](docs/python.md)
@@ -28,7 +30,7 @@ npm run build
 
 ## 1台ですぐ試す
 
-このリポジトリで実行できます。初回に履歴を収集し、同じコマンドをもう一度実行すると重いファイルから順に、空いたワーカーへ渡します。ビルドや静的検査も一緒に走らせる場合は [`pipeline`](docs/pipeline.md) を使います。
+Gitでクローンしたリポジトリで実行できます。ZIPを展開した場合は先に `npm run pipeline` を実行し、下の `--glob` とパターンを `--input .ci-pacer/tests.json` に置き換えます。初回に履歴を収集し、同じコマンドをもう一度実行すると重いファイルから順に、空いたワーカーへ渡します。ビルドや静的検査も一緒に走らせる場合は [`pipeline`](docs/pipeline.md) を使います。
 
 ```sh
 node dist/ci-pacer.mjs local --glob 'test/*.test.mjs' --jobs 4 --record .ci-pacer/times.json -- node --test
@@ -43,7 +45,7 @@ node dist/ci-pacer.mjs local --glob 'test/*.test.mjs' --jobs 4 --record .ci-pace
 | 早く失敗を見つける                     | `local --record times.json`                            | 前回の失敗を優先し、成功したら全件の時間を更新                            |
 | 現状より十分に速いときだけ分割を替える | `plan --baseline groups.json --times times.json`       | 既定では起動時間込みの最長ジョブが10%以上短くなる予測で採用               |
 | ほぼ同じ時間で台数を抑える             | `plan --shards 8 --slack-percent 5 --times times.json` | 全件計測済みなら8台まで使う場合の予測時間から5%以内の少ない台数を探す     |
-| ランナーの余裕を調べる                 | `profile --out machine.json -- npm test`               | CPUの平均稼働率、メモリ・ディスク空きの最小値、所要時間と終了コードを記録 |
+| ランナーの余裕を調べる                 | `profile --out machine.json -- node --test`            | CPUの平均稼働率、メモリ・ディスク空きの最小値、所要時間と終了コードを記録 |
 
 `plan` には現在の一覧を `--glob` か `--input` で指定します。基準の分割がある場合と台数を動かす場合の[実行例](docs/tuning.md)を用意しています。
 
