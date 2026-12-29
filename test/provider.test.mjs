@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { parseCI } from "../src/setup/detect.mjs";
 import { application, detach, integrate } from "../src/setup/hooks.mjs";
 import { insightReport, likelyGate } from "../src/setup/insights.mjs";
 
@@ -28,7 +29,48 @@ for (const [provider, source] of Object.entries({
     assert.equal(integrate(r.text, provider), null);
   });
 }
-test("existing cache directives, deploy commands, runner overrides and flow YAML are not replaced", () => {
+test("single commands, inline lists and nested jobs keep comments and round trip exactly", () => {
+  for (const [provider, source] of [
+    ["gitlab", "job:\n  script: npm test # written by user\n"],
+    ["gitlab", "job:\n  script:   'npm test -- --all' # quoted"],
+    ["gitlab", "job: { script: [npm test, npm run lint] } # comment\n"],
+    ["gitlab", 'job:\n  script: [ "npx jest",\n    "node --test" ]\n'],
+    ["travis", "language: node_js\nscript: npm test\n"],
+    ["buildkite", 'steps:\n  - command: "cargo test" # important\n    label: Run\n'],
+    ["buildkite", "steps:\n  - label: Test\n    commands: pytest\n"],
+    [
+      "bitbucket",
+      "pipelines:\n  pull-requests:\n    '**':\n      - step:\n          script: [pytest]\n",
+    ],
+    [
+      "bitbucket",
+      "pipelines:\n  branches:\n    main:\n      - step:\n          script:\n            - go test ./...\n",
+    ],
+    [
+      "azure",
+      "stages:\n- stage: checks\n  jobs:\n  - job: unit\n    steps:\n    - script: npm test\n",
+    ],
+    ["azure", "jobs:\n- job: unit\n  steps:\n    - script: npm test\n"],
+    ["woodpecker", "steps:\n  unit:\n    image: node:24\n    commands: [npm test]\n"],
+  ]) {
+    const r = integrate(source, provider);
+    assert.ok(r, source);
+    assert.ok(!/ +\n/u.test(r.text));
+    assert.equal(detach(r.text, r.hooks), source);
+    assert.equal(integrate(r.text, provider), null);
+  }
+});
+test("removing scalar hooks keeps added user commands as separate commands", () => {
+  const { text, hooks } = integrate("test:\n  script: npm test # original\n", "gitlab", [], {
+    partial: true,
+  });
+  const extended = `${text}    - npm run lint # added later\n`;
+  const restored = detach(extended, hooks);
+  assert.deepEqual(parseCI(restored).data.test.script, ["npm test", "npm run lint"]);
+  assert.match(restored, /# original\n {4}- npm run lint # added later/);
+  assert.throws(() => detach(text.replace("npm test", ""), hooks));
+});
+test("existing cache directives, deploy commands and runner overrides are not replaced", () => {
   const workflow =
     "on: push\njobs:\n  tests:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v4\n      - uses: actions/setup-python@v5\n        with:\n          python-version: '3.12'\n      - run: pip install -r requirements.txt\n      - run: pytest\n";
   const checked = (source) => integrate(source, "github", ["requirements.txt"]);
@@ -41,12 +83,77 @@ test("existing cache directives, deploy commands, runner overrides and flow YAML
     workflow.replace("python@v5", "python@v2"),
     workflow.replace("checkout@v4", "other@v4"),
     workflow.replace("requirements.txt", "other.txt"),
+    workflow.replace("with:", "with: &common"),
   ]) {
     assert.equal(checked(candidate), null);
   }
-  assert.equal(integrate("job:\n  script: [npm test]\n", "gitlab"), null);
+  assert.equal(integrate("job:\n  script: [npm test, deploy prod]\n", "gitlab"), null);
+  assert.equal(
+    integrate("job:\n  script: |\n    npm test\n", "gitlab", [], { partial: true }),
+    null,
+  );
+  assert.equal(integrate("job:\n  script: &common [npm test]\n", "gitlab"), null);
   assert.equal(integrate("job:\n  script:\n    - deploy prod\n", "gitlab"), null);
   assert.equal(integrate("job:\n  tags: [windows]\n  script:\n    - npm test\n", "gitlab"), null);
+});
+test("dependency caching is conditional on the corresponding lock and setup order", () => {
+  const sample = (tool, install, before = "") => `on: pull_request
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+${before}      - uses: actions/setup-${tool}
+        with:
+          ${tool.split("@")[0]}-version: 22
+      - run: ${install}
+`;
+  const before = "      - uses: pnpm/action-setup@v4\n";
+  for (const [manager, file, source] of [
+    ["pnpm", "pnpm-lock.yaml", sample("node@v4", "pnpm install --frozen-lockfile", before)],
+    ["yarn", "yarn.lock", sample("node@v4", "yarn install --frozen-lockfile")],
+    ["maven", "pom.xml", sample("java@v5", "./mvnw -B clean verify")],
+  ]) {
+    const r = integrate(source, "github", [file]);
+    assert.ok(r.text.includes(`cache: ${manager}`));
+    assert.equal(detach(r.text, r.hooks), source);
+    assert.equal(integrate(source, "github"), null);
+    assert.equal(integrate(source, "github", [file], { observe: true }), null);
+    assert.equal(integrate(`permissions: write-all\n${source}`, "github", [file]), null);
+  }
+  const pnpm = sample("node@v4", "pnpm install --frozen-lockfile");
+  assert.equal(integrate(pnpm, "github", ["pnpm-lock.yaml"]), null);
+  assert.equal(
+    integrate(sample("node@v4", "npm ci"), "github", ["package-lock.json", "yarn.lock"]),
+    null,
+  );
+});
+test("GitLab reuses only explicit local npm download caches and preserves the install command", () => {
+  const script = "test:\n  script:\n    - npm ci --cache .npm --prefer-offline\n    - npm test\n";
+  const locks = ["package-lock.json"];
+  const next = integrate(script, "gitlab", locks);
+  const { data } = parseCI(next.text);
+  assert.deepEqual(data.test.cache.paths, [".npm/_cacache/"]);
+  assert.deepEqual(data.test.script, parseCI(script).data.test.script);
+  assert.equal(data.test.after_script.length, 1);
+  for (const prefix of [
+    "include: remote.yml\n",
+    "default:\n  after_script: [echo cleanup]\n",
+    "after_script: [cleanup]\n",
+  ]) {
+    const edit = integrate(prefix + script, "gitlab", locks);
+    assert.ok(!parseCI(edit.text).data.test.after_script);
+    assert.equal(detach(edit.text, edit.hooks), prefix + script);
+  }
+  assert.equal(detach(next.text, next.hooks), script);
+  for (const input of [
+    `cache: []\n${script}`,
+    `include: remote.yml\n${script}`,
+    script.replace("  script:", "  cache: []\n  script:"),
+    script.replace(" --cache .npm", ""),
+  ])
+    assert.ok(!integrate(input, "gitlab", locks).text.includes("ci-pacer-npm"));
+  assert.ok(!integrate(script, "gitlab", locks, { observe: true }).text.includes("ci-pacer-npm"));
 });
 test("application adapter uses original selection and upgrades old snapshots without overriding them", () => {
   const workflow = `on: push

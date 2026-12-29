@@ -3,8 +3,9 @@ import { analyze, workflowRuns } from "../analyze.mjs";
 import { check } from "../balance.mjs";
 import { gateGraph, gateOpportunities, remoteDefinition } from "../gate.mjs";
 import { api } from "../github.mjs";
-import { inspect, parseCI } from "./detect.mjs";
+import { parseCI } from "./detect.mjs";
 import { rootDir } from "./files.mjs";
+import { portableReport } from "./portable.mjs";
 
 const safe = (s) =>
   String(s)
@@ -108,7 +109,8 @@ export async function ciInsights(env = process.env) {
       event = "push";
     }
     check(
-      path?.startsWith(".github/workflows/") && ["push", "pull_request"].includes(event),
+      path?.startsWith(".github/workflows/") &&
+        ["push", "pull_request", "workflow_dispatch", "merge_group"].includes(event),
       "No matching workflow",
     );
     const workflow = path.slice(".github/workflows/".length);
@@ -120,10 +122,7 @@ export async function ciInsights(env = process.env) {
     output = insightReport(runs, yaml);
     if (env.GITHUB_STEP_SUMMARY) appendFileSync(env.GITHUB_STEP_SUMMARY, `${output}\n`);
   } else {
-    const meta = inspect(rootDir());
-    const providers = [...new Set(meta.ci.map((e) => e.provider))];
-    const stack = meta.stacks.join(", ") || "custom";
-    output = `CI Pacer: ${providers.join(", ") || "local"} • ${stack} • ${meta.ci.length} workflows, ${meta.ci.filter((e) => e.hasTests).length} with recognized tests.`;
+    output = portableReport(rootDir());
   }
   console.log(output);
 }

@@ -98,11 +98,11 @@ export async function workflowRuns(
       Number.isInteger(limit) &&
       limit >= 1 &&
       limit <= 30 &&
-      ["push", "pull_request", "workflow_dispatch"].includes(event),
+      ["push", "pull_request", "workflow_dispatch", "merge_group"].includes(event),
     "Invalid workflow, event or run limit",
   );
   const params = new URLSearchParams({ status: "success", event, per_page: String(limit) });
-  if (event !== "pull_request") params.set("branch", branch);
+  if (event !== "pull_request" && event !== "merge_group") params.set("branch", branch);
   const { workflow_runs: runs } = JSON.parse(await request(`workflows/${workflow}/runs?${params}`));
   const data = [];
   for (const r of runs.slice(0, limit)) {

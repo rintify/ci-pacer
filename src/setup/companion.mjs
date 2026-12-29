@@ -25,7 +25,7 @@ export function companion(entries) {
     },
     jobs: {
       insights: {
-        if: "github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && (github.event.workflow_run.event == 'push' || github.event.workflow_run.event == 'pull_request'))",
+        if: `github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","pull_request","workflow_dispatch","merge_group"]'), github.event.workflow_run.event))`,
         "runs-on": "ubuntu-latest",
         "timeout-minutes": 3,
         "continue-on-error": true,
@@ -33,6 +33,7 @@ export function companion(entries) {
           {
             uses: "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
             with: {
+              ref: `\${{ github.event.repository.default_branch }}`,
               "persist-credentials": false,
               "sparse-checkout": ".cipacer",
               "sparse-checkout-cone-mode": false,

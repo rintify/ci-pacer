@@ -1,5 +1,7 @@
 # 他のCIから使う
 
+まず[1コマンドで既存のCIを検出](install.md)できます。以下の例の `node tools/ci-pacer.mjs` は、導入後は `node .cipacer/run.cjs` に置き換えられます。
+
 CLIはGitHubの外でも動きます。履歴の入手とファイルの受け渡しを各CIの仕組みに任せ、同じコミットから1回だけ作った計画を並列ジョブに配ります。以下では単体CLIを `tools/ci-pacer.mjs` に置きます。
 
 - [GitHub Actionsの例](../examples/github.yml)はジョブ数を動的に決めるので、ファイルが少ないときも空のジョブを作りません。`--github` で出力した数値の担当番号を明示的に `--lane` に渡します。

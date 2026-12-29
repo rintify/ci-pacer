@@ -15,6 +15,7 @@ import test from "node:test";
 import { parseCI } from "../src/setup/detect.mjs";
 import { commitFiles, edit } from "../src/setup/files.mjs";
 import { installProject } from "../src/setup/install.mjs";
+import { portableReport } from "../src/setup/portable.mjs";
 
 const path = ".github/workflows/pipeline.yml";
 const gh = `# Keep the hand-written workflow
@@ -161,20 +162,54 @@ test("multi-file edits abort atomically on concurrency or a late write failure",
   assert.equal(get("first"), "before");
   assert.equal(get("second"), "someone else");
 });
-test("automatic detection traverses only local, literal GitLab includes and reports ignored files", (t) => {
+test("local GitLab includes and narrowly scoped exceptions for ignored archives", (t) => {
   const { dir, put, run, get } = repo(t);
   execFileSync("git", ["init", "-q"], { cwd: dir });
-  put(".gitignore", "*.gz\n");
+  put(".gitignore", "*.gz\n*.lock\n");
   put(
     ".gitlab-ci.yml",
     "include:\n  - local: /ci/test.yml\n  - local: ../outside.yml\n  - project: other/remote\n    file: run.yml\n",
   );
   put("ci/test.yml", "unit:\n  script:\n    - npm test\n");
+  const preview = run("init", { "dry-run": true });
+  assert.ok(!existsSync(join(dir, ".cipacer/.gitignore")));
   const r = run("init");
   assert.equal(r.ci.length, 2);
-  assert.ok(r.warnings.some((w) => w.includes("Ignored by Git")));
+  assert.deepEqual(preview.changes, r.changes);
+  assert.ok(!r.warnings.some((w) => w.includes("Ignored by Git")));
+  assert.ok(get(".cipacer/.gitignore").includes("!runtime.gz"));
+  assert.equal(get(".gitignore"), "*.gz\n*.lock\n");
+  put(".cipacer/custom.gz", "private");
+  const git = execFileSync("git", ["ls-files", "--others", "--exclude-standard"], {
+    cwd: dir,
+    encoding: "utf8",
+  });
+  assert.match(git, /\.cipacer\/runtime\.gz/);
+  assert.match(git, /\.cipacer\/install\.lock/);
+  assert.doesNotMatch(git, /custom\.gz/);
+  assert.deepEqual(run("init").changes, []);
   assert.match(get("ci/test.yml"), /\.cipacer\/run.cjs/);
   assert.ok(!get(".gitlab-ci.yml").includes(".cipacer"));
+  run("uninstall");
+  assert.ok(!existsSync(join(dir, ".cipacer/.gitignore")));
+  assert.equal(get(".cipacer/custom.gz"), "private");
+});
+test("user ignore files and explicit directory exclusions are left alone", (t) => {
+  for (const [rule, own] of [
+    [".cipacer/\n", false],
+    ["*.gz\n", true],
+  ]) {
+    const { dir, put, get, run } = repo(t);
+    execFileSync("git", ["init", "-q"], { cwd: dir });
+    put(".gitignore", rule);
+    if (own) put(".cipacer/.gitignore", "# owned by user\n");
+    const r = run("init");
+    assert.ok(r.warnings.some((w) => w.includes("Ignored by Git")));
+    assert.equal(existsSync(join(dir, ".cipacer/.gitignore")), own);
+    run("uninstall");
+    if (own) assert.equal(get(".cipacer/.gitignore"), "# owned by user\n");
+    assert.equal(get(".gitignore"), rule);
+  }
 });
 test("inspect-only setup, malformed workflows, and unknown CIs preserve the input bytes", (t) => {
   const { put, get, run } = repo(t);
@@ -188,4 +223,69 @@ test("inspect-only setup, malformed workflows, and unknown CIs preserve the inpu
   assert.equal(get(path), gh);
   assert.equal(get(".circleci/config.yml"), "jobs: [\n");
   assert.equal(get("Jenkinsfile"), "// custom pipeline");
+});
+
+test("cache setup waits for a lockfile to enter the Git index", (t) => {
+  const { dir, put, get, run } = repo(t);
+  execFileSync("git", ["init", "-q"], { cwd: dir });
+  put(path, gh);
+  put("package-lock.json", "{}");
+  assert.equal(run("init").targets.length, 0);
+  assert.equal(get(path), gh);
+  execFileSync("git", ["add", "package-lock.json"], { cwd: dir });
+  assert.equal(run("init").targets.length, 1);
+  assert.match(get(path), /cache: npm/);
+  run("uninstall");
+  assert.equal(get(path), gh);
+});
+test("GitHub analysis runs from the default branch and excludes tag-only releases", (t) => {
+  const { put, get, run } = repo(t);
+  put(path, gh);
+  put(
+    ".github/workflows/release.yml",
+    gh
+      .replace("Checks", "Release")
+      .replace("on: [push, pull_request]", "on:\n  push:\n    tags: ['v*']"),
+  );
+  const result = run("init");
+  assert.ok(result.ci.find((i) => i.name === "Checks").eligible);
+  assert.ok(!result.ci.find((i) => i.name === "Release").eligible);
+  const { data } = parseCI(get(".github/workflows/ci-pacer.yml"));
+  assert.deepEqual(data.on.workflow_run.workflows, ["Checks"]);
+  assert.equal(
+    data.jobs.insights.steps[0].with.ref,
+    `\${{ github.event.repository.default_branch }}`,
+  );
+  assert.equal(run("status").updates, "compatible");
+});
+
+test("portable timing advice groups valid existing JUnit reports without logging IDs", (t) => {
+  const { dir, put } = repo(t);
+  put(".gitlab-ci.yml", "test:\n  script: npm test\n");
+  const suite = (id, t) =>
+    `<testsuite tests="1"><testcase classname="private-${id}" time="${t}"/></testsuite>`;
+  put("target/surefire-reports/TEST-One.xml", suite("a", 4));
+  put("target/surefire-reports/TEST-Two.xml", suite("b", 3));
+  const result = portableReport(dir);
+  assert.match(result, /gitlab.*1 with recognized tests/);
+  assert.match(result, /2 tests, 2 groups by classname, 7s/);
+  assert.match(result, /2 parallel lanes: 4s/);
+  assert.doesNotMatch(result, /private-/);
+  put(
+    "junit.xml",
+    '<testsuite><testcase file="secret" time="15"/><testcase file="internal" time="12"/></testsuite>',
+  );
+  const report = portableReport(dir);
+  assert.match(report, /2 groups by file, 27s/);
+  assert.doesNotMatch(report, /secret|internal/);
+  for (const bad of [
+    suite("bad", 2).replace('tests="1"', 'tests="3"'),
+    "<!DOCTYPE x><testsuite/>",
+    "secret output",
+    '<testsuite><testcase file="secret" time="1"><failure/></testcase></testsuite>',
+  ]) {
+    put("junit.xml", bad);
+    assert.match(portableReport(dir), /No reliable JUnit/);
+    assert.doesNotMatch(portableReport(dir), /secret|private-|parallel lanes/);
+  }
 });

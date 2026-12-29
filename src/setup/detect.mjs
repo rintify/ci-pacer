@@ -90,7 +90,7 @@ const skip = new Set([
   "build",
 ]);
 const checks =
-  /\b(?:npm (?:run |)test|pnpm (?:run |)test|yarn (?:run |)test|pytest|go test|dotnet test|cargo test|node --test|vitest|jest|playwright test|phpunit|rspec|mvn test|gradlew? test|make test|bun test|ci-pacer)\b/iu;
+  /\b(?:(?:npm|pnpm|yarn|bun) (?:run |)(?:test|check|validate)|pytest|go test|dotnet test|cargo test|node --test|node tools\/ci\.ts|vitest|jest|playwright test|phpunit|rspec|mvnw? (?:-\S+ )*(?:test|verify)|gradlew? test|make test)\b/iu;
 function discoverStacks(root) {
   const stacks = new Set();
   const inspect = (files) => {
@@ -180,10 +180,15 @@ export function inspect(root) {
             : Array.isArray(data.on)
               ? data.on
               : Object.keys(data.on ?? {});
+        const push = data.on?.push;
+        const tagOnly =
+          push && (push.tags || push["tags-ignore"]) && !push.branches && !push["branches-ignore"];
         item.eligible =
           !!keys.length &&
-          triggers.some((k) =>
-            ["pull_request", "push", "workflow_dispatch", "merge_group"].includes(k),
+          triggers.some(
+            (event) =>
+              ["pull_request", "merge_group", "workflow_dispatch"].includes(event) ||
+              (event === "push" && !tagOnly),
           );
       }
       item.kind = "yaml";
@@ -194,8 +199,11 @@ export function inspect(root) {
   const locks = [
     "package-lock.json",
     "npm-shrinkwrap.json",
+    "pnpm-lock.yaml",
+    "yarn.lock",
     "requirements.txt",
     "pyproject.toml",
+    "pom.xml",
   ].filter((file) => existsSync(locate(root, file)));
   return { stacks, locks, ci };
 }

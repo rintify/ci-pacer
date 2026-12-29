@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { isMap, isSeq } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, visit } from "yaml";
 import { check } from "../balance.mjs";
 import { parseCI } from "./detect.mjs";
 
@@ -7,10 +7,16 @@ const command =
   "(command -v node >/dev/null 2>&1 && test -f .cipacer/run.cjs && node .cipacer/run.cjs ci) || true";
 const cacheHooks = {
   "cache-npm": "cache: npm",
+  "cache-pnpm": "cache: pnpm",
+  "cache-yarn": "cache: yarn",
   "cache-pip": "cache: pip",
+  "cache-maven": "cache: maven",
+  "gitlab-npm":
+    "cache:\n  key:\n    prefix: ci-pacer-npm\n    files:\n      - package-lock.json\n  paths:\n    - .npm/_cacache/",
 };
 const runners = {
   shell: `- ${JSON.stringify(command)}`,
+  "gitlab-after": `after_script:\n  - ${JSON.stringify(command)}`,
   circle: `- run: ${JSON.stringify(command)}`,
   azure: `- bash: ${JSON.stringify(command)}\n  displayName: CI Pacer\n  continueOnError: true`,
   actions: `- name: CI Pacer\n  continue-on-error: true\n  shell: bash\n  run: ${JSON.stringify(command)}`,
@@ -47,8 +53,9 @@ for (const project of ["ui", "integration"]) {
 }
 function snippet({ type, width, number }) {
   if (Object.hasOwn(casru, type)) return casru[type];
+  if (type === "inline") return ["", `${JSON.stringify(command)}, `];
   check(
-    (Object.hasOwn(cacheHooks, type) || Object.hasOwn(runners, type)) &&
+    (type === "scalar" || Object.hasOwn(cacheHooks, type) || Object.hasOwn(runners, type)) &&
       Number.isSafeInteger(width) &&
       width >= 0 &&
       width < 128 &&
@@ -57,9 +64,44 @@ function snippet({ type, width, number }) {
       number <= 500,
     "Unknown CI Pacer hook",
   );
+  if (type === "scalar") {
+    const indent = " ".repeat(width);
+    return ["", `\n${indent}# ci-pacer: scalar 0\n${indent}${runners.shell}\n${indent}-`];
+  }
   const content = cacheHooks[type] ?? runners[type];
   const lines = [`# ci-pacer: ${type} ${number}`, ...content.split("\n")];
   return ["", lines.map((l) => `${" ".repeat(width) + l}\n`).join("")];
+}
+
+// A scalar became a list during installation. Folding it back to a scalar
+// after somebody appended commands could silently concatenate two commands.
+function removeScalar(text, after, width) {
+  const { data } = parseCI(text);
+  const nodes = [data],
+    seen = new Set();
+  let found = false,
+    keepList = false;
+  while (nodes.length) {
+    const node = nodes.pop();
+    if (seen.has(node)) continue;
+    seen.add(node);
+    for (const [key, child] of Object.entries(node)) {
+      if (Array.isArray(child) && child[0] === command) {
+        check(
+          !found &&
+            child.length >= 2 &&
+            child.slice(1).every((arg) => typeof arg === "string" && arg.trim()),
+          "Edited CI Pacer command list",
+        );
+        found = true;
+        keepList = child.length > 2;
+        node[key] = keepList ? child.slice(1) : child[1];
+      } else if (child && typeof child === "object") nodes.push(child);
+    }
+  }
+  const restored = text.replace(after, () => (keepList ? `\n${" ".repeat(width)}-` : ""));
+  check(found && isDeepStrictEqual(data, parseCI(restored).data), "Changed CI Pacer command list");
+  return restored;
 }
 export function detach(source, hooks) {
   let text = source;
@@ -69,7 +111,10 @@ export function detach(source, hooks) {
       text.split(after).length === 2,
       `Missing or edited CI Pacer integration (${spec.type}). No changes written.`,
     );
-    text = text.replace(after, () => before);
+    text =
+      spec.type === "scalar"
+        ? removeScalar(text, after, spec.width)
+        : text.replace(after, () => before);
   }
   return text;
 }
@@ -128,7 +173,7 @@ function insert(source, node, type, number) {
 function caches(source, doc, data, locks) {
   const edits = [];
   if (
-    /\b(?:cache|pull_request_target|workflow_run|working-directory|self-hosted|secrets|permissions:\s*write-all)\b/iu.test(
+    /\b(?:cache|pull_request_target|workflow_run|working-directory|self-hosted|secrets|write|deploy|publish|release|id-token)\b/iu.test(
       source,
     )
   )
@@ -160,34 +205,79 @@ function caches(source, doc, data, locks) {
         Object.hasOwn(step.with, "package-manager-cache")
       )
         continue;
-      const rest = job.steps.slice(i + 1).map((s) => s?.run ?? "");
-      const npm =
-        /^actions\/setup-node@(?:v[4-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
-        locks.some((l) => ["package-lock.json", "npm-shrinkwrap.json"].includes(l)) &&
-        rest.some((s) => /^npm ci(?: --[\w-]+)*$/u.test(s));
-      const pip =
+      const rest = job.steps
+        .slice(i + 1)
+        .filter((s) => !s?.if)
+        .map((s) => s?.run?.trim() ?? "");
+      let manager;
+      if (/^actions\/setup-node@(?:v[4-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses)) {
+        const nodeLocks = locks.filter((l) =>
+          ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml"].includes(l),
+        );
+        if (nodeLocks.length !== 1) continue;
+        const lock = nodeLocks[0];
+        if (lock.endsWith(".json") && rest.some((s) => /^npm ci(?: --[\w-]+)*$/u.test(s)))
+          manager = "npm";
+        if (lock === "yarn.lock" && rest.some((s) => /^yarn install --frozen-lockfile$/u.test(s)))
+          manager = "yarn";
+        if (
+          lock === "pnpm-lock.yaml" &&
+          job.steps
+            .slice(0, i)
+            .some(
+              (s) =>
+                !s?.if &&
+                /^pnpm\/action-setup@(?:v[4-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(s?.uses),
+            ) &&
+          rest.some((s) => /^pnpm (?:i|install) --frozen-lockfile$/u.test(s))
+        )
+          manager = "pnpm";
+      }
+      if (
         /^actions\/setup-python@(?:v[5-6](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
         locks.includes("requirements.txt") &&
-        rest.some((s) => /^(?:python -m )?pip install -r requirements\.txt$/u.test(s));
-      if (!npm && !pip) continue;
+        rest.some((s) => /^(?:python -m )?pip install -r requirements\.txt$/u.test(s))
+      )
+        manager = "pip";
+      if (
+        /^actions\/setup-java@(?:v[4-5](?:\.\d+){0,2}|[a-f0-9]{40})$/u.test(step.uses) &&
+        locks.includes("pom.xml") &&
+        !source.includes("maven.repo.local") &&
+        rest.some((s) =>
+          /^(?:mvn|\.\/mvnw) (?:(?:-B|--batch-mode|--no-transfer-progress|clean) )*(?:test|verify|package)$/u.test(
+            s,
+          ),
+        )
+      )
+        manager = "maven";
+      if (!manager) continue;
       const entry = insert(
         source,
         doc.getIn(["jobs", id, "steps", i, "with"], true),
-        npm ? "cache-npm" : "cache-pip",
+        `cache-${manager}`,
         edits.length,
       );
       if (!entry) continue;
-      step.with.cache = npm ? "npm" : "pip";
+      step.with.cache = manager;
       edits.push(entry);
+      break;
     }
   }
   return edits;
 }
 
 const work = /\b(?:test|pytest|vitest|jest|rspec|phpunit|lint|check|build)\b/iu;
+const entries = (values) =>
+  Array.isArray(values) ? values.entries() : Object.entries(values ?? {});
 function scriptPath(provider, data) {
   function find(path, kind = "shell") {
-    const list = path.reduce((node, key) => node?.[key], data);
+    const parent = path.slice(0, -1).reduce((node, key) => node?.[key], data);
+    const value = parent?.[path.at(-1)];
+    const scalar =
+      kind === "shell" &&
+      typeof value === "string" &&
+      ["gitlab", "buildkite", "travis"].includes(provider);
+    const list = scalar ? [value] : value;
     if (
       !Array.isArray(list) ||
       !list.length ||
@@ -195,7 +285,9 @@ function scriptPath(provider, data) {
     )
       return;
     if (kind === "shell" && !list.every((s) => typeof s === "string")) return;
-    return { path, kind, list };
+    if (/\b(?:deploy|publish|release|production|terraform apply)\b/iu.test(JSON.stringify(list)))
+      return;
+    return { path, kind, list, scalar, parent };
   }
   if (provider === "gitlab") {
     for (const [key, job] of Object.entries(data)) {
@@ -218,33 +310,90 @@ function scriptPath(provider, data) {
     }
   }
   if (provider === "bitbucket") {
-    for (const [i] of (data.pipelines?.default ?? []).entries()) {
-      const scope = find(["pipelines", "default", i, "step", "script"]);
-      if (scope) return scope;
+    const groups = [["pipelines", "default"]];
+    for (const name of ["pull-requests", "branches"]) {
+      for (const key of Object.keys(data.pipelines?.[name] ?? {}))
+        groups.push(["pipelines", name, key]);
+    }
+    for (const group of groups) {
+      for (const [i, part] of entries(group.reduce((node, key) => node?.[key], data))) {
+        if (!part?.step || part.step.deployment) continue;
+        const scope = find([...group, i, "step", "script"]);
+        if (scope) return scope;
+      }
     }
   }
-  if (provider === "azure") return find(["steps"], "azure");
+  if (provider === "azure") {
+    const basic = find(["steps"], "azure");
+    if (basic) return basic;
+    const groups = [
+      [[], data],
+      ...Array.from(entries(data.stages), ([i, stage]) => [["stages", i], stage]),
+    ];
+    for (const [prefix, stage] of groups) {
+      for (const [i, job] of entries(stage?.jobs)) {
+        if (!job?.job || job.deployment) continue;
+        const scope = find([...prefix, "jobs", i, "steps"], "azure");
+        if (scope) return scope;
+      }
+    }
+  }
   if (provider === "travis") return find(["script"]);
   if (provider === "codebuild") return find(["phases", "build", "commands"]);
   if (["buildkite", "drone", "woodpecker"].includes(provider)) {
-    for (const [i] of (data.steps ?? []).entries()) {
-      const scope = find(["steps", i, "commands"]) ?? find(["steps", i, "command"]);
+    for (const [i, step] of entries(data.steps)) {
+      if (!step || step.plugins || step.trigger) continue;
+      const scope =
+        find(["steps", i, "commands"]) ??
+        (provider === "buildkite" && find(["steps", i, "command"]));
       if (scope) return scope;
     }
   }
 }
-function portable(source, doc, data, provider) {
+function shellEntry(source, node, scalar) {
+  if (scalar) {
+    if (
+      !isScalar(node) ||
+      !node.range ||
+      !["PLAIN", "QUOTE_SINGLE", "QUOTE_DOUBLE"].includes(node.type)
+    )
+      return;
+    const start = node.range[0],
+      line = source.lastIndexOf("\n", start - 1) + 1;
+    const match = /^( {0,120}(?:- )?)(?:script|commands?):( +)$/u.exec(source.slice(line, start));
+    if (!match || source.slice(start, node.range[1]).includes("\n")) return;
+    const spec = { type: "scalar", width: match[1].length + 2, number: 0 };
+    return { index: start - match[2].length, spec, content: snippet(spec)[1] };
+  }
+  if (isSeq(node) && node.flow && source[node.range?.[0]] === "[") {
+    const spec = { type: "inline" };
+    return { index: node.range[0] + 1, spec, content: snippet(spec)[1] };
+  }
+  return insert(source, node, "shell", 0);
+}
+function portable(source, doc, data, provider, locks, observe, partial) {
   if (
-    /windows|powershell|pwsh|cmd\.exe|CI_PACER|\.cipacer\/run|(?:^|\s)[&*][\w-]+(?:\s|$)/imu.test(
+    /windows|powershell|pwsh|cmd\.exe|CI_PACER|\.cipacer\/run|pull_request_target|workflow_run|(?:^|\s)[&*][\w-]+(?:\s|$)/imu.test(
       source,
     )
   )
     return [];
   const choice = scriptPath(provider, data);
   if (!choice) return [];
-  const { path, kind, list } = choice;
+  const { path, kind, list, scalar, parent } = choice;
   const node = doc.getIn(path, true);
-  const entry = insert(source, node, kind, 0);
+  const gitlabJob =
+    provider === "gitlab" &&
+    !partial &&
+    !/\b(?:include|extends|default|after_script|inherit|environment|deploy|release|secrets)\s*:/iu.test(
+      source,
+    ) &&
+    !Object.hasOwn(parent, "after_script");
+  // The post-test shell can read JUnit files created by the existing job.
+  // Never shadow an inherited after_script from an include or a default.
+  const after = gitlabJob && insert(source, doc.getIn([path[0]], true), "gitlab-after", 0);
+  const entry =
+    after || (kind === "shell" ? shellEntry(source, node, scalar) : insert(source, node, kind, 0));
   if (!entry) return [];
   const value =
     kind === "circle"
@@ -255,27 +404,75 @@ function portable(source, doc, data, provider) {
           ? { bash: command, displayName: "CI Pacer", continueOnError: true }
           : command;
   let index = 0;
-  if (kind === "actions" || kind === "circle") {
-    index = list.findIndex((s) => s === "checkout" || s?.uses?.startsWith("actions/checkout@")) + 1;
+  if (
+    kind === "actions" ||
+    kind === "circle" ||
+    (kind === "azure" && list.some((step) => step?.checkout))
+  ) {
+    index =
+      list.findIndex(
+        (s) =>
+          s === "checkout" || s?.uses?.startsWith("actions/checkout@") || s?.checkout === "self",
+      ) + 1;
     if (!index || index >= list.length) return [];
     const offset = node.items[index].range[0];
     const line = source.lastIndexOf("\n", offset - 1) + 1;
     if (!source.slice(line, offset).trimStart().startsWith("-")) return [];
     entry.index = line;
   }
-  list.splice(index, 0, value);
-  return [entry];
+  const edits = [entry];
+  // Only reuse an npm download directory the user already selected. Do not
+  // redirect npm's cache, override templates, or archive credentials and logs.
+  if (
+    !observe &&
+    !partial &&
+    provider === "gitlab" &&
+    locks.includes("package-lock.json") &&
+    !/(?:\b(?:include|default|extends|environment|deploy|release|secrets)\b|\bcache\s*:)/iu.test(
+      source,
+    ) &&
+    !Object.hasOwn(parent, "cache") &&
+    list.some((s) => /^npm ci --cache(?:=| )\.npm\/?(?: --prefer-offline)?$/u.test(s))
+  ) {
+    const cache = insert(source, doc.getIn([path[0]], true), "gitlab-npm", 0);
+    if (cache) {
+      parent.cache = {
+        key: { prefix: "ci-pacer-npm", files: ["package-lock.json"] },
+        paths: [".npm/_cacache/"],
+      };
+      edits.push(cache);
+    }
+  }
+  if (after) parent.after_script = [command];
+  else {
+    list.splice(index, 0, value);
+    if (scalar) parent[path.at(-1)] = list;
+  }
+  return edits;
 }
 
 // Only splice at YAML node boundaries. Compare the parsed result against the
 // original structure with the intended addition. All unrelated bytes survive.
-export function integrate(source, provider, locks = []) {
-  if (source.includes("# ci-pacer:") || source.includes("\u0000")) return null;
+export function integrate(source, provider, locks = [], { observe = false, partial = false } = {}) {
+  if (
+    source.includes("# ci-pacer:") ||
+    source.includes("\u0000") ||
+    (observe && provider === "github")
+  )
+    return null;
   const { doc, data } = parseCI(source);
+  let shared = false;
+  visit(doc, (_, node) => {
+    if (isAlias(node) || node?.anchor) {
+      shared = true;
+      return visit.BREAK;
+    }
+  });
+  if (shared) return null;
   const edits =
     provider === "github"
       ? caches(source, doc, data, locks)
-      : portable(source, doc, data, provider);
+      : portable(source, doc, data, provider, locks, observe, partial);
   if (!edits.length) return null;
   let text = source;
   for (const { index, content } of edits.sort((a, b) => b.index - a.index)) {

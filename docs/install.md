@@ -6,7 +6,9 @@
 npx --yes https://github.com/rintify/ci-pacer/releases/latest/download/ci-pacer.tgz init
 ```
 
-`init` はローカルでファイルを作成・編集します。返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。`warnings` に無視対象が表示されたときは、明示的に対象ファイルも含めます。
+`init` はローカルでファイルを作成・編集します。返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。再実行しても同じ処理を二重に挿入しません。
+
+`*.gz` や `*.lock` で生成物が除外される場合は、新規の `.cipacer/.gitignore` で生成物だけを例外にします。既存の無視規則ファイルやディレクトリ全体の除外は変更しません。`warnings` に無視対象が残っている場合は、コミットに必要なファイルが揃っているか確認してください。
 
 | やりたいこと                             | コマンド                                                    |
 | ---------------------------------------- | ----------------------------------------------------------- |
@@ -26,16 +28,22 @@ npx --yes https://github.com/rintify/ci-pacer/releases/latest/download/ci-pacer.
 
 CIの標準パスを検出し、プロジェクト直下と主なモノレポの配置から技術構成を調べます。インストーラーはリポジトリのスクリプトを実行しません。元のテスト、必須チェック、保護ブランチのルールは維持します。
 
-| 構成                                                                                                                       | 導入時の動作                                                                                                                                                                  |
-| -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| GitHub Actions                                                                                                             | 認識した処理名を対象に、既存CIが成功した後に実行する読み取り専用の分析ワークフローを別ファイルに作成。結果はActionsのサマリーに表示                                           |
-| GitHub Actionsの標準的なNode・Python構成                                                                                   | Ubuntu、checkout、対応するsetupアクション、ルートの依存ファイルと標準のインストール手順がそろい、既存キャッシュ設定等がない場合に限り `cache: npm` または `cache: pip` を追加 |
-| CASruDiscordArchive                                                                                                        | 既知の型と手順を照合できる場合に限り実測に基づく分割を接続。v0.1.0のパッチがある場合は呼び出し先を移行                                                                        |
-| GitLab CI、CircleCI、Buildkite、Bitbucket Pipelines、Azure Pipelines、Travis、CodeBuild、Drone、Woodpecker、Gitea、Forgejo | 対応するブロック形式の検査ジョブに、失敗しても本来の処理を止めない診断を追加。POSIXシェルと対応版Nodeが必要。GitLabの単純なローカルincludeも探索                              |
-| Jenkinsfile、AppVeyor、Cloud Build、TeamCity、Bitrise、Semaphore、Codemagic、Cirrusなど                                    | 自動検出。独自言語、外部テンプレート等を勝手に変更せず、共通の起動処理を導入                                                                                                  |
-| 未対応の定義・CIなし                                                                                                       | 起動処理を導入し、既存ファイルは維持。必要な場合は既存の検査に `node .cipacer/run.cjs ci` を追加                                                                              |
+| 構成                                                                                                                       | 導入時の動作                                                                                                                                                                               |
+| -------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| GitHub Actions                                                                                                             | 認識した処理名を対象に、既存CIが成功した後に実行する読み取り専用の分析ワークフローを別ファイルに作成。結果はActionsのサマリーに表示                                                        |
+| GitHub Actionsの標準的なNode・Python・Java構成                                                                             | Ubuntu、checkout、対応するsetupアクション、追跡済みの依存ファイルと標準のインストール手順がそろい、既存キャッシュ設定等がない場合に限りnpm・pnpm・Yarn・pip・Mavenの依存キャッシュを有効化 |
+| CASruDiscordArchive                                                                                                        | 既知の型と手順を照合できる場合に限り実測に基づく分割を接続。v0.1.0のパッチがある場合は呼び出し先を移行                                                                                     |
+| GitLab CI、CircleCI、Buildkite、Bitbucket Pipelines、Azure Pipelines、Travis、CodeBuild、Drone、Woodpecker、Gitea、Forgejo | 対応する検査ジョブに、失敗しても本来の処理を止めない診断を追加。POSIXシェルと対応版Nodeが必要。GitLabの単純なローカルincludeも探索                                                         |
+| Jenkinsfile、AppVeyor、Cloud Build、TeamCity、Bitrise、Semaphore、Codemagic、Cirrusなど                                    | 自動検出。独自言語、外部テンプレート等を勝手に変更せず、共通の起動処理を導入                                                                                                               |
+| 未対応の定義・CIなし                                                                                                       | 起動処理を導入し、既存ファイルは維持。必要な場合は既存の検査に `node .cipacer/run.cjs ci` を追加                                                                                           |
 
 追加されるGitHubジョブは既存の合否ゲートの後で動きます。実行時間が別途発生します。分析対象のブランチ名やPRのコードをシェルで実行せず、既定ブランチのツールを使います。`actions: read` と `contents: read` が必要です。リポジトリまたは組織の設定でActionsが無効な場合、その設定は変更しません。
+
+GitHubでは既定ブランチへの反映後に `CI Pacer insights` が起動します。成功した最大8回分を調べ、依存関係が読めれば合否を決めるジョブの短縮余地を、判定できなければ時間のかかったジョブを表示します。タグ発行専用のワークフローは対象外です。
+
+GitLabでは単独のジョブに既存の後処理や継承設定がなければ [after_script](https://docs.gitlab.com/ci/yaml/#after_script) でテスト後に診断します。`npm ci --cache .npm` を既に使っていて[キャッシュ](https://docs.gitlab.com/ci/caching/examples/)が未設定のときは、条件が合えば `.npm/_cacache/` を `package-lock.json` に応じて保存します。ほかにもGitLab・Buildkite・Travisの1行コマンドや、短い配列、Azureのステージ内のジョブ、Bitbucketのブランチ・PR向けジョブなどを認識します。解析した構造が意図した追加以外で変化するときは書き込みません。
+
+`node .cipacer/run.cjs ci` はGitHubの専用ジョブ以外でも使えます。実行時に `junit.xml`、`reports/junit.xml`、`test-results/junit.xml`、Maven・Gradleのレポートなどがあれば、ファイルまたはクラス単位で最大4台に配分する場合の最長時間を試算します。準備時間やテスト間の依存を含まない推計です。未実行や失敗を含むデータからは推計しません。結果にテスト名は含めません。診断がテストの前に動くCIでは、既に存在するレポートだけを使います。
 
 自動検出は、テストを任意に分割しても同じ結果になることまでは証明できません。汎用の診断はテストを間引かず、既存の実行方法も維持します。分割対象が明確な場合は[分割の実測と判定](tuning.md)または[複数台での比較](evaluate.md)を利用できます。
 
@@ -48,4 +56,4 @@ CIの標準パスを検出し、プロジェクト直下と主なモノレポの
 - `.cipacer/config.json` の `updates` を `"pinned"` に変更すると保管版に固定します。1回だけ保管版を使うには環境変数 `CI_PACER_OFFLINE=1` を指定します。`enabled: false` は自動診断とCASruの動的計画を止めます。YAMLへ既に加えた静的なキャッシュ入力は取り外し時に戻ります。
 - 設定ファイルは利用者用、`.cipacer/install.lock` は管理記録です。導入済みの箇所を手編集したときは更新や取り外しを停止し、他の箇所を変更しません。追加箇所以外の編集は維持します。利用者が編集した設定ファイルも取り外し時に残ります。
 
-[GitHubのworkflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)・[setup-node](https://github.com/actions/setup-node)・[setup-python](https://github.com/actions/setup-python)の仕様を前提にしています。導入パッケージを固定したい場合はURLの `latest/download` を `download/v1.0.0` に置き換えます。
+[GitHubのworkflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)・[setup-node](https://github.com/actions/setup-node)・[setup-python](https://github.com/actions/setup-python)・[setup-java](https://github.com/actions/setup-java)の仕様を前提にしています。導入パッケージを固定したい場合はURLの `latest/download` を `download/v1.1.0` に置き換えます。導入後の本体も固定する場合は `--pinned` を併用してください。

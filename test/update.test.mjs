@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
+import { gzipSync } from "node:zlib";
 import loader from "../src/setup/bootstrap.cjs";
 
 const { choose, select, download } = loader;
@@ -126,4 +128,66 @@ test("unavailable, oversized, malformed or redirected responses are rejected", a
     select({ version: "1.0.0", dir: cache(t), request: async () => Response.json({}) }),
     /Invalid releases/,
   );
+});
+
+test("installed loader switches engines without editing settings or repeating failed commands", (t) => {
+  const dir = cache(t);
+  const put = (file, contents) => writeFileSync(join(dir, file), contents);
+  const sha = (v) => createHash("sha256").update(v).digest("hex");
+  const bundled = "console.log('offline');";
+  const fresh = "console.log('updated'); if(process.argv.includes('fail'))process.exitCode=27;";
+  const settings = '{"schema":1,"updates":"compatible","enabled":true,"custom":404}';
+  const source = readFileSync(new URL("../src/setup/bootstrap.cjs", import.meta.url), "utf8")
+    .replace("__CI_PACER_VERSION__", "1.0.0")
+    .replace("__CI_PACER_INTEGRITY__", sha(bundled));
+  const release = metadata("1.1.0", {}, { digest: `sha256:${sha(fresh)}`, size: fresh.length });
+  put("run.cjs", source);
+  put("runtime.gz", gzipSync(bundled));
+  put("config.json", settings);
+  put(
+    "mock.cjs",
+    `global.fetch=async url=>{
+    if (url.startsWith("https://api.github.com/"))return Response.json([${JSON.stringify(release)}]);
+    return new Response(process.env.INVALID ? "invalid" : ${JSON.stringify(fresh)});
+  };`,
+  );
+  const run = (args, extra = {}) =>
+    spawnSync(process.execPath, ["--require", "./mock.cjs", "run.cjs", ...args], {
+      cwd: dir,
+      windowsHide: true,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        CI_PACER_CACHE_DIR: join(dir, "updates"),
+        CI_PACER_OFFLINE: "0",
+        INVALID: "",
+        ...extra,
+      },
+    });
+  assert.equal(run(["--version"]).stdout.trim(), "updated");
+  const failure = run(["fail"]);
+  assert.equal(failure.status, 27);
+  assert.equal(failure.stdout.trim(), "updated");
+  assert.equal(run(["--version"], { CI_PACER_OFFLINE: "1" }).stdout.trim(), "offline");
+  assert.equal(run(["uninstall"]).stdout.trim(), "offline");
+  assert.equal(run(["status"]).stdout.trim(), "offline");
+  const bad = { INVALID: "1", CI_PACER_CACHE_DIR: join(dir, "bad") };
+  assert.equal(run(["--version"], bad).stdout.trim(), "offline");
+  assert.equal(JSON.parse(run(["check-update"], bad).stdout).status, "unavailable");
+  assert.equal(JSON.parse(run(["check-update"]).stdout).status, "available");
+  assert.equal(readFileSync(join(dir, "run.cjs"), "utf8"), source);
+  assert.equal(readFileSync(join(dir, "config.json"), "utf8"), settings);
+  put("config.json", settings.replace("compatible", "pinned"));
+  assert.equal(run(["--version"]).stdout.trim(), "offline");
+  for (const setting of [settings.replace("true", "false"), "{}", "null", "{bad"]) {
+    put("config.json", setting);
+    const result = run(["ci"]);
+    assert.equal(result.status, 0);
+    assert.equal(result.stdout, "");
+  }
+  put("config.json", settings);
+  put("runtime.gz", gzipSync("console.log('untrusted')"));
+  const rejected = run(["--version"], { CI_PACER_OFFLINE: "1" });
+  assert.equal(rejected.status, 1);
+  assert.equal(rejected.stdout, "");
 });

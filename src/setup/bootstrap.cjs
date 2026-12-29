@@ -186,17 +186,24 @@ async function main() {
     } catch {
       config = {};
     }
-    if (advisory && config.enabled === false) return;
+    const known =
+      config?.schema === 1 &&
+      typeof config.enabled === "boolean" &&
+      ["compatible", "pinned"].includes(config.updates);
+    if (advisory && (!known || !config.enabled)) return;
     const offline =
       process.env.CI_PACER_OFFLINE === "1" ||
-      config.schema !== 1 ||
+      !known ||
       config.updates !== "compatible" ||
       ["uninstall", "status"].includes(argv[0]);
-    const force = argv[0] === "check-update";
+    const probe = argv[0] === "check-update";
+    const force = probe || argv[0] === "upgrade";
     let update;
+    let unavailable = false;
     try {
       update = await select({ version: pinned, offline, force, dir: cacheRoot() });
     } catch {
+      unavailable = true;
       console.error("CI Pacer: update unavailable or invalid. Using verified offline copy.");
     }
     const fallback = () => {
@@ -204,13 +211,22 @@ async function main() {
       if (sha(bytes) !== checksum) throw Error("Offline copy checksum mismatch");
       return bytes;
     };
-    if (force) {
+    if (probe) {
       if (!update) fallback();
       console.log(
         JSON.stringify({
           installed: pinned,
           running: update?.version ?? pinned,
           updates: offline ? "pinned" : "compatible",
+          status: !known
+            ? "invalid-config"
+            : offline
+              ? "offline"
+              : unavailable
+                ? "unavailable"
+                : update
+                  ? "available"
+                  : "current",
         }),
       );
       return;

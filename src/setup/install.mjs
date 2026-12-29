@@ -23,6 +23,10 @@ const statePath = ".cipacer/install.lock";
 const settings = ".cipacer/config.json";
 const loader = ".cipacer/run.cjs";
 const bundle = ".cipacer/runtime.gz";
+const exceptionFile = ".cipacer/.gitignore";
+const exceptionRules =
+  "# Include only CI Pacer's generated files when e.g. *.gz is ignored.\n!.gitignore\n!install.lock\n!run.cjs\n!runtime.gz\n";
+const generated = [loader, bundle, statePath];
 const pr = ".github/workflows/pr.yml",
   tools = "tools/ci.ts";
 const version = pkg.version;
@@ -107,7 +111,7 @@ function load(root, files) {
 function ignored(root, paths) {
   if (!existsSync(join(root, ".git")) || !paths.length) return [];
   try {
-    return execFileSync("git", ["check-ignore", "--stdin", "-z"], {
+    return execFileSync("git", ["-c", "core.fsmonitor=false", "check-ignore", "--stdin", "-z"], {
       input: `${paths.join("\0")}\0`,
       cwd: root,
       encoding: "utf8",
@@ -122,6 +126,27 @@ function ignored(root, paths) {
   }
 }
 
+// A setup action may fail if its lockfile exists locally but will not be in
+// a fresh CI checkout. When the index is unavailable, skip adding caches.
+function cacheInputs(root, files) {
+  if (!files.length || !existsSync(join(root, ".git"))) return files;
+  try {
+    const indexed = execFileSync(
+      "git",
+      ["-c", "core.fsmonitor=false", "ls-files", "--cached", "-z", "--", ...files],
+      {
+        cwd: root,
+        encoding: "utf8",
+        windowsHide: true,
+        stdio: ["ignore", "pipe", "ignore"],
+      },
+    ).split("\0");
+    return files.filter((file) => indexed.includes(file));
+  } catch {
+    return [];
+  }
+}
+
 export function installProject(command, options = {}, getRuntime = runtime) {
   const root = rootDir(options.dir);
   const found = inspect(root);
@@ -133,13 +158,17 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   const pending = [];
   const dryRun = !!options["dry-run"];
   if (command === "status") {
+    const raw = state && getSettings(root);
+    const config = raw && JSON.parse(raw.replace(/^\uFEFF/u, ""));
     return {
       ...found,
       installed: state?.version ?? null,
       engine: version,
       targets: state?.targets ?? [],
       companion: !!state?.companion,
-      config: state && getSettings(root) ? "present" : "not installed",
+      config: raw ? "present" : "not installed",
+      enabled: config?.enabled,
+      updates: config?.updates,
     };
   }
   if (command === "uninstall") {
@@ -153,6 +182,11 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     const config = read(root, settings);
     if (config && textHash(config) === state.config) pending.push(edit(settings, config, null));
     else if (config) warnings.push("Kept user settings in .cipacer/config.json");
+    if (state.ignore === sum(exceptionRules)) {
+      const rules = read(root, exceptionFile);
+      if (rules && textHash(rules) === state.ignore) pending.push(edit(exceptionFile, rules, null));
+      else if (rules) warnings.push("Kept modified .cipacer/.gitignore");
+    }
     for (const file of [loader, bundle]) pending.push(edit(file, read(root, file), null));
     pending.push(edit(statePath, prev.raw, null));
     const changes = commitFiles(root, pending, { dryRun });
@@ -231,13 +265,17 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       attach(tools, app.ts, app.change.ts);
     }
   }
+  const locks = cacheInputs(root, found.locks);
   for (const item of found.ci) {
     if (tracked.has(item.file)) continue;
     if (item.kind !== "yaml") continue;
     if (item.provider === "github" && (!item.eligible || observe)) continue;
     try {
       const source = textFile(root, item.file);
-      const changes = integrate(document(source).input, item.provider, found.locks);
+      const changes = integrate(document(source).input, item.provider, locks, {
+        observe,
+        partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
+      });
       attach(item.file, source, changes);
     } catch {
       warnings.push(`Skipped unsupported syntax in ${item.file}`);
@@ -252,7 +290,6 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     next.runner = state.runner;
     next.fallback = state.fallback;
   }
-  pending.push(edit(statePath, prev?.raw ?? null, formatted(next)));
   const skipped = found.ci.filter(
     (item) =>
       !tracked.has(item.file) && !(item.provider === "github" && item.eligible && next.companion),
@@ -263,17 +300,33 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     );
   if (!found.ci.length)
     warnings.push("No known workflow found. Installed the portable runner only.");
-  const ignoredFiles = ignored(root, [
+  const checkPaths = [
     loader,
     bundle,
     settings,
     statePath,
     ...(next.companion ? [companionPath] : []),
-  ]);
+  ];
+  let ignoredFiles = ignored(root, checkPaths);
+  if (state?.ignore === sum(exceptionRules)) next.ignore = state.ignore;
+  let addedRules = false;
+  if (
+    ignoredFiles?.some((path) => generated.includes(path)) &&
+    !next.ignore &&
+    ignored(root, [".cipacer/"])?.length === 0 &&
+    read(root, exceptionFile) === null
+  ) {
+    next.ignore = sum(exceptionRules);
+    pending.push(edit(exceptionFile, null, exceptionRules));
+    addedRules = true;
+    if (dryRun) ignoredFiles = ignoredFiles.filter((path) => !generated.includes(path));
+  }
+  pending.push(edit(statePath, prev?.raw ?? null, formatted(next)));
+  const changes = commitFiles(root, pending, { dryRun });
+  if (!dryRun && addedRules) ignoredFiles = ignored(root, [...checkPaths, exceptionFile]);
   if (ignoredFiles === null) warnings.push("Unable to check Git ignore rules");
   if (ignoredFiles?.length)
     warnings.push(`Ignored by Git. Include in your commit: ${ignoredFiles.join(", ")}`);
-  const changes = commitFiles(root, pending, { dryRun });
   return {
     ...found,
     version,
