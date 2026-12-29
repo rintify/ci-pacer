@@ -1,7 +1,7 @@
 # CI Pacer が導入する実行ツール
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
 ```
 
 プロジェクトに高速化用パッケージを追加する作業は不要です。Node.js 22.14以降と npm がある環境で実行します。`setup` が CI 定義とマニフェストを読み、使うツールを選んで取得します。実際のジョブが別のマシンで始まるときも必要なツールを取得します。アプリ自体の開発環境や依存関係は従来の手順で準備します。
@@ -64,3 +64,9 @@ Nx には [専用の npm ロックファイル](../src/engines/nx-lock.json) を
 - キャッシュは `CI_PACER_CACHE_DIR`、`RUNNER_TEMP`、`LOCALAPPDATA`、`XDG_CACHE_HOME`、ユーザーの `.cache` の順に選んだ場所の `ci-pacer/tools-v1` に作ります。リポジトリ外を指定してください。`CI_PACER_OFFLINE=1` なら取得済みのものだけを使用します。キャッシュは複数のプロジェクトで共用するため、解除後にも残ります。
 - ツールのバージョンは [CI Pacer の互換リリース](install.md) と一緒に更新されます。更新に合わせて利用側の設定を書き換える必要はありません。`setup` の再実行では管理ファイルと未導入の連携を更新できます。
 - [実行確認スクリプト](../scripts/engine-check.mjs) は空のキャッシュからダウンロードし、2パッケージの実行、再利用と入力変更、pytest の失敗伝播、オフライン時の退避、依存タスクの順序、解除後の原状復帰を検査します。
+
+## Python 専用の CI イメージ
+
+`setup` は対象の pytest コマンドに対して `.cipacer/py-run.py` も生成します。Node.js がない実行環境でも Python 3.9 以上と pytest 7 以上があれば、同じバージョン・ハッシュの pytest-xdist と execnet を使えます。通常のインストール環境や依存ファイルを書き換えません。テスト開始前に取得できなかった場合や、オフラインで検証済みキャッシュがない場合は元のコマンドを実行します。開始したテストが失敗しても再試行しません。設定に追加された `addopts` もその都度確認します。
+
+この Python 用の補助スクリプト自体は次回の `setup` で更新されます。Node.js のない経路では CLI による時間の学習は行いません。`node scripts/python-check.mjs --docker` は実際に生成された GitLab の行を Node.js のないイメージで実行し、各テストの実行回数・終了コード・キャッシュ破損時の動作を確認します。

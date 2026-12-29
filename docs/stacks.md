@@ -1,7 +1,7 @@
 # GitHub Actions に必要なツールを入れる
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
 ```
 
 リポジトリのルートで実行します。最初のコマンドには Node.js 22.14 以上と npm が必要です。導入先に以下のツールを用意しておく必要はありません。CI Pacer はリポジトリ外に取得する [実行エンジン](engines.md) と、GitHub のランナー上で動く Action を別々に管理します。追加する Action は `actions` に、実行エンジンは `engines` に出力します。ローカルだけにツールを入れても一時ランナーからは見えないため、ランナー上の準備も生成します。
@@ -19,28 +19,31 @@ jobs:
       - run: cargo test --locked
 ```
 
-| 対象        | 識別に使うファイルの例                                                       | 自動で準備するもの                    |
-| ----------- | ---------------------------------------------------------------------------- | ------------------------------------- |
-| Go          | go.mod、go.sum                                                               | setup-go と依存・ビルドキャッシュ     |
-| Rust        | Cargo.toml、Cargo.lock                                                       | rust-cache                            |
-| Python / uv | pyproject.toml、uv.lock                                                      | setup-uv とロックに対応するキャッシュ |
-| pnpm        | packageManager の固定版、pnpm-lock.yaml                                      | action-setup とストアキャッシュ       |
-| Bun         | packageManager の固定版、bun.lock または bun.lockb                           | setup-bun                             |
-| Maven       | pom.xml、.java-version                                                       | setup-java と Maven キャッシュ        |
-| Gradle      | ラッパー、設定ファイル、build.gradle または build.gradle.kts                 | setup-gradle                          |
-| Ruby        | .ruby-version、Gemfile とロック                                              | setup-ruby と bundler-cache           |
-| .NET        | global.json、packages.lock.json、ルートのプロジェクトまたはソリューション1件 | setup-dotnet と NuGet キャッシュ      |
-| Deno        | .deno-version、deno.json、deno.lock                                          | setup-deno とキャッシュ               |
-| Dart        | pubspec.yaml、pubspec.lock、Flutter 依存なし                                 | setup-dart とキャッシュ               |
-| PHP         | .php-version、composer.json、composer.lock                                   | setup-php と Composer 2               |
-| Elixir      | mix.exs、mix.lock、Erlang と Elixir を指定した .tool-versions                | setup-beam                            |
-| mise        | mise.toml、.mise.toml、.tool-versions のいずれか                             | mise-action とキャッシュ              |
+| 対象        | 識別に使うファイルの例                                                       | 自動で準備するもの                                                            |
+| ----------- | ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------- |
+| npm         | package.json と package-lock.json または npm-shrinkwrap.json                 | [actions/cache](https://github.com/actions/cache) で npm の `_cacache` を保存 |
+| pip         | requirements.txt                                                             | actions/cache で pip のダウンロードを保存                                     |
+| CMake       | テストのある CMakeLists.txt、設定とビルドが同じ出力先                        | sccache と設定・ビルドに限定した環境変数                                      |
+| Go          | go.mod、go.sum                                                               | setup-go と依存・ビルドキャッシュ                                             |
+| Rust        | Cargo.toml、Cargo.lock                                                       | rust-cache                                                                    |
+| Python / uv | pyproject.toml、uv.lock                                                      | setup-uv とロックに対応するキャッシュ                                         |
+| pnpm        | packageManager の固定版、pnpm-lock.yaml                                      | action-setup とストアキャッシュ                                               |
+| Bun         | packageManager の固定版、bun.lock または bun.lockb                           | setup-bun                                                                     |
+| Maven       | pom.xml、.java-version                                                       | setup-java と Maven キャッシュ                                                |
+| Gradle      | ラッパー、設定ファイル、build.gradle または build.gradle.kts                 | setup-gradle                                                                  |
+| Ruby        | .ruby-version、Gemfile とロック                                              | setup-ruby と bundler-cache                                                   |
+| .NET        | global.json、packages.lock.json、ルートのプロジェクトまたはソリューション1件 | setup-dotnet と NuGet キャッシュ                                              |
+| Deno        | .deno-version、deno.json、deno.lock                                          | setup-deno とキャッシュ                                                       |
+| Dart        | pubspec.yaml、pubspec.lock、Flutter 依存なし                                 | setup-dart とキャッシュ                                                       |
+| PHP         | .php-version、composer.json、composer.lock                                   | setup-php と Composer 2                                                       |
+| Elixir      | mix.exs、mix.lock、Erlang と Elixir を指定した .tool-versions                | setup-beam                                                                    |
+| mise        | mise.toml、.mise.toml、.tool-versions のいずれか                             | mise-action とキャッシュ                                                      |
 
-すでにある setup-node、setup-python、setup-java、setup-dotnet には条件が合えばキャッシュ入力だけを追加します。専用の準備やキャッシュと衝突する場合は既存の設定を優先します。条件付きのステップ、マトリックス、シークレット、公開処理、作業ディレクトリの切り替えなどに制約があります。[コマンドの照合条件](../src/setup/tool-steps.mjs) と [キャッシュの条件](../src/setup/hooks.mjs) を確認できます。すべてのジョブが変更対象になるわけではありません。
+npm・pip は既存のセットアップがない単純なインストール行の直前に、ロックまたは依存ファイルのハッシュで区別したキャッシュを追加します。インストールそのものは毎回実行します。すでにある setup-node、setup-python、setup-java、setup-dotnet には条件が合えばキャッシュ入力だけを追加します。専用の準備やキャッシュと衝突する場合は既存の設定を優先します。条件付きのステップ、マトリックス、シークレット、公開処理、作業ディレクトリの切り替えなどに制約があります。[コマンドの照合条件](../src/setup/tool-steps.mjs) と [キャッシュの条件](../src/setup/hooks.mjs) を確認できます。すべてのジョブが変更対象になるわけではありません。
 
 ## 既存 CI がない場合
 
-GitHub の origin と検査内容が分かる単一構成に `.github/workflows/ci-pacer.yml` を生成します。読み取り権限で実行し、PR の更新時は古い同一 PR の実行をキャンセルします。
+検査が1つだけの Rust・Maven・Gradle・Swift などでは、タスク管理ツールの追加取得を省いて直接実行します。GitHub の origin と検査内容が分かる単一構成に `.github/workflows/ci-pacer.yml` を生成します。読み取り権限で実行し、PR の更新時は古い同一 PR の実行をキャンセルします。
 
 - 上表の構成では、依存関係の復元と実行コマンドを生成します。例として uv は pytest のロック、Gradle は Java バージョン、mise は TOML の `[tasks.ci]` を確認します。Go の go.sum がない場合はキャッシュを切り、Rust の Cargo.lock がない場合は rust-cache を追加しません。
 - npm ワークスペース、Yarn、requirements.txt の pytest、PHP の Composer、CMake と CTest、macOS 上の Swift Package にも[専用の判定](../src/setup/presets.mjs)があります。CMake では [sccache](https://github.com/mozilla/sccache) にコンパイル結果の再利用を任せ、CTest を最大2並列で実行します。
@@ -54,4 +57,4 @@ GitHub の origin と検査内容が分かる単一構成に `.github/workflows/
 
 ## 検証方法
 
-[検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。
+[検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。新規16構成と既存ジョブ3構成に対して、GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。

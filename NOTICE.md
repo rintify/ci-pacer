@@ -27,6 +27,7 @@ JUnit XMLの読込には [sax 2.0.1](https://github.com/isaacs/sax-js) を使い
 
 参照先は [配布時に固定したコミット](src/setup/actions-v1.json) です。該当する構成を検出した場合に GitHub Actions がその Action を取得します。実装は配布ファイルに同梱していません。
 
+- [actions/cache v6.1.0](https://github.com/actions/cache/tree/55cc8345863c7cc4c66a329aec7e433d2d1c52a9)
 - [actions/setup-go v7.1.0](https://github.com/actions/setup-go/tree/d8cbb8045d7f43706b9177cceb36c1f91a6644d5)
 - [actions/setup-python v7.1.0](https://github.com/actions/setup-python/tree/6d4fd22b20465ccc0f7354476588e8df7c9ca0e0)
 - [actions/setup-java v6.3.0](https://github.com/actions/setup-java/tree/d1374f8ac74474200d16ef8ecee22c7ae7a51880)
@@ -43,3 +44,5 @@ JUnit XMLの読込には [sax 2.0.1](https://github.com/isaacs/sax-js) を使い
 - [dart-lang/setup-dart v1.9.0](https://github.com/dart-lang/setup-dart/tree/cee4e449d4fea02e63936d7de06aebedcd436e91)
 - [erlef/setup-beam v1.24.1](https://github.com/erlef/setup-beam/tree/54075bcc5e249e4758d363f27d099f55d843f124)
 - [shivammathur/setup-php 2.41.0](https://github.com/shivammathur/setup-php/tree/c91f2a269170e088f7ac26baf75b2ed61772ce8a)
+
+Python 配布版は、必要な場合に [Node.js 公式アーカイブ](https://nodejs.org/dist/v24.24.0/) から Node.js と npm を一時展開します。[Node.js のライセンス](https://github.com/nodejs/node/blob/v24.24.0/LICENSE) は配布元で確認できます。これらのバイナリやソースは CI Pacer に同梱していません。

@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import { build } from "esbuild";
+import { portableGzip } from "../src/compress.mjs";
 
 const sax = JSON.parse(readFileSync("node_modules/sax/package.json", "utf8"));
 const yamlLicense = readFileSync("node_modules/yaml/LICENSE", "utf8")
@@ -45,3 +46,12 @@ await build({
 const sum = createHash("sha256").update(readFileSync(outfile)).digest("hex");
 writeFileSync(`${outfile}.sha256`, `${sum}  ci-pacer.mjs\n`);
 console.log(sum, outfile);
+const python = "dist/ci-pacer.py";
+const launcher = readFileSync("src/setup/launcher.py", "utf8")
+  .replaceAll("\r\n", "\n")
+  .replace("__PACER_DIGEST__", sum)
+  .replace("__PACER_ARCHIVE__", portableGzip(readFileSync(outfile)).toString("base64"));
+writeFileSync(python, launcher);
+const pythonSum = createHash("sha256").update(launcher).digest("hex");
+writeFileSync(`${python}.sha256`, `${pythonSum}  ci-pacer.py\n`);
+console.log(pythonSum, python);

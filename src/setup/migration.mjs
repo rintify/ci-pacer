@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
-import { gunzipSync, gzipSync } from "node:zlib";
+import { gunzipSync } from "node:zlib";
 import { check } from "../balance.mjs";
+import { portableGzip } from "../compress.mjs";
 import { edit, normalized, read, sum, textFile } from "./files.mjs";
 import { detach } from "./hooks.mjs";
 
@@ -519,7 +520,10 @@ export function migrate(root, pending, hooks) {
     pending.push(edit(path, null, content));
   }
   pending.push(edit(enginePath, null, policy));
-  return { digest: sum(policy), rollback: gzipSync(JSON.stringify(archived)).toString("base64") };
+  return {
+    digest: sum(policy),
+    rollback: portableGzip(JSON.stringify(archived)).toString("base64"),
+  };
 }
 
 export function checkMigration(root, state, pending, hooks) {

@@ -2,13 +2,19 @@
 
 ## 1コマンドで導入
 
-Node.js 22.14以降とnpmがある環境で、対象リポジトリのルートから実行します。GitHubへのログイン、npmへのログイン、グローバルインストールは不要です。
+対象リポジトリのルートで、普段使っているツールから起動します。Node.js 22.14 以上と npm がある場合は次のコマンドを使えます。GitHubへのログイン、npmへのログイン、グローバルインストールは不要です。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
 ```
 
-URLの `v1.7.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
+Node.js がない環境では [uv](https://docs.astral.sh/uv/) で同じ CLI を起動できます。Python だけで導入する方法も [導入手順](docs/install.md) にあります。
+
+```sh
+uv run --no-project https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py setup
+```
+
+URLの `v1.8.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
 
 `setup` は検査に合わせて **Nx、Turborepo、moon、pytest-xdist と execnet** をリポジトリ外へ自動導入します。実行するマシンでも不足分を取得します。適用したコマンドは `accelerated`、選んだツールと取得状況は `engines` に表示します。[対応条件と自動実行の例](docs/engines.md)を確認できます。
 
@@ -26,7 +32,7 @@ GitHub Actions では、依存ファイルと実際のコマンドから必要�
 
 ## できること
 
-CIのテストを、過去の所要時間から並列ジョブへ配分するCLIとGitHub Actionです。テストファイルや検査IDを受け取り、Python・Rust・Java・Node.jsなどの既存コマンドに引数として渡します。開発言語にかかわらず、実行側にNode.js 22.14以降が必要です。
+CIのテストを、過去の所要時間から並列ジョブへ配分するCLIとGitHub Actionです。テストファイルや検査IDを受け取り、Python・Rust・Java・Node.jsなどの既存コマンドに引数として渡します。CLI 本体は Node.js 22.14 以上で実行します。Python 配布版は必要な場合にランタイムも取得します。既存 CI の pytest は Node.js のないイメージにも対応します。
 
 **既定では検査を減らしません。** 分割前の一覧と全担当の和を照合し、新規・重複・欠落・空の担当を確認します。失敗したコマンドの終了コードも引き継ぎます。変更の影響を受ける検査だけを実行する機能は明示的に有効化します。
 

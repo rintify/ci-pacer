@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { gzipSync } from "node:zlib";
 import pkg from "../../package.json" with { type: "json" };
 import { check } from "../balance.mjs";
+import { portableGzip } from "../compress.mjs";
 import { analyzeLine, projectInfo } from "../engines/catalog.mjs";
 import { observationKey } from "../engines/feedback.mjs";
 import { requirements, versions } from "../engines/provision.mjs";
@@ -78,7 +78,7 @@ export function runtime() {
     runner: normalized(template)
       .replace("__CI_PACER_VERSION__", version)
       .replace("__CI_PACER_INTEGRITY__", sum(bytes)),
-    compressed: gzipSync(bytes, { level: 9 }),
+    compressed: portableGzip(bytes),
   };
 }
 

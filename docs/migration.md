@@ -3,7 +3,7 @@
 [CASruDiscordArchive 8349e59](https://github.com/CASru-IT/CASruDiscordArchive/tree/8349e59fcbafa92580d5db5a8386c5699778ff30)で確認した13ファイルを対象にする。対象リポジトリのルートで実行する。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
 ```
 
 通常の `setup` は検証済みの13個の TypeScript ファイルと `.dockerignore` をハッシュで照合し、全て一致した場合に一括移行する。移行前の内容は管理記録に保管し、解除時に復元する。1ファイルでも未知の版であれば一括移行は行わず、対応可能な接続だけを行う。初回に `--keep-policy` を付ければ、この自動移行を見送れる。`--migrate` は対象ソースのハッシュを照合し、未知の版や編集済みの管理ファイルがあれば書き込み前に停止する。末尾に `--dry-run` を付けて変更対象を確認できる。Gitに含めるのは `.cipacer/`、変更されたワークフロー、Dockerの検査ステージで読み込む8個のTypeScriptファイルだけを許可する `.dockerignore` の追記、以下の13ファイル。元の呼び出し口は必要なので削除しない。

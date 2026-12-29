@@ -3,12 +3,30 @@
 **Node.js 22.14以降とnpm** がある環境で、導入先のルートから実行します。[npx](https://docs.npmjs.com/cli/v11/commands/npx/) が公開リリースのパッケージを起動します。プロジェクトの `package.json`、依存ロック、Gitの設定を変更せず、グローバルインストールや個人トークンも必要ありません。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.7.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
 ```
+
+### Node.js や npm のない PC から導入する
+
+Python 3.9 以上を使える環境では、[Python 配布版](https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py) も選べます。次のいずれかを実行します。
+
+```sh
+uv run --no-project https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py setup
+```
+
+```sh
+curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py | python3 -I - setup
+```
+
+取得したファイルを先に確認したい場合や Windows では、配布版を保存して `python -I ci-pacer.py setup` と実行できます。引数を `status` や `uninstall` に変えると Node.js のない環境でも状態確認・解除ができます。
+
+Python 配布版には同じ CLI を圧縮して同梱しています。利用可能な Node.js を検出できない場合は Windows、macOS、Linux（glibc）の x64・arm64 用に [Node.js 24.24.0 の公式配布物](https://nodejs.org/dist/v24.24.0/) を取得します。署名済み一覧から固定した SHA-256 で毎回照合し、Node.js と npm を一時領域に展開します。グローバル設定やリポジトリの依存は変更しません。アーカイブを `CI_PACER_CACHE_DIR` またはユーザーのキャッシュ領域に保存します。オフラインでの初回実行には対応する Node.js または取得済みアーカイブが必要です。Python 版の起動に必要なダウンロードは CLI のプレビューより前に発生します。
+
+### 反映と更新
 
 `setup --dry-run` は通信やアプリコードの実行をせず、変更候補を表示します。実際の導入時には取得できた履歴に基づいて短いコマンドを変更対象から外すため、プレビューより変更が少なくなる場合があります。
 
-`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.7.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
+`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.8.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
 
 返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。再実行しても同じ処理を二重に挿入しません。
 
@@ -50,7 +68,7 @@ GitHub の origin を確認でき、既存 CI がなく、検査と依存ファ�
 
 GitHubでは既定ブランチへの反映後に `CI Pacer insights` が起動します。成功した最大8回分を調べ、依存関係が読めれば合否を決めるジョブの短縮余地を、判定できなければ時間のかかったジョブを表示します。タグ発行専用のワークフローは対象外です。
 
-GitLabでは単独のジョブに既存の後処理や継承設定がなければ [after_script](https://docs.gitlab.com/ci/yaml/#after_script) でテスト後に診断します。`npm ci --cache .npm` を既に使っていて[キャッシュ](https://docs.gitlab.com/ci/caching/examples/)が未設定のときは、条件が合えば `.npm/_cacache/` を `package-lock.json` に応じて保存します。ほかにもGitLab・Buildkite・Travisの1行コマンドや、短い配列、Azureのステージ内のジョブ、Bitbucketのブランチ・PR向けジョブなどを認識します。解析した構造が意図した追加以外で変化するときは書き込みません。
+GitLabでは単独のジョブに既存の後処理や継承設定がなければ [after_script](https://docs.gitlab.com/ci/yaml/#after_script) でテスト後に診断します。`npm ci --cache .npm` を既に使っていて[キャッシュ](https://docs.gitlab.com/ci/caching/examples/)が未設定のときは、条件が合えば `.npm/_cacache/` を `package-lock.json` に応じて保存します。通常の `setup` では、追跡済みの依存定義に合う `npm ci` と `pip install -r requirements.txt` も認識します。キャッシュや変数の競合、外部設定の継承がない単純なジョブに、ダウンロード先と依存ファイル別のキャッシュキーを追加します。テスト結果や node_modules は共有しません。ほかにもGitLab・Buildkite・Travisの1行コマンドや、短い配列、Azureのステージ内のジョブ、Bitbucketのブランチ・PR向けジョブなどを認識します。解析した構造が意図した追加以外で変化するときは書き込みません。
 
 `node .cipacer/run.cjs ci` はGitHubの専用ジョブ以外でも使えます。実行時に `junit.xml`、`reports/junit.xml`、`test-results/junit.xml`、Maven・Gradleのレポートなどがあれば、ファイルまたはクラス単位で最大4台に配分する場合の最長時間を試算します。準備時間やテスト間の依存を含まない推計です。未実行や失敗を含むデータからは推計しません。結果にテスト名は含めません。診断がテストの前に動くCIでは、既に存在するレポートだけを使います。
 
