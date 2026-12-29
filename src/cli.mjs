@@ -8,9 +8,11 @@ import { balance, check, learn, verify } from "./balance.mjs";
 import { compare } from "./compare.mjs";
 import { executeLane } from "./execute.mjs";
 import { api, recent } from "./github.mjs";
+import { guardedPlan } from "./guard.mjs";
 import { matrixJob, train } from "./history.mjs";
 import { changes, impact, shadow } from "./impact.mjs";
 import { parseList } from "./playwright.mjs";
+import { focused, prioritize } from "./priority.mjs";
 import { profile } from "./profile.mjs";
 import { tracedImpact } from "./trace.mjs";
 
@@ -19,6 +21,9 @@ const help = [
   "profile [--path .] [--interval-ms 2000] [--out report.json] -- command ...",
   "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
   "Plan option: --solo ID reserves a dedicated worker for one item (repeatable).",
+  "plan --baseline existing.json [--min-gain-percent 10] retains a complete split unless worth changing.",
+  "plan --shards N --slack-percent 5 uses fewer runners if within 5% of the predicted maximum-capacity time.",
+  "plan/local --focus path (repeatable): run previous failures, changed traces or selected IDs first, keeping all checks.",
   "compare --repo owner/repo --before runID --after runID [--job validate] [--suite ui-1/3 ...] (Playwright list)",
   "Self-tuning: plan --auto ci.yml --job test [--repo owner/repo] [--branch main] reads run --each --emit or learn --emit logs.",
   "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name] [--branch main] [--limit 10]",
@@ -38,7 +43,12 @@ const commands = {
   analyze: ["repo", "workflow", "event", "limit", "gate", "branch"],
   plan: [
     ...common,
+    "focus",
+    "key",
     "shards",
+    "baseline",
+    "min-gain-percent",
+    "slack-percent",
     "solo",
     "times",
     "target-ms",
@@ -50,7 +60,7 @@ const commands = {
     "branch",
   ],
   verify: [...common, "plan"],
-  local: [...common, "jobs", "record", "trace", "map", "emit"],
+  local: [...common, "jobs", "record", "trace", "map", "emit", "focus", "key"],
   run: [...common, "jobs", "plan", "lane", "each", "playwright", "record", "trace", "map", "emit"],
   learn: ["times", "log", "junit", "key", "emit"],
   history: ["repo", "group", "workflow", "branch", "limit", "job"],
@@ -67,7 +77,7 @@ function parse(argv) {
         type: ["github", "each", "playwright", "enforce", "emit"].includes(k)
           ? "boolean"
           : "string",
-        multiple: ["glob", "times", "junit", "log", "map", "solo", "suite"].includes(k),
+        multiple: ["glob", "times", "junit", "log", "map", "solo", "suite", "focus"].includes(k),
       },
     ]),
   );
@@ -133,6 +143,25 @@ function github(plan) {
     "Plan too large for an environment variable. Transfer a file instead.",
   );
   appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${JSON.stringify(matrix)}\nplan=${encoded}\n`);
+  if (process.env.GITHUB_STEP_SUMMARY) {
+    const seconds = (ms) => (ms == null || plan.unknown.length ? "—" : (ms / 1000).toFixed(1));
+    const count = plan.lanes.reduce((n, l) => n + l.items.length, 0);
+    const notes = [
+      "### CI Pacer",
+      `${count} checks · ${plan.lanes.length} lanes · ${count - plan.unknown.length} measured. All checks assigned once.`,
+      "",
+      "| Lane | Checks | Estimated seconds |",
+      "| ---: | ---: | ---: |",
+      ...plan.lanes.map((l, i) => `| ${i + 1} | ${l.items.length} | ${seconds(l.ms)} |`),
+    ];
+    if (plan.decision) notes.push("", `Baseline: ${plan.decision.reason}.`);
+    if (plan.capacity)
+      notes.push(
+        "",
+        `Estimated startup time saved across runners: ${seconds(plan.capacity.savedStartupMs)} s.`,
+      );
+    appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${notes.join("\n")}\n`);
+  }
 }
 async function run(o, plan, command) {
   const { result, costs, trace } = await executeLane(o, plan, command);
@@ -140,6 +169,42 @@ async function run(o, plan, command) {
   if (o.record) save(o.record, costs);
   if (o.emit) emit(costs);
   return result;
+}
+
+async function ordered(plan, o, failed = []) {
+  const focus = [];
+  for (const path of o.focus ?? []) {
+    const text = read(path).trim();
+    if (text.startsWith("<")) {
+      const { junit } = await import("./junit.mjs");
+      for (const id of junit(text, o.key).failed) focus.push(id);
+    } else {
+      for (const id of focused(JSON.parse(text))) focus.push(id);
+    }
+  }
+  return prioritize(plan, { failed, focus });
+}
+
+async function local(ids, o, command) {
+  const history = o.record && existsSync(o.record) ? json(o.record) : {};
+  const last = o.record && `${o.record}.failed.json`;
+  const previous = last && existsSync(last) ? json(last) : { version: 1, failed: [] };
+  check(previous?.version === 1 && Array.isArray(previous.failed), "Invalid local failure record");
+  const plan = await ordered(balance(ids, history), o, previous.failed);
+  try {
+    const result = await run({ ...o, each: true, lane: 1 }, plan, command);
+    if (previous.failed.length) save(last, { version: 1, failed: [] });
+    return result;
+  } catch (error) {
+    if (last && error.failed?.length) {
+      try {
+        save(last, { version: 1, failed: error.failed.sort() });
+      } catch {
+        console.error("CI Pacer: could not record failed IDs");
+      }
+    }
+    throw error;
+  }
 }
 
 export async function main(argv) {
@@ -216,8 +281,7 @@ export async function main(argv) {
   } else {
     const ids = inventory(o);
     if (cmd === "local") {
-      const history = o.record && existsSync(o.record) ? json(o.record) : {};
-      result = await run({ ...o, each: true, lane: 1 }, balance(ids, history), command);
+      result = await local(ids, o, command);
     } else if (cmd === "plan") {
       const samples = (o.times ?? []).map(json);
       if (o.auto) {
@@ -225,12 +289,28 @@ export async function main(argv) {
         console.error(`CI Pacer: restored ${Object.keys(weights).length} of ${ids.length} weights`);
         samples.push(weights);
       }
-      result = balance(ids, learn(samples), {
-        shards: Number(o.shards),
-        solo: o.solo,
-        startupMs: Number(o["startup-ms"] ?? 0),
-        targetMs: o["target-ms"] === undefined ? undefined : Number(o["target-ms"]),
-      });
+      const options = { solo: o.solo, startupMs: Number(o["startup-ms"] ?? 0) };
+      const times = learn(samples);
+      if (o.baseline) {
+        check(
+          o["target-ms"] === undefined && o["slack-percent"] === undefined,
+          "A baseline fixes the number of lanes",
+        );
+        result = guardedPlan(ids, json(o.baseline), times, {
+          ...options,
+          shards: o.shards === undefined ? undefined : Number(o.shards),
+          minGain: Number(o["min-gain-percent"] ?? 10) / 100,
+        });
+      } else {
+        check(o["min-gain-percent"] === undefined, "--min-gain-percent requires --baseline");
+        result = balance(ids, times, {
+          ...options,
+          shards: Number(o.shards),
+          slackPercent: o["slack-percent"] === undefined ? undefined : Number(o["slack-percent"]),
+          targetMs: o["target-ms"] === undefined ? undefined : Number(o["target-ms"]),
+        });
+      }
+      result = await ordered(result, o);
       if (o.github) github(result);
     } else {
       const plan = readPlan(o);

@@ -2,9 +2,28 @@ import { existsSync } from "node:fs";
 import { main } from "../src/cli.mjs";
 
 const args = ["plan", "--github"];
-for (const key of ["glob", "input", "shards", "startup-ms", "target-ms", "auto", "job", "branch"]) {
+for (const key of [
+  "glob",
+  "input",
+  "shards",
+  "startup-ms",
+  "target-ms",
+  "slack-percent",
+  "baseline",
+  "min-gain-percent",
+  "auto",
+  "job",
+  "branch",
+]) {
   const value = process.env[`INPUT_${key.toUpperCase()}`];
   if (value) args.push(`--${key}`, value);
+}
+for (const name of ["solo", "focus"]) {
+  for (const value of (process.env[`INPUT_${name.toUpperCase()}`] ?? "")
+    .split(/\r?\n/u)
+    .filter(Boolean)) {
+    args.push(`--${name}`, value);
+  }
 }
 for (const path of (process.env.INPUT_TIMES ?? "")
   .split(/\r?\n/u)

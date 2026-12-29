@@ -1,7 +1,30 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { partition, seed } from "../examples/casru/partition.mjs";
-import { propose } from "../src/guard.mjs";
+import { guardedPlan, propose } from "../src/guard.mjs";
+
+test("baseline adoption counts startup cost and never uses stale estimates", () => {
+  const ids = ["a", "b", "c", "d"];
+  const groups = [
+    ["a", "b"],
+    ["c", "d"],
+  ];
+  const times = { a: 90, b: 80, c: 10, d: 20 };
+  const result = guardedPlan(ids, groups, times);
+  assert.equal(result.peakMs, 100);
+  assert.equal(result.decision.previousPeakMs, 170);
+  const warm = guardedPlan(ids, groups, times, { startupMs: 1000 });
+  assert.equal(warm.decision.adopted, false);
+  assert.equal(warm.peakMs, 1170);
+  const cold = guardedPlan(ids, warm, {});
+  assert.equal(cold.peakMs, null);
+  assert.deepEqual(
+    cold.lanes.map((l) => l.items),
+    groups,
+  );
+  assert.throws(() => guardedPlan(ids, groups, times, { shards: 4 }));
+  assert.throws(() => guardedPlan([...ids, "e"], groups, times));
+});
 
 test("retain original splits on uncertain inventory, parallelism drift or small gains", () => {
   const ids = ["a", "b", "c", "d"];

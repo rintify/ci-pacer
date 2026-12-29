@@ -36,37 +36,43 @@ export async function automatic(
     /^[\w.-]+\.ya?ml$/u.test(auto) && job && repo,
     "--auto requires a workflow filename, --job and a repository",
   );
-  const query = new URLSearchParams({ event: "push", branch, status: "success", per_page: "1" });
+  const query = new URLSearchParams({ event: "push", branch, status: "success", per_page: "3" });
+  const samples = [];
   try {
-    const get = request ?? api(repo, AbortSignal.timeout(8000));
+    const signal = AbortSignal.timeout(8000);
+    const get = request ?? api(repo, signal);
     const runs = JSON.parse(await get(`workflows/${auto}/runs?${query}`)).workflow_runs;
-    const r = runs[0];
-    if (
-      r?.event !== "push" ||
-      r.head_branch !== branch ||
-      r.conclusion !== "success" ||
-      !Number.isSafeInteger(r.id)
-    )
-      return {};
-    const { jobs } = JSON.parse(await get(`runs/${r.id}/jobs?per_page=100`));
-    const selected = jobs.filter(
-      (j) =>
-        j.conclusion === "success" &&
-        Number.isSafeInteger(j.id) &&
-        (j.name === job || j.name.startsWith(`${job} (`)),
-    );
-    if (!selected.length || selected.length > 16) return {};
-    const samples = [];
-    for (let i = 0; i < selected.length; i += 4) {
-      const group = selected.slice(i, i + 4);
-      const batch = await Promise.allSettled(
-        group.map(async (j) => decode(await get(`jobs/${j.id}/logs`), ids)),
+    let remaining = 16;
+    for (const r of runs.slice(0, 3)) {
+      if (signal.aborted || !remaining) break;
+      if (
+        r?.event !== "push" ||
+        r.head_branch !== branch ||
+        r.conclusion !== "success" ||
+        !Number.isSafeInteger(r.id)
+      )
+        continue;
+      const { jobs } = JSON.parse(await get(`runs/${r.id}/jobs?per_page=100`));
+      const selected = jobs.filter(
+        (j) =>
+          j.conclusion === "success" &&
+          Number.isSafeInteger(j.id) &&
+          (j.name === job || j.name.startsWith(`${job} (`)),
       );
-      for (const result of batch) if (result.status === "fulfilled") samples.push(result.value);
+      if (!selected.length || selected.length > remaining) continue;
+      remaining -= selected.length;
+      const round = [];
+      for (let i = 0; i < selected.length && !signal.aborted; i += 4) {
+        const group = selected.slice(i, i + 4);
+        const batch = await Promise.allSettled(
+          group.map(async (j) => decode(await get(`jobs/${j.id}/logs`), ids)),
+        );
+        for (const result of batch) if (result.status === "fulfilled") round.push(result.value);
+      }
+      if (round.length) samples.push(learn(round));
     }
-    return learn(samples);
   } catch {
-    // Remote data may only change weights, never the authoritative inventory.
-    return {};
+    // A timeout on older history must not throw away more recent measurements.
   }
+  return learn(samples);
 }

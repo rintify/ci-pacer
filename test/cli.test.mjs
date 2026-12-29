@@ -12,6 +12,7 @@ function sandbox(t) {
   const cwd = mkdtempSync(join(tmpdir(), "pacer-cli-"));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const env = { ...process.env, GITHUB_OUTPUT: join(cwd, "out") };
+  env.GITHUB_STEP_SUMMARY = join(cwd, "summary");
   delete env.CI_PACER_PLAN;
   const run = (...args) =>
     spawnSync(process.execPath, [bin, ...args], { env, cwd, encoding: "utf8" });
@@ -48,6 +49,8 @@ test("matrix transport, literal arguments, records and stale-plan detection", (t
     lanes: 2,
   });
   const [matrix, plan] = get("out").trim().split("\n");
+  assert.match(get("summary"), /4 checks .* 2 lanes .* 4 measured/);
+  assert.doesNotMatch(get("summary"), /echo oops/);
   env.CI_PACER_PLAN = plan.slice(5);
   assert.equal(JSON.parse(matrix.slice(7)).include.length, 2);
   const all = [];
@@ -94,6 +97,38 @@ test("invalid invocation cannot silently produce a successful check", (t) => {
   assert.equal(run("plan", ...args, "--shards", "1", "--shards", "2").status, 1);
   assert.equal(run("plan", ...args, "--shards", "1", "--out", "p").status, 0);
   assert.equal(run("run", ...args, "--plan", "p", "--lane", "1", "--", process.execPath).status, 1);
+});
+
+test("local retries the failed ID first, then runs all remaining items on recovery", (t) => {
+  const { run, put, get, good } = sandbox(t);
+  put("ids", ["a", "b", "c"]);
+  put("timing", { a: 1000, b: 10, c: 1 });
+  const args = ["local", "--input", "ids", "--record", "timing", "--", process.execPath, "-e"];
+  const record = "const id=process.argv[1];require('fs').appendFileSync('order',id);";
+  const fail = `${record}if(id==='c')process.exit(9)`;
+  assert.equal(run(...args, fail).status, 9);
+  assert.equal(get("order"), "abc");
+  assert.equal(run(...args, fail).status, 9);
+  assert.equal(get("order"), "abcc");
+  assert.deepEqual(JSON.parse(get("timing")), { a: 1000, b: 10, c: 1 });
+  good(...args, record);
+  assert.equal(get("order"), "abcccab");
+  assert.deepEqual(JSON.parse(get("timing.failed.json")).failed, []);
+});
+
+test("order within each lane by impacted or failed items while preserving all checks", (t) => {
+  const { cwd, good, put } = sandbox(t);
+  put("ids", ["a", "b", "c", "d", "e"]);
+  put("focus", { selected: ["b", "obsolete"] });
+  writeFileSync(
+    join(cwd, "cases.xml"),
+    '<testsuite><testcase file="d"><failure/></testcase></testsuite>',
+  );
+  const result = JSON.parse(
+    good("plan", "--input", "ids", "--shards", "1", "--focus", "focus", "--focus", "cases.xml"),
+  );
+  assert.deepEqual(result.lanes[0].items, ["b", "d", "a", "c", "e"]);
+  assert.equal(result.peakMs, 5000);
 });
 
 test("profile preserves failure and does not retain commands or their output", (t) => {

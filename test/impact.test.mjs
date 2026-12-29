@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { changes, impact, shadow } from "../src/impact.mjs";
+import { focused, priorityPaths } from "../src/priority.mjs";
 
 const config = {
   version: 1,
@@ -73,4 +74,20 @@ test("read both sides of a Git rename, reject dirty trees and invalid bases", (t
   assert.equal(changes("--help", cwd), null);
   writeFileSync(join(cwd, "untracked"), "");
   assert.equal(changes(sha, cwd), null);
+  writeFileSync(join(cwd, "b"), "local edit");
+  const head = git("rev-parse", "HEAD");
+  assert.deepEqual(priorityPaths(head, cwd), ["b", "untracked"]);
+  assert.deepEqual(priorityPaths("-c", cwd), []);
+  const trace = {
+    version: 1,
+    base: head,
+    items: [
+      { id: "fast", files: ["b"] },
+      { id: "cold", files: ["z"] },
+    ],
+  };
+  assert.deepEqual(
+    focused(trace, (base) => priorityPaths(base, cwd)),
+    ["fast"],
+  );
 });

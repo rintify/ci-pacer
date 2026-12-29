@@ -34,6 +34,25 @@ test("only known IDs receive weights from successful matching jobs on the select
     return log.replace("1200", "2000");
   };
   assert.deepEqual(await automatic(ids, opts, get), { "test 1": 1200 });
+  const history = async (path) => {
+    if (path.startsWith("workflows"))
+      return JSON.stringify({
+        workflow_runs: [1, 2, 3].map((id) => ({
+          id,
+          event: "push",
+          head_branch: "main",
+          conclusion: "success",
+        })),
+      });
+    const i = Number(path.split("/")[1]);
+    if (path.startsWith("runs/"))
+      return JSON.stringify({ jobs: [{ id: i, name: "test", conclusion: "success" }] });
+    return log.replace("1200", String([0, 1200, 99000, 1300][i]));
+  };
+  assert.deepEqual(await automatic(ids, opts, history), { "test 1": 1300 });
+  const interrupted = (path) =>
+    path.startsWith("runs/2") ? Promise.reject(Error("timeout")) : history(path);
+  assert.deepEqual(await automatic(ids, opts, interrupted), { "test 1": 1200 });
   assert.deepEqual(await automatic(ids, { ...opts, branch: "dev" }, get), {});
   assert.deepEqual(
     await automatic(ids, opts, async () => {

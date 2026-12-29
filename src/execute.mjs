@@ -74,11 +74,18 @@ export async function executeLane(o, plan, command) {
   try {
     let costs;
     if (o.each) {
+      const failed = [];
       const results = await queue(items, Number(o.jobs ?? 1), async (id) => {
-        const observation = trace
-          ? await traceOne(o.trace, id, execute)
-          : { ms: await execute([id]) };
-        return { id, ...observation };
+        try {
+          const observation = trace
+            ? await traceOne(o.trace, id, execute)
+            : { ms: await execute([id]) };
+          return { id, ...observation };
+        } catch (error) {
+          if (error.exitCode && !stopped) failed.push(id);
+          error.failed = failed;
+          throw error;
+        }
       });
       costs = Object.fromEntries(results.map((r) => [r.id, r.ms]));
       if (trace) {

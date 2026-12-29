@@ -105,12 +105,36 @@ function schedule(sorted, cost, size, startupMs) {
 export function balance(
   ids,
   history = {},
-  { shards = 1, startupMs = 0, targetMs, solo = [] } = {},
+  { shards = 1, startupMs = 0, targetMs, solo = [], slackPercent } = {},
 ) {
   inventory(ids);
   check(Number.isInteger(shards) && shards >= 1 && shards <= 256, "Expected 1..256 shards");
   ms(startupMs);
-  if (targetMs !== undefined) ms(targetMs);
+  check(Number.isInteger(startupMs), "Expected an integer startup time");
+  if (targetMs !== undefined)
+    check(Number.isSafeInteger(targetMs) && targetMs > 0, "Invalid target time");
+  if (slackPercent !== undefined) {
+    check(
+      Number.isFinite(slackPercent) &&
+        slackPercent >= 0 &&
+        slackPercent <= 100 &&
+        targetMs === undefined,
+      "Choose either a target or a slack percentage between 0 and 100",
+    );
+    const full = balance(ids, history, { shards, startupMs, solo });
+    if (full.unknown.length > 0 || full.lanes.length === 1) return full;
+    const target = Math.floor(full.peakMs * (1 + slackPercent / 100));
+    const economical = balance(ids, history, { shards, startupMs, solo, targetMs: target });
+    return {
+      ...economical,
+      capacity: {
+        maxLanes: full.lanes.length,
+        fullPeakMs: full.peakMs,
+        slackPercent,
+        savedStartupMs: full.totalMs - economical.totalMs,
+      },
+    };
+  }
   const times = learn([history]);
   const unknown = ids.filter((id) => !Object.hasOwn(times, id)).sort();
   const known = ids.filter((id) => Object.hasOwn(times, id)).map((id) => times[id]);

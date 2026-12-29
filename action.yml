@@ -11,7 +11,7 @@ inputs:
     description: File with milliseconds per item, one path per line. Missing cache files are cold starts.
     required: false
   auto:
-    description: Read timing markers from the latest successful push of this workflow filename
+    description: Read timing markers from up to three recent successful pushes of this workflow filename
     required: false
   job:
     description: Job display name before matrix suffix, required with auto
@@ -27,6 +27,21 @@ inputs:
     default: "0"
   target-ms:
     description: Use fewer workers when the estimated lane duration stays below this target
+    required: false
+  slack-percent:
+    description: Allow this percent of extra wall time to reduce runner count when fully measured
+    required: false
+  baseline:
+    description: Complete current assignment as a JSON array of arrays or an existing plan file
+    required: false
+  min-gain-percent:
+    description: Minimum estimated percentage improvement to accept a new baseline assignment
+    required: false
+  solo:
+    description: Reserve one lane per listed ID, one ID per line
+    required: false
+  focus:
+    description: Order by JSON hints, impact reports or traces, one path per line
     required: false
 outputs:
   matrix:

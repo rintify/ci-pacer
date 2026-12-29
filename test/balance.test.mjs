@@ -46,6 +46,20 @@ test("reject broken plans, duplicates, invalid values and unscheduled work", () 
   assert.throws(() => verify(["a", "b"], plan));
 });
 
+test("reduce only measured capacity within the elapsed-time budget", () => {
+  const times = { isolated: 100, small: 30, another: 30, medium: 45 };
+  const ids = Object.keys(times);
+  const options = { shards: 4, solo: ["isolated"], startupMs: 10 };
+  const plan = balance(ids, times, { ...options, slackPercent: 5 });
+  assert.equal(plan.lanes.length, 2);
+  assert.equal(plan.capacity.savedStartupMs, 20);
+  assert.equal(plan.peakMs, 115);
+  assert.equal(balance(ids, times, { ...options, slackPercent: 0 }).lanes.length, 3);
+  assert.equal(balance(ids, {}, { ...options, slackPercent: 100 }).lanes.length, 4);
+  assert.throws(() => balance(ids, times, { ...options, slackPercent: 10, targetMs: 11 }));
+  assert.throws(() => balance(ids, times, { ...options, slackPercent: -1 }));
+});
+
 test("preserve inventory, even with hostile IDs, under many lengths and shard counts", () => {
   for (let n = 1; n <= 120; n++) {
     const ids = ["__proto__", "constructor", ...Array.from({ length: n }, (_, i) => `日本語 ${i}`)];
