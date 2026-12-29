@@ -5,7 +5,7 @@ import { parseArgs } from "node:util";
 import pkg from "../package.json" with { type: "json" };
 import { analyze, workflowRuns } from "./analyze.mjs";
 import { automatic, emit } from "./auto.mjs";
-import { balance, check, learn, verify } from "./balance.mjs";
+import { balance, check, learn, validId, verify } from "./balance.mjs";
 import { greenDiff } from "./base.mjs";
 import { compare } from "./compare.mjs";
 import { executeLane } from "./execute.mjs";
@@ -17,6 +17,7 @@ import { pipeline } from "./pipeline.mjs";
 import { parseList } from "./playwright.mjs";
 import { focused, prioritize } from "./priority.mjs";
 import { profile } from "./profile.mjs";
+import { evaluate, receipt, selectedPlan } from "./receipt.mjs";
 import { tracedImpact } from "./trace.mjs";
 
 const help = [
@@ -30,6 +31,8 @@ const help = [
   "plan --shards N --slack-percent 5 uses fewer runners if within 5% of the predicted maximum-capacity time.",
   "plan/local --focus path (repeatable): run previous failures, changed traces or selected IDs first, keeping all checks.",
   "compare --repo owner/repo --before runID --after runID [--job validate] [--suite ui-1/3 ...] (Playwright list)",
+  "run --each --receipt lane.json --trial-id run123 records successful command IDs and elapsed time.",
+  "evaluate --input ids.json --before a1.json --before a2.json --after b1.json --after b2.json [--write-plan next.json] (one receipt per lane)",
   "Self-tuning: plan --auto ci.yml --job test [--repo owner/repo] [--branch main] reads run --each --emit or learn --emit logs.",
   "analyze --repo owner/repo --workflow ci.yml [--event push|pull_request|workflow_dispatch] [--gate name [--definition auto|none|file.yml]] [--branch main] [--limit 10]",
   "analyze --runs local.json [--gate name --definition workflow.yml] reads an offline array of successful runs and jobs.",
@@ -47,6 +50,7 @@ const commands = {
   pipeline: ["config", "jobs", "record", "dry-run", "auto", "job", "repo", "branch", "emit"],
   profile: ["path", "interval-ms"],
   compare: ["repo", "before", "after", "job", "suite"],
+  evaluate: [...common, "before", "after", "write-plan", "min-gain-percent"],
   analyze: ["repo", "workflow", "event", "limit", "gate", "branch", "definition", "runs"],
   plan: [
     ...common,
@@ -83,6 +87,8 @@ const commands = {
     "map",
     "emit",
     "batch-size",
+    "receipt",
+    "trial-id",
   ],
   learn: ["times", "log", "junit", "key", "emit"],
   history: ["repo", "group", "workflow", "branch", "limit", "job"],
@@ -120,17 +126,11 @@ function parse(argv) {
         ].includes(k)
           ? "boolean"
           : "string",
-        multiple: [
-          "glob",
-          "times",
-          "junit",
-          "log",
-          "map",
-          "solo",
-          "suite",
-          "focus",
-          "evidence",
-        ].includes(k),
+        multiple:
+          (cmd === "evaluate" && ["before", "after"].includes(k)) ||
+          ["glob", "times", "junit", "log", "map", "solo", "suite", "focus", "evidence"].includes(
+            k,
+          ),
       },
     ]),
   );
@@ -220,10 +220,35 @@ function github(plan, matrixOnly) {
   }
 }
 async function run(o, plan, command) {
+  const startedMs = Date.now();
+  if (o.receipt !== undefined || o["trial-id"] !== undefined) {
+    check(
+      o.each && o.receipt && o["trial-id"],
+      "Receipts require --each, --receipt and --trial-id",
+    );
+    validId(o["trial-id"]);
+    check(
+      !existsSync(o.receipt) &&
+        [o.out, o.record, ...(o.map ?? [])].every(
+          (path) => !path || resolve(path) !== resolve(o.receipt),
+        ),
+      "Use a fresh, distinct receipt file",
+    );
+  }
   const { result, costs, trace } = await executeLane(o, plan, command);
   if (trace) save(o.map[0], trace);
   if (o.record) save(o.record, costs);
   if (o.emit) emit(costs);
+  if (o.receipt) {
+    const data = receipt(
+      plan,
+      { runId: o["trial-id"], command, workers: Number(o.jobs ?? 1), startedMs },
+      result,
+      costs,
+    );
+    mkdirSync(dirname(o.receipt), { recursive: true });
+    writeFileSync(o.receipt, `${JSON.stringify(data, null, 2)}\n`, { flag: "wx" });
+  }
   return result;
 }
 
@@ -321,6 +346,20 @@ export async function main(argv) {
     process.exitCode = result.exitCode;
   } else if (cmd === "compare") {
     result = await compare(api(o.repo, AbortSignal.timeout(90000)), o);
+  } else if (cmd === "evaluate") {
+    const ids = inventory(o),
+      before = o.before?.map(json),
+      after = o.after?.map(json);
+    result = evaluate(ids, before, after, { minGain: Number(o["min-gain-percent"] ?? 10) / 100 });
+    if (o["write-plan"]) {
+      check(
+        [o.out, o.input, ...o.before, ...o.after].every(
+          (p) => !p || resolve(p) !== resolve(o["write-plan"]),
+        ),
+        "Choose a separate plan path",
+      );
+      save(o["write-plan"], selectedPlan(ids, before, after, result));
+    }
   } else if (cmd === "analyze") {
     check(o.definition === undefined || o.gate, "--definition requires --gate");
     if (o.runs)

@@ -83,6 +83,16 @@ node bin/pacer.mjs compare --repo rintify/ci-pacer --before 52571942012 --after 
 
 結合試験は公開CIが2ワーカー、非公開環境が1ワーカーでした。初回の見直しでは配分を維持し、2回目には同じ1ワーカーの環境で成功した計4ジョブの[計測データ](../examples/casru/single-worker.json)だけを明示的に指定しました。これは2回の実験で結合試験が全件通った部分の集計です。実験の実行全体は検索UIで失敗しています。通常の自動取得対象は全体が成功したmainのpushに限ります。
 
+### 結合試験のワーカー数を独立に検証
+
+同じ固定配分で[結合試験だけを再実行](https://github.com/rintify/ci-pacer/actions/runs/52582372985)し、台内の上限を1から2にしました。テストID、担当ごとのファイル、台数は一致し、両側とも43件と20件がすべて成功しました。[集計](../examples/casru/workers.json)では待ち時間が17分07秒から11分20秒（33.8%短縮）、合計時間が29分42秒から21分00秒（29.3%短縮）でした。
+
+この比較は1回ずつです。再実行ではほかのUI担当を起動していないため、環境の差もあり得ます。既存の公開CIでは既に2ワーカーが観測されています。導入パッチではワーカー数を変更せず、異なる並列数の比較は配分変更の根拠にも使いません。
+
+```sh
+node bin/pacer.mjs compare --repo rintify/ci-pacer --before 52571942012 --after 52582372985 --job replay --suite integration-1/2 --suite integration-2/2
+```
+
 ## 再現手順
 
 [検証ワークフロー](../.github/workflows/benchmark.yml)は手動起動専用です。一時的なチェックアウトでアダプターを導入します。

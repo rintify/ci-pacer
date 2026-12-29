@@ -11,6 +11,7 @@ CIのテストを、過去の所要時間から並列ジョブへ配分するCLI
 - [Python・pytest・coverage.pyでの使い方](docs/python.md)
 - [GitHub Actionsの実装例](examples/github.yml) ｜ [GitLab CI・CircleCI・Buildkite・自前CI](docs/portable.md)
 - [検査選択と見逃しの検証](docs/impact.md) ｜ [優先実行と配分判断](docs/tuning.md)
+- [GitHubを使わず実測から次回の配分を決める](docs/evaluate.md)
 - [仕組みと制約](docs/design.md) ｜ [参考にしたOSS](NOTICE.md)
 
 ## まず試す

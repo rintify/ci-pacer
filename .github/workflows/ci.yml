@@ -42,6 +42,6 @@ jobs:
         env:
           CI_PACER_PLAN: ${{ steps.plan.outputs.plan }}
         run: |
-          node dist/ci-pacer.mjs run --glob 'test/*.test.mjs' --lane 1 --each --jobs 2 --record .ci-pacer/actual.json --emit -- node --test
+          node dist/ci-pacer.mjs run --glob 'test/*.test.mjs' --lane 1 --each --jobs 2 --record .ci-pacer/actual.json --receipt .ci-pacer/receipt.json --trial-id "$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" --emit -- node --test
           node dist/ci-pacer.mjs verify --glob 'test/*.test.mjs' --times .ci-pacer/actual.json
       - run: npm run replay

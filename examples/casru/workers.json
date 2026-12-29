@@ -1,0 +1,111 @@
+{
+  "scope": ["integration-1/2", "integration-2/2"],
+  "before": {
+    "run": "52571942012",
+    "cases": 63,
+    "inventory": "afd8643379b2c8aa2d8ed2a7ad378898fb798e7b206897586d78ab5999870bbe",
+    "layout": [
+      [
+        "0b323927c2c87f4673ac6191734ce8fe926408413e63f344bb18419b6205df66",
+        "151195ff27050f600255ee6f4b86dffde8c2d01f30162e67cd1c485e112de971",
+        "4cc065deff0c8fa4ef80447a4a6a8f02e2dd851f33d128b52c889a95c6425421",
+        "569d64436b374763ac377350bf610dc8028201d1a18aa81d35b2562db32456ac",
+        "5e930e3289fbf796828a01de126f4047b963673a3554691b974514bc4793ff7c",
+        "6273fb87e049c714eeea18242ba85eb8723368c1e9abdf357425be2b6ffd49fd",
+        "9e85b43e96d1c2421553d27af0623d5c996646e2695dfc19ca2772579902ab32",
+        "9f1b7492ead47bf75185d56397dd2ee31c98ab1cdc182748908cf06cdb091497",
+        "a8fbbaad242fd5b3c0813ac8bfc733bd62938b5fdc827dddcae10e9c6d11580b",
+        "ad42d714eb69327c00efc2a5f7c0a43995ef2f155972b2fd886d345d9b11d0e7",
+        "adaf3b31a3caf44b0f075eec6b57d3b425de15fe1ca0385da3e191f823df1c3e",
+        "b18b1a34bb08066e6ba9a273b1e98e2df1b5670870cef5fbad95a7a90b117cae",
+        "be6b2fcb436e25bf823df10c767451e0ceafb685f0596c0229ac893d59d9aeab"
+      ],
+      [
+        "4e0f484f227a5f881c9bb3bb1caf6bf193541f483f14d6f49b03f18ddfb23779",
+        "96a409368d633ab52c5abea575447aa40c8956e97bd65865a07fc0dfc66f0be4",
+        "e1ac5b2f4e05c2ecc2134ac5e32064c0342b211ce8128b3f87c7e740b16db50b"
+      ]
+    ],
+    "workers": 1,
+    "caseSet": "d2270406750b930992612fadfab3531442da92539e2e8a508d5cbad579e23a42",
+    "spanMs": 1027000,
+    "peakMs": 1027000,
+    "totalMs": 1782000,
+    "jobs": [
+      {
+        "name": "replay (integration-1/2)",
+        "project": "integration",
+        "workers": 1,
+        "count": 43,
+        "jobMs": 1027000,
+        "elapsedMs": 973433
+      },
+      {
+        "name": "replay (integration-2/2)",
+        "project": "integration",
+        "workers": 1,
+        "count": 20,
+        "jobMs": 755000,
+        "elapsedMs": 704925
+      }
+    ]
+  },
+  "after": {
+    "run": "52582372985",
+    "cases": 63,
+    "inventory": "afd8643379b2c8aa2d8ed2a7ad378898fb798e7b206897586d78ab5999870bbe",
+    "layout": [
+      [
+        "0b323927c2c87f4673ac6191734ce8fe926408413e63f344bb18419b6205df66",
+        "151195ff27050f600255ee6f4b86dffde8c2d01f30162e67cd1c485e112de971",
+        "4cc065deff0c8fa4ef80447a4a6a8f02e2dd851f33d128b52c889a95c6425421",
+        "569d64436b374763ac377350bf610dc8028201d1a18aa81d35b2562db32456ac",
+        "5e930e3289fbf796828a01de126f4047b963673a3554691b974514bc4793ff7c",
+        "6273fb87e049c714eeea18242ba85eb8723368c1e9abdf357425be2b6ffd49fd",
+        "9e85b43e96d1c2421553d27af0623d5c996646e2695dfc19ca2772579902ab32",
+        "9f1b7492ead47bf75185d56397dd2ee31c98ab1cdc182748908cf06cdb091497",
+        "a8fbbaad242fd5b3c0813ac8bfc733bd62938b5fdc827dddcae10e9c6d11580b",
+        "ad42d714eb69327c00efc2a5f7c0a43995ef2f155972b2fd886d345d9b11d0e7",
+        "adaf3b31a3caf44b0f075eec6b57d3b425de15fe1ca0385da3e191f823df1c3e",
+        "b18b1a34bb08066e6ba9a273b1e98e2df1b5670870cef5fbad95a7a90b117cae",
+        "be6b2fcb436e25bf823df10c767451e0ceafb685f0596c0229ac893d59d9aeab"
+      ],
+      [
+        "4e0f484f227a5f881c9bb3bb1caf6bf193541f483f14d6f49b03f18ddfb23779",
+        "96a409368d633ab52c5abea575447aa40c8956e97bd65865a07fc0dfc66f0be4",
+        "e1ac5b2f4e05c2ecc2134ac5e32064c0342b211ce8128b3f87c7e740b16db50b"
+      ]
+    ],
+    "workers": 2,
+    "caseSet": "d2270406750b930992612fadfab3531442da92539e2e8a508d5cbad579e23a42",
+    "spanMs": 680000,
+    "peakMs": 680000,
+    "totalMs": 1260000,
+    "jobs": [
+      {
+        "name": "replay (integration-1/2)",
+        "project": "integration",
+        "workers": 2,
+        "count": 43,
+        "jobMs": 680000,
+        "elapsedMs": 641270
+      },
+      {
+        "name": "replay (integration-2/2)",
+        "project": "integration",
+        "workers": 2,
+        "count": 20,
+        "jobMs": 580000,
+        "elapsedMs": 542978
+      }
+    ]
+  },
+  "recommendation": {
+    "adopt": true,
+    "workersChanged": true,
+    "reason": "observed improvement"
+  },
+  "wallSavedPercent": 33.8,
+  "peakSavedPercent": 33.8,
+  "jobTimeSavedPercent": 29.3
+}

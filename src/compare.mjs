@@ -97,13 +97,17 @@ export async function compare(get, { before, after, job = "validate", suite }) {
   check(suite === undefined || Array.isArray(suite), "Expected named suites");
   const a = await measure(get, before, job, suite);
   const b = await measure(get, after, job, suite);
+  return comparison(a, b, suite ?? "all numbered matrix jobs");
+}
+
+export function comparison(a, b, scope, options = {}) {
   check(a.caseSet === b.caseSet, "Different test inventories. No speedup reported.");
   const pct = (key) => Math.round((1 - b[key] / a[key]) * 1000) / 10;
   return {
-    scope: suite ?? "all numbered matrix jobs",
+    scope,
     before: a,
     after: b,
-    recommendation: assess({ before: a, after: b }),
+    recommendation: assess({ before: a, after: b }, options),
     wallSavedPercent: pct("spanMs"),
     peakSavedPercent: pct("peakMs"),
     jobTimeSavedPercent: pct("totalMs"),

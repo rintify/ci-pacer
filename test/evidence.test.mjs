@@ -116,3 +116,15 @@ test("shipped application evidence is reproducible from stored comparisons witho
   );
   assert.doesNotMatch(saved, /github|5257\d{7}|\.feature\.spec\.js/u);
 });
+
+test("a faster process count is not evidence that changing file assignments was beneficial", () => {
+  const workers = JSON.parse(
+    readFileSync(new URL("../examples/casru/workers.json", import.meta.url), "utf8"),
+  );
+  assert.equal(workers.before.cases, 63);
+  assert.equal(workers.before.caseSet, workers.after.caseSet);
+  assert.deepEqual(workers.before.layout, workers.after.layout);
+  assert.deepEqual(assess(workers), workers.recommendation);
+  assert.equal(workers.recommendation.workersChanged, true);
+  assert.equal(workers.recommendation.adopt, true);
+});
