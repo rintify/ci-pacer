@@ -26,11 +26,11 @@ git -C ../CASruDiscordArchive diff -- tools/ci.ts .github/workflows/pr.yml
 
 [検証ワークフロー](../.github/workflows/benchmark.yml)は手動起動専用で、一時的なチェックアウトへ導入します。明示的な実行がない限り重いアプリ検証は起動しません。
 
-| モード | 内容 |
-| --- | --- |
-| `list` | [#273統合後のcb46c05](https://github.com/CASru-IT/CASruDiscordArchive/commit/cb46c05985eaaafda50b7a5e90c61d22d00a272b)で、全件と分割後をPlaywrightのテストIDで照合し、`pnpm check:base` と `pnpm test:bdd` を実行 |
-| `baseline` | [8333063](https://github.com/CASru-IT/CASruDiscordArchive/commit/8333063e4df85831270563ed3f568afb6459b2e5)の元の固定フィルターで実行 |
-| `balanced` | 同じ8333063に、過去5回から学習した同梱の重みを使うフィルターを適用 |
+| モード     | 内容                                                                                                                                                                                                              |
+| ---------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list`     | [#273統合後のcb46c05](https://github.com/CASru-IT/CASruDiscordArchive/commit/cb46c05985eaaafda50b7a5e90c61d22d00a272b)で、全件と分割後をPlaywrightのテストIDで照合し、`pnpm check:base` と `pnpm test:bdd` を実行 |
+| `baseline` | [8333063](https://github.com/CASru-IT/CASruDiscordArchive/commit/8333063e4df85831270563ed3f568afb6459b2e5)の元の固定フィルターで実行                                                                              |
+| `balanced` | 同じ8333063に、過去5回から学習した同梱の重みを使うフィルターを適用                                                                                                                                                |
 
 [導入後の互換性検証](https://github.com/rintify/ci-pacer/actions/runs/52572755850)で、UI 73件は26・25・22件、結合63件は26・37件に分かれました。IDの重複・欠落は0件です。ツール試験167件とドメイン・APIのBDD 327件を含む通常検査も成功しました。
 
