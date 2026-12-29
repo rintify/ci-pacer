@@ -46,12 +46,13 @@ export const samples = {
     "verify.cjs": jsTest,
   },
   bun: {
-    "package.json": js("bun@1.3.0"),
-    "bun.lock": '{"lockfileVersion":1,"workspaces":{"":{"name":"pacer-sample"}},"packages":{}}\n',
-    "verify.cjs": jsTest,
+    "package.json": read("bun/package.json"),
+    "bun.lock": read("bun/bun.lock"),
+    "verify.cjs":
+      "require('node:assert/strict').ok(require('is-number')(42)); console.log('Verified Bun check');\n",
   },
   ruby: {
-    ".ruby-version": "3.3.6\n",
+    ".ruby-version": "3.3\n",
     Gemfile: 'source "https://rubygems.org"\ngem "rake", "13.2.1"\n',
     "Gemfile.lock":
       "GEM\n  remote: https://rubygems.org/\n  specs:\n    rake (13.2.1)\n\nPLATFORMS\n  ruby\n  x86_64-linux\n\nDEPENDENCIES\n  rake (= 13.2.1)\n\nBUNDLED WITH\n   2.5.23\n",
@@ -76,20 +77,22 @@ export const samples = {
   },
   mise: { "mise.toml": '[tasks.ci]\nrun = "node verify.cjs"\n', "verify.cjs": jsTest },
   dotnet: {
-    "global.json": '{"sdk":{"version":"8.0.100"}}',
-    "packages.lock.json": '{"version":1,"dependencies":{"net8.0":{}}}',
-    "sample.csproj":
-      '<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net8.0</TargetFramework></PropertyGroup></Project>',
+    "global.json": '{"sdk":{"version":"9.0.321"}}',
+    "packages.lock.json": read("dotnet/packages.lock.json"),
+    "sample.csproj": read("dotnet/sample.csproj"),
+    "Addition.cs": read("dotnet/Addition.cs"),
   },
   dart: {
-    "pubspec.yaml": "name: sample\ndev_dependencies:\n  test: any\n",
-    "pubspec.lock": "packages: {}\n",
+    "pubspec.yaml": read("dart/pubspec.yaml"),
+    "pubspec.lock": read("dart/pubspec.lock"),
+    "test/add_test.dart":
+      "import 'package:test/test.dart';\nvoid main() { test('addition', () => expect(2+2, 4)); }\n",
   },
   deno: {
-    "deno.json": "{}\n",
+    "deno.json": read("deno/deno.json"),
     ".deno-version": "v2.5.6\n",
-    "deno.lock": '{"version":"5","specifiers":{},"jsr":{},"npm":{}}\n',
-    "example_test.ts": 'Deno.test("addition", () => { if (2+2 !== 4) throw Error("addition") })\n',
+    "deno.lock": read("deno/deno.lock"),
+    "example_test.ts": read("deno/fixture.ts"),
   },
   beam: {
     "mix.exs":
@@ -103,12 +106,16 @@ export const samples = {
   php: {
     ".php-version": "8.3\n",
     "composer.json": '{"scripts":{"test":"php verify.php"}}',
-    "composer.lock": '{"packages":[],"packages-dev":[]}\n',
-    "verify.php": "<?php exit(2+2 == 4 ? 0 : 1);\n",
+    "composer.lock": read("php/composer.lock"),
+    "verify.php": "<?php if(2+2 != 4) exit(1); echo 'Verified PHP check';\n",
   },
   gradle: {
     ".java-version": "21\n",
-    "build.gradle": "plugins { id 'java' }\n",
+    "settings.gradle": "rootProject.name = 'pacer-sample'\n",
+    "build.gradle":
+      "plugins { id 'java' }\nrepositories { mavenCentral() }\ndependencies { testImplementation 'junit:junit:4.13.2' }\n",
+    "src/test/java/ExampleTest.java":
+      "import org.junit.Test;\nimport static org.junit.Assert.assertEquals;\npublic class ExampleTest { @Test public void add() { assertEquals(4, 2 + 2); } }\n",
     gradlew: '#!/bin/sh\nexec gradle "$@"\n',
     "gradle/wrapper/gradle-wrapper.properties":
       "distributionUrl=https\\://services.gradle.org/distributions/gradle-8.14.3-bin.zip\n",

@@ -22,6 +22,9 @@ const runCases = [
   "mise",
   "beam",
   "php",
+  "gradle",
+  "dotnet",
+  "dart",
 ];
 const workflow = fileURLToPath(new URL("../.github/workflows/stack-proof.yml", import.meta.url));
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
@@ -71,7 +74,7 @@ function generate() {
     if: "matrix.stack == 'cmake'",
     name: "Exercise warm compiler cache",
     env: { SCCACHE_GHA_ENABLED: "true" },
-    run: "cmake --build build --clean-first --parallel 2\nsccache --show-stats",
+    run: "cmake --build build --clean-first --parallel 2\nsccache --show-stats | tee stats.txt\ngrep -E '^Cache hits +[1-9]' stats.txt",
   });
   const output = {
     name: "Generated CI checks",
@@ -97,6 +100,13 @@ if (process.argv[2] === "--prepare") {
   assert.equal(root, join(dir, "pacer"));
   assert.ok(runCases.includes(id));
   createSample(dir, id);
+  if (id === "gradle") {
+    execFileSync("gradle", ["--no-daemon", "wrapper", "--gradle-version", "8.14.3"], {
+      cwd: dir,
+      stdio: "inherit",
+    });
+    execFileSync("git", ["add", "-f", "--", "gradlew", "gradle/wrapper"], { cwd: dir });
+  }
   const output = execFileSync(process.execPath, ["pacer/dist/ci-pacer.mjs", "setup", "--pinned"], {
     cwd: dir,
     encoding: "utf8",

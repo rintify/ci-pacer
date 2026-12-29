@@ -26,6 +26,9 @@ jobs:
           - mise
           - beam
           - php
+          - gradle
+          - dotnet
+          - dart
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
@@ -141,6 +144,7 @@ jobs:
         uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124
         with:
           version-file: .tool-versions
+          version-type: strict
       - if: matrix.stack == 'beam'
         run: MIX_ENV=test mix deps.get
       - if: matrix.stack == 'beam'
@@ -156,10 +160,40 @@ jobs:
       - if: matrix.stack == 'php'
         name: Run detected checks
         run: composer test
+      - if: matrix.stack == 'gradle'
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880
+        with:
+          distribution: temurin
+          java-version-file: .java-version
+      - if: matrix.stack == 'gradle'
+        uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
+      - if: matrix.stack == 'gradle'
+        name: Run detected checks
+        run: node .cipacer/run.cjs checks
+      - if: matrix.stack == 'dotnet'
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+          cache: true
+      - if: matrix.stack == 'dotnet'
+        run: dotnet restore --locked-mode
+      - if: matrix.stack == 'dotnet'
+        name: Run detected checks
+        run: dotnet test --no-restore
+      - if: matrix.stack == 'dart'
+        uses: dart-lang/setup-dart@cee4e449d4fea02e63936d7de06aebedcd436e91
+        with:
+          cache: true
+      - if: matrix.stack == 'dart'
+        run: dart pub get --enforce-lockfile
+      - if: matrix.stack == 'dart'
+        name: Run detected checks
+        run: dart test
       - if: matrix.stack == 'cmake'
         name: Exercise warm compiler cache
         env:
           SCCACHE_GHA_ENABLED: "true"
         run: |-
           cmake --build build --clean-first --parallel 2
-          sccache --show-stats
+          sccache --show-stats | tee stats.txt
+          grep -E '^Cache hits +[1-9]' stats.txt

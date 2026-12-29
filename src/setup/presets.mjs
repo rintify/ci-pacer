@@ -31,7 +31,7 @@ export const profiles = {
   deno: action("denoland/setup-deno", { "deno-version-file": ".deno-version", cache: true }),
   mise: action("jdx/mise-action", { cache: true }),
   dart: action("dart-lang/setup-dart", { cache: true }),
-  beam: action("erlef/setup-beam", { "version-file": ".tool-versions" }),
+  beam: action("erlef/setup-beam", { "version-file": ".tool-versions", "version-type": "strict" }),
   php: action("shivammathur/setup-php", {
     "php-version-file": ".php-version",
     tools: "composer:v2",
