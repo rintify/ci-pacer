@@ -1,6 +1,6 @@
 {
   "name": "@rintify/ci-pacer",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "private": true,
   "description": "Balance CI from historical timings without dropping tests",
   "type": "module",
@@ -23,7 +23,8 @@
     "pipeline": "node bin/pacer.mjs pipeline --config examples/pipeline.json --jobs 3 --record .ci-pacer/pipeline.json",
     "lint": "biome check . --reporter=summary",
     "replay": "node scripts/replay.mjs",
-    "build": "node scripts/build.mjs"
+    "build": "node scripts/build.mjs",
+    "bundle": "node scripts/build.mjs && node scripts/pack.mjs"
   },
   "dependencies": {
     "sax": "2.0.1",

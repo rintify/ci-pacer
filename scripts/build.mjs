@@ -26,6 +26,11 @@ await build({
   },
   legalComments: "inline",
   charset: "utf8",
+  define: {
+    __CI_PACER_BOOTSTRAP__: JSON.stringify(
+      readFileSync("src/setup/bootstrap.cjs", "utf8").replaceAll("\r\n", "\n"),
+    ),
+  },
 });
 const sum = createHash("sha256").update(readFileSync(outfile)).digest("hex");
 writeFileSync(`${outfile}.sha256`, `${sum}  ci-pacer.mjs\n`);

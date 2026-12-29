@@ -23,6 +23,10 @@ import { tune } from "./tune.mjs";
 
 const help = [
   `CI Pacer ${pkg.version} · Node 22.14+`,
+  "init [--dir path] [--dry-run] [--observe-only] [--pinned] installs the portable runner and integrates recognized CI.",
+  "detect | status [--dir path] inspects the project without edits.",
+  "upgrade | uninstall [--dir path] [--dry-run] preserves user edits and settings.",
+  "ci summarizes the detected environment or a completed GitHub Actions workflow.",
   "pipeline --config tasks.json [--jobs N] [--record times.json] [--dry-run] [--auto ci.yml --job checks] [--emit]",
   "profile [--path .] [--interval-ms 2000] [--out report.json] -- command ...",
   "local --glob pattern | --input ids.json [--jobs N] [--record times.json] -- command ...",
@@ -50,6 +54,13 @@ const help = [
 ].join("\n");
 const common = ["input", "glob"];
 const commands = {
+  detect: ["dir"],
+  status: ["dir"],
+  init: ["dir", "dry-run", "pinned", "observe-only"],
+  upgrade: ["dir", "dry-run"],
+  uninstall: ["dir", "dry-run"],
+  ci: [],
+  "casru-plan": [],
   pipeline: ["config", "jobs", "record", "dry-run", "auto", "job", "repo", "branch", "emit"],
   profile: ["path", "interval-ms"],
   compare: ["repo", "before", "after", "job", "suite"],
@@ -126,6 +137,8 @@ function parse(argv) {
           "enforce",
           "emit",
           "dry-run",
+          "pinned",
+          "observe-only",
           "matrix-only",
         ].includes(k)
           ? "boolean"
@@ -333,7 +346,18 @@ export async function main(argv) {
       reports.push(junit(read(path), o.key, { strict: cmd === "verify" }));
   }
   let result;
-  if (cmd === "pipeline") {
+  if (["detect", "init", "upgrade", "status", "uninstall"].includes(cmd)) {
+    const { installProject } = await import("./setup/install.mjs");
+    check(!o.out, "Redirect output instead of using --out during installation");
+    result = installProject(cmd, o);
+  } else if (cmd === "ci") {
+    const { ciInsights } = await import("./setup/insights.mjs");
+    await ciInsights();
+    return;
+  } else if (cmd === "casru-plan") {
+    await import("../examples/casru/prepare.mjs");
+    return;
+  } else if (cmd === "pipeline") {
     check(o.config, "Expected --config with pipeline tasks");
     const config = json(o.config);
     const samples = o.record && existsSync(o.record) ? [json(o.record)] : [];

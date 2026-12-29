@@ -1,0 +1,51 @@
+# 導入と自動更新
+
+**Node.js 22.14以降とnpm** がある環境で、導入先のルートから実行します。[npx](https://docs.npmjs.com/cli/v11/commands/npx/) が公開リリースのパッケージを起動します。プロジェクトの `package.json`、依存ロック、Gitの設定を変更せず、グローバルインストールや個人トークンも必要ありません。
+
+```sh
+npx --yes https://github.com/rintify/ci-pacer/releases/latest/download/ci-pacer.tgz init
+```
+
+`init` はローカルでファイルを作成・編集します。返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。`warnings` に無視対象が表示されたときは、明示的に対象ファイルも含めます。
+
+| やりたいこと                             | コマンド                                                    |
+| ---------------------------------------- | ----------------------------------------------------------- |
+| 検出だけ行う                             | 上の `init` を `detect` に変更                              |
+| 変更予定を確認                           | `init --dry-run`                                            |
+| パスを指定                               | `init --dir ../app`                                         |
+| GitHubで元のワークフローを変更せずに分析 | `init --observe-only`                                       |
+| 自動更新なしで導入                       | `init --pinned`                                             |
+| 現在の接続と保管版を確認                 | `node .cipacer/run.cjs status`                              |
+| 今すぐ最新の互換版を調べる               | `node .cipacer/run.cjs check-update`                        |
+| 実行される本体のバージョンを確認         | `node .cipacer/run.cjs --version`                           |
+| ワークフローの追加や保管版の更新を反映   | 導入コマンドを再実行するか、`node .cipacer/run.cjs upgrade` |
+| 取り外しの差分を確認                     | `node .cipacer/run.cjs uninstall --dry-run`                 |
+| 取り外す                                 | `node .cipacer/run.cjs uninstall`                           |
+
+## 自動化する範囲
+
+CIの標準パスを検出し、プロジェクト直下と主なモノレポの配置から技術構成を調べます。インストーラーはリポジトリのスクリプトを実行しません。元のテスト、必須チェック、保護ブランチのルールは維持します。
+
+| 構成                                                                                                                       | 導入時の動作                                                                                                                                                                  |
+| -------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| GitHub Actions                                                                                                             | 認識した処理名を対象に、既存CIが成功した後に実行する読み取り専用の分析ワークフローを別ファイルに作成。結果はActionsのサマリーに表示                                           |
+| GitHub Actionsの標準的なNode・Python構成                                                                                   | Ubuntu、checkout、対応するsetupアクション、ルートの依存ファイルと標準のインストール手順がそろい、既存キャッシュ設定等がない場合に限り `cache: npm` または `cache: pip` を追加 |
+| CASruDiscordArchive                                                                                                        | 既知の型と手順を照合できる場合に限り実測に基づく分割を接続。v0.1.0のパッチがある場合は呼び出し先を移行                                                                        |
+| GitLab CI、CircleCI、Buildkite、Bitbucket Pipelines、Azure Pipelines、Travis、CodeBuild、Drone、Woodpecker、Gitea、Forgejo | 対応するブロック形式の検査ジョブに、失敗しても本来の処理を止めない診断を追加。POSIXシェルと対応版Nodeが必要。GitLabの単純なローカルincludeも探索                              |
+| Jenkinsfile、AppVeyor、Cloud Build、TeamCity、Bitrise、Semaphore、Codemagic、Cirrusなど                                    | 自動検出。独自言語、外部テンプレート等を勝手に変更せず、共通の起動処理を導入                                                                                                  |
+| 未対応の定義・CIなし                                                                                                       | 起動処理を導入し、既存ファイルは維持。必要な場合は既存の検査に `node .cipacer/run.cjs ci` を追加                                                                              |
+
+追加されるGitHubジョブは既存の合否ゲートの後で動きます。実行時間が別途発生します。分析対象のブランチ名やPRのコードをシェルで実行せず、既定ブランチのツールを使います。`actions: read` と `contents: read` が必要です。リポジトリまたは組織の設定でActionsが無効な場合、その設定は変更しません。
+
+自動検出は、テストを任意に分割しても同じ結果になることまでは証明できません。汎用の診断はテストを間引かず、既存の実行方法も維持します。分割対象が明確な場合は[分割の実測と判定](tuning.md)または[複数台での比較](evaluate.md)を利用できます。
+
+## 自動更新の仕組み
+
+- `.cipacer/run.cjs` が互換版を確認し、更新できる場合は新しい本体を実行します。更新がなかった場合は同じキャッシュを使う環境で6時間再確認しません。新しい一時ランナーでは初回に確認します。
+- GitHubの固定リポジトリIDから直近20件のリリースを取得し、同一メジャーの新しい正式版で、[不変リリース](https://docs.github.com/en/code-security/concepts/supply-chain-security/immutable-releases)として保護されたものだけを対象にします。配布元URL、サイズとGitHubが返すSHA-256を検証します。GitHubと配布元の管理者を信頼する方式です。
+- 通信失敗、検証不一致、更新対象なしの場合は、導入時の `.cipacer/runtime.gz` を展開し、導入時に固定したSHA-256を確認して起動します。実行したテスト自体が失敗した場合は再実行せず、失敗コードを返します。
+- 自動更新で変わるのは実行する本体です。起動ファイル、保管用本体、接続したYAML、プロジェクトごとの設定は自動で書き換えません。導入済みファイル自体を新しくするには共通インストーラーを再実行します。メジャー版の移行は新しいパッケージから明示的に実行してください。
+- `.cipacer/config.json` の `updates` を `"pinned"` に変更すると保管版に固定します。1回だけ保管版を使うには環境変数 `CI_PACER_OFFLINE=1` を指定します。`enabled: false` は自動診断とCASruの動的計画を止めます。YAMLへ既に加えた静的なキャッシュ入力は取り外し時に戻ります。
+- 設定ファイルは利用者用、`.cipacer/install.lock` は管理記録です。導入済みの箇所を手編集したときは更新や取り外しを停止し、他の箇所を変更しません。追加箇所以外の編集は維持します。利用者が編集した設定ファイルも取り外し時に残ります。
+
+[GitHubのworkflow_run](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#workflow_run)・[setup-node](https://github.com/actions/setup-node)・[setup-python](https://github.com/actions/setup-python)の仕様を前提にしています。導入パッケージを固定したい場合はURLの `latest/download` を `download/v1.0.0` に置き換えます。

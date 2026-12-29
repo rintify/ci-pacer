@@ -4,10 +4,11 @@ import { check } from "../../src/balance.mjs";
 import { propose } from "../../src/guard.mjs";
 import { train } from "../../src/history.mjs";
 import { filters } from "../../src/playwright.mjs";
+import evidence from "./evidence.json" with { type: "json" };
+import seed from "./timings.json" with { type: "json" };
 
 export const pools = { ui: 3, integration: 2 };
-export const seed = JSON.parse(readFileSync(new URL("./timings.json", import.meta.url), "utf8"));
-const evidence = JSON.parse(readFileSync(new URL("./evidence.json", import.meta.url), "utf8"));
+export { seed };
 
 export function inventory(root, project) {
   const dir = join(root, "features");

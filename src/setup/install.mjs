@@ -1,0 +1,287 @@
+import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { gzipSync } from "node:zlib";
+import pkg from "../../package.json" with { type: "json" };
+import { check } from "../balance.mjs";
+import { companion } from "./companion.mjs";
+import { companionPath, inspect } from "./detect.mjs";
+import {
+  cleanManagedDir,
+  commitFiles,
+  edit,
+  normalized,
+  read,
+  rootDir,
+  sum,
+  textFile,
+  textHash,
+} from "./files.mjs";
+import { application, detach, integrate } from "./hooks.mjs";
+
+const statePath = ".cipacer/install.lock";
+const settings = ".cipacer/config.json";
+const loader = ".cipacer/run.cjs";
+const bundle = ".cipacer/runtime.gz";
+const pr = ".github/workflows/pr.yml",
+  tools = "tools/ci.ts";
+const version = pkg.version;
+const formatted = (v) => `${JSON.stringify(v, null, 2)}\n`;
+const rank = (v) =>
+  v
+    .split(".")
+    .map(Number)
+    .reduce((a, n) => a * 1000000n + BigInt(n), 0n);
+const versionPattern = /^(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})\.(0|[1-9]\d{0,5})$/u;
+
+export function runtime() {
+  const standalone = typeof __CI_PACER_BOOTSTRAP__ !== "undefined";
+  const template = standalone
+    ? __CI_PACER_BOOTSTRAP__
+    : readFileSync(new URL("./bootstrap.cjs", import.meta.url), "utf8");
+  const path = standalone ? process.argv[1] : new URL("../../dist/ci-pacer.mjs", import.meta.url);
+  check(existsSync(path), "Build the standalone CLI first with npm run build");
+  const bytes = readFileSync(path);
+  check(bytes.length <= 2097152 && bytes.includes("#!/usr/bin/env node"), "Invalid standalone CLI");
+  return {
+    runner: normalized(template)
+      .replace("__CI_PACER_VERSION__", version)
+      .replace("__CI_PACER_INTEGRITY__", sum(bytes)),
+    compressed: gzipSync(bytes, { level: 9 }),
+  };
+}
+
+function document(source) {
+  check(!source.includes("\u0000") && !/\r(?!\n)/u.test(source), "Unsupported line endings");
+  const crlf = source.includes("\r\n");
+  const input = normalized(source);
+  const format = (next) => (crlf ? next.replaceAll("\n", "\r\n") : next);
+  check(format(input) === source, "Mixed line endings");
+  return { input, format };
+}
+function getSettings(root) {
+  const raw = textFile(root, settings);
+  if (raw === null) return null;
+  const cfg = JSON.parse(raw.replace(/^\uFEFF/u, ""));
+  check(
+    cfg?.schema === 1 &&
+      ["compatible", "pinned"].includes(cfg.updates) &&
+      typeof cfg.enabled === "boolean",
+    "Unknown CI Pacer settings. The original file has been preserved.",
+  );
+  return raw;
+}
+function load(root, files) {
+  const raw = textFile(root, statePath);
+  if (raw === null) return null;
+  const data = JSON.parse(raw);
+  check(
+    data?.schema === 1 && versionPattern.test(data.version) && Array.isArray(data.targets),
+    "Unrecognized installation. No changes written.",
+  );
+  for (const { file, hooks } of data.targets) {
+    check(
+      (files.has(file) || file === tools) && Array.isArray(hooks) && hooks.length <= 501,
+      "Previous integration moved or missing. Check .cipacer/install.lock",
+    );
+    const src = textFile(root, file);
+    check(src !== null, `Missing integration: ${file}`);
+    detach(document(src).input, hooks);
+  }
+  const a = read(root, loader),
+    b = read(root, bundle);
+  check(
+    a && b && textHash(a) === data.runner && sum(b) === data.fallback,
+    "Managed runtime edited or missing. Preserving local changes.",
+  );
+  if (data.companion) {
+    const bytes = read(root, companionPath);
+    check(
+      bytes && textHash(bytes) === data.companion,
+      "Generated workflow edited or missing. Preserving local changes.",
+    );
+  }
+  return { data, raw };
+}
+
+function ignored(root, paths) {
+  if (!existsSync(join(root, ".git")) || !paths.length) return [];
+  try {
+    return execFileSync("git", ["check-ignore", "--stdin", "-z"], {
+      input: `${paths.join("\0")}\0`,
+      cwd: root,
+      encoding: "utf8",
+      windowsHide: true,
+      stdio: ["pipe", "pipe", "ignore"],
+    })
+      .split("\0")
+      .filter(Boolean);
+  } catch (error) {
+    if (error.status === 1) return [];
+    return null;
+  }
+}
+
+export function installProject(command, options = {}, getRuntime = runtime) {
+  const root = rootDir(options.dir);
+  const found = inspect(root);
+  if (command === "detect") return found;
+  const files = new Set(found.ci.map((i) => i.file));
+  const prev = load(root, files);
+  const state = prev?.data;
+  const warnings = [];
+  const pending = [];
+  const dryRun = !!options["dry-run"];
+  if (command === "status") {
+    return {
+      ...found,
+      installed: state?.version ?? null,
+      engine: version,
+      targets: state?.targets ?? [],
+      companion: !!state?.companion,
+      config: state && getSettings(root) ? "present" : "not installed",
+    };
+  }
+  if (command === "uninstall") {
+    if (!state) return { installed: false, changes: [] };
+    for (const { file, hooks } of state.targets) {
+      const source = textFile(root, file);
+      const { input, format } = document(source);
+      pending.push(edit(file, source, format(detach(input, hooks))));
+    }
+    if (state.companion) pending.push(edit(companionPath, read(root, companionPath), null));
+    const config = read(root, settings);
+    if (config && textHash(config) === state.config) pending.push(edit(settings, config, null));
+    else if (config) warnings.push("Kept user settings in .cipacer/config.json");
+    for (const file of [loader, bundle]) pending.push(edit(file, read(root, file), null));
+    pending.push(edit(statePath, prev.raw, null));
+    const changes = commitFiles(root, pending, { dryRun });
+    if (!dryRun) cleanManagedDir(root);
+    return { dryRun, changes, warnings };
+  }
+  check(command === "init" || command === "upgrade", "Unsupported install command");
+  check(command !== "upgrade" || prev, "Not installed. Run init first.");
+  if (state)
+    check(rank(version) >= rank(state.version), "Refusing to downgrade the existing installation");
+  if (!prev)
+    check(
+      read(root, loader) === null && read(root, bundle) === null,
+      "Existing .cipacer files are not managed by CI Pacer",
+    );
+  const priorConfig = getSettings(root);
+  if (state) check(priorConfig !== null, "Configuration missing. Preserving local changes.");
+  const config =
+    priorConfig ??
+    formatted({ schema: 1, updates: options.pinned ? "pinned" : "compatible", enabled: true });
+  if (priorConfig === null) pending.push(edit(settings, null, config));
+  const observe = state?.observe ?? !!options["observe-only"];
+  if (state && options["observe-only"] && !observe)
+    warnings.push("Existing mode preserved. No mode changes on reinstall.");
+  if (priorConfig && options.pinned)
+    warnings.push("Existing config.json preserved. Set updates to pinned there.");
+  const { runner, compressed } = getRuntime();
+  const next = {
+    schema: 1,
+    version,
+    observe,
+    runner: sum(runner),
+    fallback: sum(compressed),
+    config: state?.config ?? (priorConfig === null ? sum(config) : null),
+    companion: null,
+    targets: [...(state?.targets ?? [])],
+  };
+  const tracked = new Set(next.targets.map((t) => t.file));
+  const attach = (file, source, change) => {
+    if (!change?.hooks.length) return;
+    const { input, format } = document(source);
+    check(detach(change.text, change.hooks) === input, "Unable to reverse the proposed change");
+    next.targets.push({ file, hooks: change.hooks });
+    tracked.add(file);
+    pending.push(edit(file, source, format(change.text)));
+  };
+  const github = companion(found.ci);
+  if (github) {
+    const current = textFile(root, companionPath);
+    if (current !== null && !state?.companion)
+      warnings.push(`Existing ${companionPath} left untouched`);
+    else {
+      next.companion = sum(github);
+      if (current === null || textHash(current) !== next.companion)
+        pending.push(edit(companionPath, current, github));
+    }
+  } else if (state?.companion) {
+    next.companion = state.companion;
+    warnings.push("Previously detected GitHub workflows are no longer available");
+  }
+
+  if (!observe && files.has(pr) && !tracked.has(pr) && !tracked.has(tools)) {
+    let app;
+    try {
+      const name = JSON.parse(textFile(root, "package.json") ?? "{}").name;
+      if (name === "casru-discord-archive" && textFile(root, "tools/suite.ts")) {
+        const yaml = textFile(root, pr),
+          ts = textFile(root, tools);
+        app = { yaml, ts, change: application(document(yaml).input, document(ts).input) };
+      }
+    } catch {
+      warnings.push("Application adapter incompatible. Kept existing checks.");
+    }
+    if (app?.change) {
+      attach(pr, app.yaml, app.change.yaml);
+      attach(tools, app.ts, app.change.ts);
+    }
+  }
+  for (const item of found.ci) {
+    if (tracked.has(item.file)) continue;
+    if (item.kind !== "yaml") continue;
+    if (item.provider === "github" && (!item.eligible || observe)) continue;
+    try {
+      const source = textFile(root, item.file);
+      const changes = integrate(document(source).input, item.provider, found.locks);
+      attach(item.file, source, changes);
+    } catch {
+      warnings.push(`Skipped unsupported syntax in ${item.file}`);
+    }
+  }
+  if (!state || version !== state.version) {
+    pending.push(
+      edit(loader, read(root, loader), runner),
+      edit(bundle, read(root, bundle), compressed),
+    );
+  } else {
+    next.runner = state.runner;
+    next.fallback = state.fallback;
+  }
+  pending.push(edit(statePath, prev?.raw ?? null, formatted(next)));
+  const skipped = found.ci.filter(
+    (item) =>
+      !tracked.has(item.file) && !(item.provider === "github" && item.eligible && next.companion),
+  );
+  for (const item of skipped)
+    warnings.push(
+      `Detected ${item.provider} at ${item.file}. No safe automatic hook. Existing file preserved.`,
+    );
+  if (!found.ci.length)
+    warnings.push("No known workflow found. Installed the portable runner only.");
+  const ignoredFiles = ignored(root, [
+    loader,
+    bundle,
+    settings,
+    statePath,
+    ...(next.companion ? [companionPath] : []),
+  ]);
+  if (ignoredFiles === null) warnings.push("Unable to check Git ignore rules");
+  if (ignoredFiles?.length)
+    warnings.push(`Ignored by Git. Include in your commit: ${ignoredFiles.join(", ")}`);
+  const changes = commitFiles(root, pending, { dryRun });
+  return {
+    ...found,
+    version,
+    dryRun,
+    changes,
+    githubInsights: !!next.companion,
+    targets: next.targets.map((t) => ({ file: t.file, hooks: t.hooks.map((h) => h.type) })),
+    updates: JSON.parse(config.replace(/^\uFEFF/u, "")).updates,
+    warnings,
+  };
+}
