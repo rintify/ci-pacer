@@ -23,7 +23,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: CASru-IT/CASruDiscordArchive
-          ref: 8333063e4df85831270563ed3f568afb6459b2e5
+          ref: ${{ inputs.mode == 'list' && 'cb46c05985eaaafda50b7a5e90c61d22d00a272b' || '8333063e4df85831270563ed3f568afb6459b2e5' }}
           persist-credentials: false
           path: app
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -60,7 +60,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: CASru-IT/CASruDiscordArchive
-          ref: 8333063e4df85831270563ed3f568afb6459b2e5
+          ref: ${{ inputs.mode == 'list' && 'cb46c05985eaaafda50b7a5e90c61d22d00a272b' || '8333063e4df85831270563ed3f568afb6459b2e5' }}
           persist-credentials: false
           path: app
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -76,6 +76,12 @@ jobs:
           pnpm exec turbo run build --filter=@casru/api
           pnpm bdd:gen
           node ../examples/casru/list.mjs
+      - name: Verify installed adapter against current validation contracts
+        if: inputs.mode == 'list'
+        run: |
+          git add .github/ci-pacer .github/workflows/pr.yml tools/ci.ts
+          pnpm check:base
+          pnpm test:bdd
       - name: Run the selected suite with container coverage
         if: matrix.suite != 'inventory'
         env:

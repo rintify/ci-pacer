@@ -25,8 +25,8 @@ jobs:
       - id: plan
         uses: ./
         with:
-          glob: 'test/*.test.mjs'
-          shards: '1'
+          glob: "test/*.test.mjs"
+          shards: "1"
       - name: Verify the plan and execute the full test suite
         env:
           CI_PACER_PLAN: ${{ steps.plan.outputs.plan }}
