@@ -34,6 +34,16 @@ try {
     run(npm, "exec", "--yes", "--", url, "init");
   } else execFileSync("npx", ["--yes", url, "init"], opts);
   assert.ok(existsSync(join(flow, "ci-pacer.yml")));
+  // The generated files live inside the consuming repository and may be
+  // checked by its existing formatter. Run it against the installed bytes.
+  writeFileSync(join(cwd, "biome.json"), readFileSync("biome.json"));
+  run(
+    resolve("node_modules/@biomejs/biome/bin/biome"),
+    "check",
+    "--diagnostic-level=error",
+    ".cipacer",
+    ".github/workflows/ci-pacer.yml",
+  );
   assert.equal(run(".cipacer/run.cjs", "--version").trim(), pkg.version);
   assert.deepEqual(JSON.parse(run(cli, "init")).changes, []);
   const settings = '{"schema":1,"enabled":true,"updates":"pinned","custom":"my settings"}';

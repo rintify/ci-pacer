@@ -15,6 +15,9 @@ export function companion(entries) {
     workflow_run: { workflows: names, types: ["completed"] },
     workflow_dispatch: {},
   };
+  const supported = ["push", "pull_request", "workflow_dispatch", "merge_group"]
+    .map((event) => `github.event.workflow_run.event == '${event}'`)
+    .join(" || ");
   const data = {
     name: "CI Pacer insights",
     on: events,
@@ -25,7 +28,7 @@ export function companion(entries) {
     },
     jobs: {
       insights: {
-        if: `github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && contains(fromJSON('["push","pull_request","workflow_dispatch","merge_group"]'), github.event.workflow_run.event))`,
+        if: `github.event_name == 'workflow_dispatch' || (github.event.workflow_run.conclusion == 'success' && (${supported}))`,
         "runs-on": "ubuntu-latest",
         "timeout-minutes": 3,
         "continue-on-error": true,

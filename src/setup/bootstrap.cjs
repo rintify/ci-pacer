@@ -102,12 +102,12 @@ async function download(url, signal, request = fetch) {
   throw Error("Too many redirects");
 }
 
-function cacheRoot() {
+function cacheRoot(env) {
   const base =
-    process.env.CI_PACER_CACHE_DIR ||
-    process.env.RUNNER_TEMP ||
-    process.env.LOCALAPPDATA ||
-    process.env.XDG_CACHE_HOME ||
+    env.CI_PACER_CACHE_DIR ||
+    env.RUNNER_TEMP ||
+    env.LOCALAPPDATA ||
+    env.XDG_CACHE_HOME ||
     join(homedir(), ".cache");
   return join(base, "ci-pacer", "releases-1516935644");
 }
@@ -172,7 +172,7 @@ function execute(bytes, argv) {
   }
 }
 
-async function main() {
+async function main(env) {
   const argv = process.argv.slice(2);
   const advisory = ["ci", "casru-plan"].includes(argv[0]);
   try {
@@ -192,7 +192,7 @@ async function main() {
       ["compatible", "pinned"].includes(config.updates);
     if (advisory && (!known || !config.enabled)) return;
     const offline =
-      process.env.CI_PACER_OFFLINE === "1" ||
+      env.CI_PACER_OFFLINE === "1" ||
       !known ||
       config.updates !== "compatible" ||
       ["uninstall", "status"].includes(argv[0]);
@@ -201,7 +201,7 @@ async function main() {
     let update;
     let unavailable = false;
     try {
-      update = await select({ version: pinned, offline, force, dir: cacheRoot() });
+      update = await select({ version: pinned, offline, force, dir: cacheRoot(env) });
     } catch {
       unavailable = true;
       console.error("CI Pacer: update unavailable or invalid. Using verified offline copy.");
@@ -240,5 +240,5 @@ async function main() {
     if (!advisory) process.exitCode = 1;
   }
 }
-if (require.main === module) main();
+if (require.main === module) main(process.env);
 module.exports = { choose, select, download, newer };
