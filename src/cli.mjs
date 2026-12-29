@@ -25,6 +25,8 @@ const help = [
   `CI Pacer ${pkg.version} · Node 22.14+`,
   "setup [--dir path] [--dry-run] [--observe-only] [--pinned] detects CI and installs the newest verified compatible release.",
   "init accepts the same options and installs the bundled release without a network check.",
+  "--migrate transfers reviewed CI decision rules for a recognized project. Refuses unknown versions.",
+  "policy prints the portable TypeScript decision library for any project.",
   "detect | status [--dir path] inspects the project without edits.",
   "upgrade | uninstall [--dir path] [--dry-run] preserves user edits and settings.",
   "ci summarizes the detected environment or a completed GitHub Actions workflow.",
@@ -57,8 +59,8 @@ const common = ["input", "glob"];
 const commands = {
   detect: ["dir"],
   status: ["dir"],
-  setup: ["dir", "dry-run", "pinned", "observe-only"],
-  init: ["dir", "dry-run", "pinned", "observe-only"],
+  setup: ["dir", "dry-run", "pinned", "observe-only", "migrate"],
+  init: ["dir", "dry-run", "pinned", "observe-only", "migrate"],
   upgrade: ["dir", "dry-run"],
   uninstall: ["dir", "dry-run"],
   ci: [],
@@ -141,6 +143,7 @@ function parse(argv) {
           "dry-run",
           "pinned",
           "observe-only",
+          "migrate",
           "matrix-only",
         ].includes(k)
           ? "boolean"
@@ -338,6 +341,10 @@ async function local(ids, o, command) {
 }
 
 export async function main(argv) {
+  if (argv.length === 1 && argv[0] === "policy") {
+    const { engine } = await import("./setup/migration.mjs");
+    return process.stdout.write(engine());
+  }
   if (argv.length === 1 && argv[0] === "--version") return console.log(pkg.version);
   if (!argv.length || (argv.includes("--help") && !argv.includes("--"))) return console.log(help);
   const [cmd, o, command] = parse(argv);

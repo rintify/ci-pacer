@@ -1,0 +1,255 @@
+{
+  "summary": {
+    "original": {
+      "medianPairMs": 700000,
+      "medianGateMs": 766000,
+      "medianPairWorkMs": 951000,
+      "regressions": 0
+    },
+    "duration_based_chunks": {
+      "medianPairMs": 553001,
+      "medianGateMs": 647439,
+      "medianPairWorkMs": 951000,
+      "regressions": 0
+    },
+    "least_duration": {
+      "medianPairMs": 486390,
+      "medianGateMs": 579982,
+      "medianPairWorkMs": 951000,
+      "regressions": 0
+    },
+    "pacer": {
+      "medianPairMs": 483982,
+      "medianGateMs": 583038,
+      "medianPairWorkMs": 951000,
+      "regressions": 0
+    }
+  },
+  "rows": [
+    {
+      "id": "52568532164",
+      "row": {
+        "original": {
+          "peakMs": 729000,
+          "gateMs": 762000,
+          "sumMs": 951000
+        },
+        "duration_based_chunks": {
+          "peakMs": 553001,
+          "gateMs": 590001,
+          "sumMs": 951000
+        },
+        "least_duration": {
+          "peakMs": 500544,
+          "gateMs": 533544,
+          "sumMs": 951000
+        },
+        "pacer": {
+          "peakMs": 483982,
+          "gateMs": 520982,
+          "sumMs": 951000
+        }
+      }
+    },
+    {
+      "id": "52579808836",
+      "row": {
+        "original": {
+          "peakMs": 601000,
+          "gateMs": 707000,
+          "sumMs": 832000
+        },
+        "duration_based_chunks": {
+          "peakMs": 514178,
+          "gateMs": 707000,
+          "sumMs": 832000
+        },
+        "least_duration": {
+          "peakMs": 421598,
+          "gateMs": 707000,
+          "sumMs": 832000
+        },
+        "pacer": {
+          "peakMs": 419938,
+          "gateMs": 707000,
+          "sumMs": 832000
+        }
+      }
+    },
+    {
+      "id": "52582278333",
+      "row": {
+        "original": {
+          "peakMs": 792000,
+          "gateMs": 831000,
+          "sumMs": 1056000
+        },
+        "duration_based_chunks": {
+          "peakMs": 633621,
+          "gateMs": 673621,
+          "sumMs": 1056000
+        },
+        "least_duration": {
+          "peakMs": 540982,
+          "gateMs": 579982,
+          "sumMs": 1056000
+        },
+        "pacer": {
+          "peakMs": 544038,
+          "gateMs": 583038,
+          "sumMs": 1056000
+        }
+      }
+    },
+    {
+      "id": "52593917080",
+      "row": {
+        "original": {
+          "peakMs": 656000,
+          "gateMs": 692000,
+          "sumMs": 888000
+        },
+        "duration_based_chunks": {
+          "peakMs": 540305,
+          "gateMs": 592305,
+          "sumMs": 888000
+        },
+        "least_duration": {
+          "peakMs": 450649,
+          "gateMs": 572000,
+          "sumMs": 888000
+        },
+        "pacer": {
+          "peakMs": 447995,
+          "gateMs": 572000,
+          "sumMs": 888000
+        }
+      }
+    },
+    {
+      "id": "52596204337",
+      "row": {
+        "original": {
+          "peakMs": 688000,
+          "gateMs": 1343000,
+          "sumMs": 909000
+        },
+        "duration_based_chunks": {
+          "peakMs": 549126,
+          "gateMs": 1275000,
+          "sumMs": 909000
+        },
+        "least_duration": {
+          "peakMs": 462080,
+          "gateMs": 1275000,
+          "sumMs": 909000
+        },
+        "pacer": {
+          "peakMs": 457750,
+          "gateMs": 1275000,
+          "sumMs": 909000
+        }
+      }
+    },
+    {
+      "id": "52600349446",
+      "row": {
+        "original": {
+          "peakMs": 667000,
+          "gateMs": 702000,
+          "sumMs": 904000
+        },
+        "duration_based_chunks": {
+          "peakMs": 548550,
+          "gateMs": 583550,
+          "sumMs": 904000
+        },
+        "least_duration": {
+          "peakMs": 454797,
+          "gateMs": 518000,
+          "sumMs": 904000
+        },
+        "pacer": {
+          "peakMs": 468595,
+          "gateMs": 518000,
+          "sumMs": 904000
+        }
+      }
+    },
+    {
+      "id": "52602532627",
+      "row": {
+        "original": {
+          "peakMs": 700000,
+          "gateMs": 766000,
+          "sumMs": 967000
+        },
+        "duration_based_chunks": {
+          "peakMs": 590016,
+          "gateMs": 661016,
+          "sumMs": 967000
+        },
+        "least_duration": {
+          "peakMs": 486390,
+          "gateMs": 552390,
+          "sumMs": 967000
+        },
+        "pacer": {
+          "peakMs": 495357,
+          "gateMs": 566357,
+          "sumMs": 967000
+        }
+      }
+    },
+    {
+      "id": "52605102601",
+      "row": {
+        "original": {
+          "peakMs": 874000,
+          "gateMs": 909000,
+          "sumMs": 1106000
+        },
+        "duration_based_chunks": {
+          "peakMs": 562885,
+          "gateMs": 597885,
+          "sumMs": 1106000
+        },
+        "least_duration": {
+          "peakMs": 656508,
+          "gateMs": 691508,
+          "sumMs": 1106000
+        },
+        "pacer": {
+          "peakMs": 653674,
+          "gateMs": 688674,
+          "sumMs": 1106000
+        }
+      }
+    },
+    {
+      "id": "52608325881",
+      "row": {
+        "original": {
+          "peakMs": 776000,
+          "gateMs": 840000,
+          "sumMs": 1019000
+        },
+        "duration_based_chunks": {
+          "peakMs": 583439,
+          "gateMs": 647439,
+          "sumMs": 1019000
+        },
+        "least_duration": {
+          "peakMs": 534474,
+          "gateMs": 598474,
+          "sumMs": 1019000
+        },
+        "pacer": {
+          "peakMs": 536565,
+          "gateMs": 600565,
+          "sumMs": 1019000
+        }
+      }
+    }
+  ]
+}

@@ -27,6 +27,9 @@ await build({
   legalComments: "inline",
   charset: "utf8",
   define: {
+    __PACER_POLICY__: JSON.stringify(
+      readFileSync("src/policy.ts", "utf8").replaceAll("\r\n", "\n"),
+    ),
     __CI_PACER_BOOTSTRAP__: JSON.stringify(
       readFileSync("src/setup/bootstrap.cjs", "utf8").replaceAll("\r\n", "\n"),
     ),

@@ -24,7 +24,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: CASru-IT/CASruDiscordArchive
-          ref: ${{ inputs.mode == 'list' && '4dc6e4c7e231c625d5bd51f7ee8525ab12eaaef2' || '8333063e4df85831270563ed3f568afb6459b2e5' }}
+          ref: ${{ inputs.mode == 'list' && '8349e59fcbafa92580d5db5a8386c5699778ff30' || '8333063e4df85831270563ed3f568afb6459b2e5' }}
           persist-credentials: false
           path: app
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -47,7 +47,7 @@ jobs:
           if [ "$MODE" = list ]; then
             npm ci --ignore-scripts
             npm run bundle
-            CI_PACER_OFFLINE=1 npx --yes "file://$PWD/dist/ci-pacer.tgz" setup --dir app
+            CI_PACER_OFFLINE=1 npx --yes "file://$PWD/dist/ci-pacer.tgz" setup --migrate --dir app
           else
             node examples/casru/install.mjs app --apply
           fi
@@ -84,7 +84,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: CASru-IT/CASruDiscordArchive
-          ref: ${{ inputs.mode == 'list' && '4dc6e4c7e231c625d5bd51f7ee8525ab12eaaef2' || '8333063e4df85831270563ed3f568afb6459b2e5' }}
+          ref: ${{ inputs.mode == 'list' && '8349e59fcbafa92580d5db5a8386c5699778ff30' || '8333063e4df85831270563ed3f568afb6459b2e5' }}
           persist-credentials: false
           path: app
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
@@ -96,7 +96,8 @@ jobs:
         run: |
           if [ "$MODE" = list ]; then
             (cd .. && npm ci --ignore-scripts && npm run bundle)
-            CI_PACER_OFFLINE=1 node ../dist/ci-pacer.mjs setup --dir .
+            node ../scripts/replay-policy.mjs save "$RUNNER_TEMP/policy.json"
+            CI_PACER_OFFLINE=1 node ../dist/ci-pacer.mjs setup --migrate --dir .
             CI_PACER_OFFLINE=1 node .cipacer/run.cjs status
           else
             node ../examples/casru/install.mjs . --apply
@@ -111,9 +112,12 @@ jobs:
       - name: Verify installed adapter against current validation contracts
         if: inputs.mode == 'list'
         run: |
-          git add .cipacer .github/workflows/ci-pacer.yml .github/workflows/pr.yml tools/ci.ts
+          git add .cipacer .github/workflows/ci-pacer.yml .github/workflows/pr.yml tools/{ci,aggregate,reach,record,suite,impact,reuse,main-selection}.ts
+          node ../scripts/replay-policy.mjs compare "$RUNNER_TEMP/policy.json"
           pnpm check:base
           pnpm test:bdd
+          CI_PACER_OFFLINE=1 node .cipacer/run.cjs uninstall
+          git diff --exit-code HEAD -- tools .github/workflows .cipacer
       - name: Isolate the disposable search volume for a diagnostic run
         if: matrix.suite == 'ui-2/3' && (inputs.mode == 'search-volume' || inputs.mode == 'calibrated')
         run: |

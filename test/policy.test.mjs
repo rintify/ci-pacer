@@ -1,0 +1,177 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { stripTypeScriptTypes } from "node:module";
+import test from "node:test";
+
+const source = readFileSync(new URL("../src/policy.ts", import.meta.url), "utf8");
+const policy = await import(
+  `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString("base64")}`
+);
+
+test("graph traversal keeps cyclic consumers and skips only recognized documents", () => {
+  assert.equal(
+    policy.changedInputs(["readme"], true, () => true),
+    "all",
+  );
+  assert.equal(
+    policy.changedInputs([], false, () => true),
+    "all",
+  );
+  assert.equal(
+    policy.changedInputs(["readme"], false, () => true),
+    "docs",
+  );
+  assert.deepEqual(
+    policy.changedInputs(["readme", "main"], false, (p) => p === "readme"),
+    ["main"],
+  );
+  const graph = new Map([
+    ["unit", ["lib"]],
+    ["main", ["lib"]],
+    ["lib", ["main"]],
+    ["unrelated", []],
+  ]);
+  assert.deepEqual(policy.reverseImpact(graph, ["main"], (x) => x === "unit").tools, ["unit"]);
+  const packages = Array.from(graph, ([name, uses]) => ({ dir: name, name, uses }));
+  assert.deepEqual(
+    [...policy.consumers(new Set(["lib"]), packages, () => true)],
+    ["lib", "unit", "main"],
+  );
+  assert.equal(
+    policy.consumers(new Set(["missing"]), packages, () => true),
+    undefined,
+  );
+});
+test("explicit and default lanes partition, ambiguous assignment never passes", () => {
+  const { active, targets, lane } = policy.lanes({ test: ["red$", null] }, ["lint"]);
+  assert.deepEqual(active("test", ["red", "future"], String), ["test-1/2", "test-2/2"]);
+  assert.deepEqual(active("test", ["future"], String), ["test-2/2"]);
+  assert.deepEqual(targets(["red", "x.ts"], "test-2/2", String), ["x\\.ts$"]);
+  assert.throws(() => lane("test-1/3"));
+  assert.throws(() => policy.lanes({ x: ["x"] }, []));
+  assert.throws(() => policy.lanes({ x: ["x", "x", null] }, []).active("x", ["x"], String));
+  const job = { name: "test 1", conclusion: "success" };
+  assert.ok(policy.allSucceeded(["test 1"], [job], "test "));
+  for (const jobs of [[], [job, job], [{ ...job, conclusion: "failure" }]])
+    assert.ok(!policy.allSucceeded(["test 1"], jobs, "test "));
+});
+test("a newer failure blocks reuse even with an earlier successful gate", () => {
+  const { previousSuccess, mainSelection } = policy.githubPolicy({
+    workflow: "ci.yml",
+    gate: "ready",
+    branch: "trunk",
+    emptyEdit: "label",
+    marker: "ok",
+  });
+  const sha = "a".repeat(40),
+    base = "b".repeat(40),
+    head = "c".repeat(40),
+    tree = "d".repeat(40);
+  const item = {
+    id: 1,
+    head_sha: head,
+    status: "completed",
+    run_started_at: "2026-01-01T00:00:00Z",
+    run_number: 1,
+    run_attempt: 1,
+    conclusion: "success",
+  };
+  const identity = `ok 4 ${base} ${head} ${tree}`;
+  const pass =
+    (runs, count = 1) =>
+    (key, commit) =>
+      previousSuccess(3, commit, key, (path) =>
+        path.startsWith("workflows/ci.yml/")
+          ? { workflow_runs: runs, total_count: runs.length }
+          : {
+              jobs: [
+                {
+                  name: "ready",
+                  conclusion: "success",
+                  steps: [{ name: identity, conclusion: "success" }],
+                },
+              ],
+              total_count: count,
+            },
+      );
+  const input = { sha, base, tree, branch: "refs/heads/trunk", parents: [base], attempt: "1" };
+  const pulls = () => [
+    {
+      number: 4,
+      merged_at: "yes",
+      merge_commit_sha: sha,
+      base: { ref: "trunk" },
+      head: { sha: head },
+    },
+  ];
+  assert.equal(mainSelection(input, pulls, pass([item])), "same");
+  assert.equal(mainSelection(input, pulls, pass([item], 2)), "diff");
+  assert.equal(mainSelection(input, pulls, pass([{ ...item, run_attempt: undefined }])), "diff");
+  assert.equal(mainSelection({ ...input, tree: sha }, pulls, pass([item])), "diff");
+  assert.equal(
+    mainSelection(input, pulls, pass([item, { ...item, run_number: 2, conclusion: "failure" }])),
+    "diff",
+  );
+  assert.equal(mainSelection({ ...input, parents: [] }, pulls, pass([item])), "all");
+});
+
+test("coverage union drops mixed revisions, keeps incompletes and chooses the tightest span", () => {
+  const record = (hash, name) => ({
+    features: [name],
+    incomplete: ["retry"],
+    files: {
+      f: {
+        hash,
+        loaded: [name],
+        functions: [
+          [1, 9, [name]],
+          [2, 5, ["inner"]],
+        ],
+      },
+    },
+  });
+  const a = record("1", "one"),
+    b = record("1", "two");
+  const index = policy.combineRecords([a, b]);
+  assert.deepEqual(index.incomplete, ["retry"]);
+  assert.deepEqual(index.files.f.loaded, ["one", "two"]);
+  assert.deepEqual(
+    policy.hitTests(index.files.f.functions, 2, 1, () => true, []),
+    ["inner"],
+  );
+  assert.deepEqual(
+    policy.hitTests(index.files.f.functions, 2, 1, () => false, []),
+    ["one", "two"],
+  );
+  assert.equal(policy.combineRecords([a, record("2", "other"), b]).files.f, undefined);
+  assert.deepEqual(
+    policy.missingRecords(["a", "b"], ["a.json"], (x) => `${x}.json`),
+    ["b"],
+  );
+});
+test("history stops on deletion, merge, unknown records and non-doc changes", () => {
+  const parent = "1".repeat(40);
+  const start = "2".repeat(40);
+  for (const [diff, expected] of [
+    ["M\0readme\0", parent],
+    ["D\0readme\0", start],
+    ["M\0code\0", start],
+    ["A\0", start],
+  ]) {
+    const h = policy.historyIndex(
+      (_, cmd, ...args) => (cmd === "show" ? (args.at(-1) === start ? parent : "merge") : diff),
+      (paths) => paths.every((p) => p === "readme"),
+    );
+    assert.equal(h.baseline(start), expected);
+    assert.equal(h.diverged(start, parent, [{ parents: [], removed: [] }]), true);
+  }
+});
+test("gate requires a complete tag plan and an exact list of successful checks", () => {
+  const validate = (jobs) => policy.allSucceeded(["check"], jobs, "check");
+  const jobs = [{ name: "app / check", conclusion: "success" }];
+  assert.equal(policy.jobGate("success", "tag", false, jobs, "app / ", validate), false);
+  assert.equal(policy.jobGate("success", "tag", true, jobs, "app / ", validate), true);
+  assert.equal(policy.jobGate("failure", "branch", true, jobs, "app / ", validate), false);
+  assert.throws(() => policy.publishPlan("all", ["x", "x"], ["x"], false));
+  assert.deepEqual(policy.publishPlan("docs", [], ["x"], false).skipped, ["x"]);
+});

@@ -65,6 +65,38 @@ export function verify(ids, plan) {
 }
 
 const byId = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// Break symmetry by fixing the longest item on the first lane. For small
+// pools search every potentially better split with a deterministic bound.
+function improvePair(lanes, sorted, cost, startup) {
+  const total = lanes[0].ms + lanes[1].ms - 2 * startup;
+  const bound = Math.max(cost.get(sorted[0]), Math.ceil(total / 2));
+  let peak = Math.max(lanes[0].ms, lanes[1].ms) - startup;
+  if (peak === bound) return lanes;
+  const left = [sorted[0]],
+    right = [];
+  function search(i, a, b) {
+    if (peak === bound || Math.max(a, b) >= peak) return;
+    if (i === sorted.length) {
+      peak = Math.max(a, b);
+      lanes = [
+        { items: [...left], ms: a + startup },
+        { items: [...right], ms: b + startup },
+      ];
+      return;
+    }
+    const id = sorted[i],
+      time = cost.get(id);
+    for (const first of a < b ? [true, false] : [false, true]) {
+      if (first && a === b) continue;
+      const group = first ? left : right;
+      group.push(id);
+      search(i + 1, a + (first ? time : 0), b + (first ? 0 : time));
+      group.pop();
+    }
+  }
+  search(1, cost.get(sorted[0]), 0);
+  return lanes;
+}
 function schedule(sorted, cost, size, startupMs) {
   const lanes = Array.from({ length: size }, () => ({ ms: startupMs, items: [] }));
   // Longest processing time first; break ties by stable lane index.
@@ -99,6 +131,7 @@ function schedule(sorted, cost, size, startupMs) {
       low.ms += delta;
     }
   }
+  if (size === 2 && sorted.length <= 18) return improvePair(lanes, sorted, cost, startupMs);
   return lanes;
 }
 

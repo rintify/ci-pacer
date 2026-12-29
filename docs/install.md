@@ -3,10 +3,10 @@
 **Node.js 22.14以降とnpm** がある環境で、導入先のルートから実行します。[npx](https://docs.npmjs.com/cli/v11/commands/npx/) が公開リリースのパッケージを起動します。プロジェクトの `package.json`、依存ロック、Gitの設定を変更せず、グローバルインストールや個人トークンも必要ありません。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.2.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.3.0/ci-pacer.tgz setup
 ```
 
-`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.2.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
+`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.3.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
 
 返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。再実行しても同じ処理を二重に挿入しません。
 

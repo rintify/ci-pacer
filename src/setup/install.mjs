@@ -19,6 +19,7 @@ import {
   textHash,
 } from "./files.mjs";
 import { application, detach, integrate } from "./hooks.mjs";
+import { checkMigration, enginePath, migrate } from "./migration.mjs";
 
 const statePath = ".cipacer/install.lock";
 const settings = ".cipacer/config.json";
@@ -182,6 +183,13 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   const warnings = [];
   const pending = [];
   const dryRun = !!options["dry-run"];
+  if (state?.policy)
+    checkMigration(
+      root,
+      state.policy,
+      command === "uninstall" ? pending : undefined,
+      state.targets.find((t) => t.file === tools)?.hooks,
+    );
   if (command === "status") {
     const raw = state && getSettings(root);
     const config = raw && JSON.parse(raw.replace(/^\uFEFF/u, ""));
@@ -191,6 +199,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       engine: version,
       targets: state?.targets ?? [],
       companion: !!state?.companion,
+      policy: !!state?.policy,
       config: raw ? "present" : "not installed",
       enabled: config?.enabled,
       updates: config?.updates,
@@ -199,6 +208,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   if (command === "uninstall") {
     if (!state) return { installed: false, changes: [] };
     for (const { file, hooks } of state.targets) {
+      if (state.policy && file === tools) continue;
       const source = textFile(root, file);
       const { input, format } = document(source);
       pending.push(edit(file, source, format(detach(input, hooks))));
@@ -291,6 +301,18 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     }
   }
   const locks = cacheInputs(root, found.locks);
+  if (state?.policy) next.policy = state.policy;
+  if (options.migrate) {
+    check(
+      !observe &&
+        !options["observe-only"] &&
+        next.targets.some(
+          (t) => t.file === tools && t.hooks.some((h) => h.type === "app-function"),
+        ),
+      "Migration requires a recognized CASru checkout and active adapter",
+    );
+    next.policy ??= migrate(root, pending, next.targets.find((t) => t.file === tools).hooks);
+  }
   for (const item of found.ci) {
     if (tracked.has(item.file)) continue;
     if (item.kind !== "yaml") continue;
@@ -326,6 +348,15 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   if (!found.ci.length)
     warnings.push("No known workflow found. Installed the portable runner only.");
   const checkPaths = [
+    ...(next.policy
+      ? [
+          enginePath,
+          ".cipacer/gherkin.ts",
+          ".cipacer/trace.ts",
+          ".cipacer/workspace.ts",
+          ".cipacer/records.ts",
+        ]
+      : []),
     loader,
     bundle,
     settings,
@@ -358,6 +389,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     dryRun,
     changes,
     githubInsights: !!next.companion,
+    policy: !!next.policy,
     targets: next.targets.map((t) => ({ file: t.file, hooks: t.hooks.map((h) => h.type) })),
     updates: JSON.parse(config.replace(/^\uFEFF/u, "")).updates,
     warnings,

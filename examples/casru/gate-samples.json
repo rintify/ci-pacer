@@ -1,0 +1,942 @@
+[
+  {
+    "run": "52503445141",
+    "start": "2026-12-29T10:42:48Z",
+    "end": "2026-12-29T10:55:43Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 253000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 104339
+        }
+      },
+      {
+        "ms": 453000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 274525
+        }
+      },
+      {
+        "ms": 733000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 20349,
+          ".features-gen/features/web/backfill.feature.spec.js": 26789,
+          ".features-gen/features/web/dialogs.feature.spec.js": 66345,
+          ".features-gen/features/web/export.feature.spec.js": 96817,
+          ".features-gen/features/web/live.feature.spec.js": 123565,
+          ".features-gen/features/web/management.feature.spec.js": 75948,
+          ".features-gen/features/web/motion.feature.spec.js": 67851,
+          ".features-gen/features/web/reactions.feature.spec.js": 20453,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 44397,
+          ".features-gen/features/web/settings.feature.spec.js": 10434,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12719,
+          ".features-gen/features/workflow/health.feature.spec.js": 9189
+        }
+      }
+    ],
+    "offset": [25000, 26000, 24000],
+    "other": 675000,
+    "tail": 17000,
+    "wall": 774000
+  },
+  {
+    "run": "52505647592",
+    "start": "2026-12-29T10:56:34Z",
+    "end": "2026-12-29T11:08:41Z",
+    "pr": false,
+    "ui": [
+      {
+        "ms": 257000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 105275
+        }
+      },
+      {
+        "ms": 423000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 251585
+        }
+      },
+      {
+        "ms": 691000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 19009,
+          ".features-gen/features/web/backfill.feature.spec.js": 25468,
+          ".features-gen/features/web/dialogs.feature.spec.js": 62340,
+          ".features-gen/features/web/export.feature.spec.js": 89620,
+          ".features-gen/features/web/live.feature.spec.js": 117495,
+          ".features-gen/features/web/management.feature.spec.js": 71584,
+          ".features-gen/features/web/motion.feature.spec.js": 62929,
+          ".features-gen/features/web/reactions.feature.spec.js": 19218,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 43827,
+          ".features-gen/features/web/settings.feature.spec.js": 9869,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12057,
+          ".features-gen/features/workflow/health.feature.spec.js": 8459
+        }
+      }
+    ],
+    "offset": [20000, 18000, 19000],
+    "other": 637000,
+    "tail": 16000,
+    "wall": 726000
+  },
+  {
+    "run": "52508888138",
+    "start": "2026-12-29T11:16:05Z",
+    "end": "2026-12-29T11:26:38Z",
+    "pr": false,
+    "ui": [
+      {
+        "ms": 244000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 102424
+        }
+      },
+      {
+        "ms": 352000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 219733
+        }
+      },
+      {
+        "ms": 578000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 16795,
+          ".features-gen/features/web/backfill.feature.spec.js": 22637,
+          ".features-gen/features/web/dialogs.feature.spec.js": 55257,
+          ".features-gen/features/web/export.feature.spec.js": 78706,
+          ".features-gen/features/web/live.feature.spec.js": 109666,
+          ".features-gen/features/web/management.feature.spec.js": 62554,
+          ".features-gen/features/web/motion.feature.spec.js": 54760,
+          ".features-gen/features/web/reactions.feature.spec.js": 16795,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 12593,
+          ".features-gen/features/web/settings.feature.spec.js": 8557,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 10575,
+          ".features-gen/features/workflow/health.feature.spec.js": 7412
+        }
+      }
+    ],
+    "offset": [23000, 21000, 36000],
+    "other": 492000,
+    "tail": 18000,
+    "wall": 632000
+  },
+  {
+    "run": "52525447308",
+    "start": "2026-12-29T12:57:24Z",
+    "end": "2026-12-29T13:08:47Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 280000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 113626
+        }
+      },
+      {
+        "ms": 471000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 280360
+        }
+      },
+      {
+        "ms": 600000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 16610,
+          ".features-gen/features/web/backfill.feature.spec.js": 22892,
+          ".features-gen/features/web/dialogs.feature.spec.js": 55879,
+          ".features-gen/features/web/export.feature.spec.js": 79787,
+          ".features-gen/features/web/live.feature.spec.js": 110519,
+          ".features-gen/features/web/management.feature.spec.js": 63353,
+          ".features-gen/features/web/motion.feature.spec.js": 55301,
+          ".features-gen/features/web/reactions.feature.spec.js": 16823,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 12670,
+          ".features-gen/features/web/settings.feature.spec.js": 8625,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 10860,
+          ".features-gen/features/workflow/health.feature.spec.js": 7424
+        }
+      }
+    ],
+    "offset": [53000, 53000, 66000],
+    "other": 587000,
+    "tail": 12000,
+    "wall": 678000
+  },
+  {
+    "run": "52529246398",
+    "start": "2026-12-29T13:19:31Z",
+    "end": "2026-12-29T13:32:13Z",
+    "pr": false,
+    "ui": [
+      {
+        "ms": 249000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 103827
+        }
+      },
+      {
+        "ms": 431000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 260781
+        }
+      },
+      {
+        "ms": 725000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 20962,
+          ".features-gen/features/web/backfill.feature.spec.js": 27724,
+          ".features-gen/features/web/dialogs.feature.spec.js": 68816,
+          ".features-gen/features/web/export.feature.spec.js": 99785,
+          ".features-gen/features/web/live.feature.spec.js": 127227,
+          ".features-gen/features/web/management.feature.spec.js": 79869,
+          ".features-gen/features/web/motion.feature.spec.js": 70831,
+          ".features-gen/features/web/reactions.feature.spec.js": 21274,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 15526,
+          ".features-gen/features/web/settings.feature.spec.js": 10845,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 13342,
+          ".features-gen/features/workflow/health.feature.spec.js": 9634
+        }
+      }
+    ],
+    "offset": [20000, 20000, 21000],
+    "other": 570000,
+    "tail": 15000,
+    "wall": 761000
+  },
+  {
+    "run": "52550570017",
+    "start": "2026-12-29T15:17:45Z",
+    "end": "2026-12-29T15:30:42Z",
+    "pr": false,
+    "ui": [
+      {
+        "ms": 243000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 104032
+        }
+      },
+      {
+        "ms": 446000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 268017
+        }
+      },
+      {
+        "ms": 726000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 20184,
+          ".features-gen/features/web/backfill.feature.spec.js": 27319,
+          ".features-gen/features/web/dialogs.feature.spec.js": 65693,
+          ".features-gen/features/web/export.feature.spec.js": 95497,
+          ".features-gen/features/web/live.feature.spec.js": 122180,
+          ".features-gen/features/web/management.feature.spec.js": 76047,
+          ".features-gen/features/web/motion.feature.spec.js": 67274,
+          ".features-gen/features/web/reactions.feature.spec.js": 20394,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 43824,
+          ".features-gen/features/web/settings.feature.spec.js": 10459,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12558,
+          ".features-gen/features/workflow/health.feature.spec.js": 8990
+        }
+      }
+    ],
+    "offset": [20000, 20000, 20000],
+    "other": 473000,
+    "tail": 15000,
+    "wall": 761000
+  },
+  {
+    "run": "52551403428",
+    "start": "2026-12-29T15:22:07Z",
+    "end": "2026-12-29T15:35:55Z",
+    "pr": false,
+    "ui": [
+      {
+        "ms": 790000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 95119
+        }
+      },
+      {
+        "ms": 389000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 221243
+        }
+      },
+      {
+        "ms": 595000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 16723,
+          ".features-gen/features/web/backfill.feature.spec.js": 22368,
+          ".features-gen/features/web/dialogs.feature.spec.js": 55603,
+          ".features-gen/features/web/export.feature.spec.js": 79691,
+          ".features-gen/features/web/live.feature.spec.js": 108724,
+          ".features-gen/features/web/management.feature.spec.js": 63320,
+          ".features-gen/features/web/motion.feature.spec.js": 55498,
+          ".features-gen/features/web/reactions.feature.spec.js": 16925,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 12041,
+          ".features-gen/features/web/settings.feature.spec.js": 8614,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 10831,
+          ".features-gen/features/workflow/health.feature.spec.js": 7450
+        }
+      }
+    ],
+    "offset": [20000, 34000, 33000],
+    "other": 481000,
+    "tail": 14000,
+    "wall": 824000
+  },
+  {
+    "run": "52554364257",
+    "start": "2026-12-29T15:37:47Z",
+    "end": "2026-12-29T15:50:24Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 248000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 108360
+        }
+      },
+      {
+        "ms": 461000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 270297
+        }
+      },
+      {
+        "ms": 721000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 20106,
+          ".features-gen/features/web/backfill.feature.spec.js": 27259,
+          ".features-gen/features/web/dialogs.feature.spec.js": 65683,
+          ".features-gen/features/web/export.feature.spec.js": 95632,
+          ".features-gen/features/web/live.feature.spec.js": 122816,
+          ".features-gen/features/web/management.feature.spec.js": 76157,
+          ".features-gen/features/web/motion.feature.spec.js": 67114,
+          ".features-gen/features/web/reactions.feature.spec.js": 20316,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 43924,
+          ".features-gen/features/web/settings.feature.spec.js": 10474,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12788,
+          ".features-gen/features/workflow/health.feature.spec.js": 8989
+        }
+      }
+    ],
+    "offset": [21000, 21000, 21000],
+    "other": 612000,
+    "tail": 12000,
+    "wall": 754000
+  },
+  {
+    "run": "52556949717",
+    "start": "2026-12-29T15:51:38Z",
+    "end": "2026-12-29T16:02:44Z",
+    "pr": false,
+    "ui": [
+      {
+        "ms": 242000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 96266
+        }
+      },
+      {
+        "ms": 468000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 284099
+        }
+      },
+      {
+        "ms": 597000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 16821,
+          ".features-gen/features/web/backfill.feature.spec.js": 28177,
+          ".features-gen/features/web/dialogs.feature.spec.js": 56777,
+          ".features-gen/features/web/export.feature.spec.js": 81074,
+          ".features-gen/features/web/live.feature.spec.js": 111333,
+          ".features-gen/features/web/management.feature.spec.js": 64243,
+          ".features-gen/features/web/motion.feature.spec.js": 56450,
+          ".features-gen/features/web/reactions.feature.spec.js": 17282,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 12396,
+          ".features-gen/features/web/settings.feature.spec.js": 8800,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 10915,
+          ".features-gen/features/workflow/health.feature.spec.js": 7582
+        }
+      }
+    ],
+    "offset": [33000, 34000, 32000],
+    "other": 490000,
+    "tail": 36000,
+    "wall": 665000
+  },
+  {
+    "run": "52564333714",
+    "start": "2026-12-29T16:30:45Z",
+    "end": "2026-12-29T16:44:18Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 227000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 93466
+        }
+      },
+      {
+        "ms": 485000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 296296
+        }
+      },
+      {
+        "ms": 780000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 20327,
+          ".features-gen/features/web/backfill.feature.spec.js": 27445,
+          ".features-gen/features/web/dialogs.feature.spec.js": 66602,
+          ".features-gen/features/web/export.feature.spec.js": 96539,
+          ".features-gen/features/web/live.feature.spec.js": 125183,
+          ".features-gen/features/web/management.feature.spec.js": 77731,
+          ".features-gen/features/web/motion.feature.spec.js": 67966,
+          ".features-gen/features/web/reactions.feature.spec.js": 20433,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 14838,
+          ".features-gen/features/web/settings.feature.spec.js": 10482,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12713,
+          ".features-gen/features/workflow/health.feature.spec.js": 9173
+        }
+      }
+    ],
+    "offset": [18000, 19000, 18000],
+    "other": 630000,
+    "tail": 15000,
+    "wall": 813000
+  },
+  {
+    "run": "52567050900",
+    "start": "2026-12-29T16:45:24Z",
+    "end": "2026-12-29T16:57:56Z",
+    "pr": false,
+    "ui": [
+      {
+        "ms": 226000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 95090
+        }
+      },
+      {
+        "ms": 437000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 274395
+        }
+      },
+      {
+        "ms": 698000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 20821,
+          ".features-gen/features/web/backfill.feature.spec.js": 27760,
+          ".features-gen/features/web/dialogs.feature.spec.js": 67720,
+          ".features-gen/features/web/export.feature.spec.js": 97914,
+          ".features-gen/features/web/live.feature.spec.js": 125336,
+          ".features-gen/features/web/management.feature.spec.js": 78499,
+          ".features-gen/features/web/motion.feature.spec.js": 69328,
+          ".features-gen/features/web/reactions.feature.spec.js": 20821,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 14984,
+          ".features-gen/features/web/settings.feature.spec.js": 10779,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 13196,
+          ".features-gen/features/workflow/health.feature.spec.js": 9326
+        }
+      }
+    ],
+    "offset": [20000, 21000, 20000],
+    "other": 670000,
+    "tail": 33000,
+    "wall": 751000
+  },
+  {
+    "run": "52568532164",
+    "start": "2026-12-29T16:53:24Z",
+    "end": "2026-12-29T17:06:12Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 222000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 86266
+        }
+      },
+      {
+        "ms": 395000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 240571
+        }
+      },
+      {
+        "ms": 729000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 19958,
+          ".features-gen/features/web/backfill.feature.spec.js": 27158,
+          ".features-gen/features/web/dialogs.feature.spec.js": 65803,
+          ".features-gen/features/web/export.feature.spec.js": 95475,
+          ".features-gen/features/web/live.feature.spec.js": 122607,
+          ".features-gen/features/web/management.feature.spec.js": 75517,
+          ".features-gen/features/web/motion.feature.spec.js": 66942,
+          ".features-gen/features/web/reactions.feature.spec.js": 20487,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 44019,
+          ".features-gen/features/web/settings.feature.spec.js": 10350,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12785,
+          ".features-gen/features/workflow/health.feature.spec.js": 8934
+        }
+      }
+    ],
+    "offset": [25000, 19000, 21000],
+    "other": 489000,
+    "tail": 12000,
+    "wall": 762000
+  },
+  {
+    "run": "52579808836",
+    "start": "2026-12-29T17:54:51Z",
+    "end": "2026-12-29T18:06:47Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 231000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 91194
+        }
+      },
+      {
+        "ms": 457000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 265811
+        }
+      },
+      {
+        "ms": 601000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 17135,
+          ".features-gen/features/web/backfill.feature.spec.js": 22510,
+          ".features-gen/features/web/dialogs.feature.spec.js": 55337,
+          ".features-gen/features/web/export.feature.spec.js": 79802,
+          ".features-gen/features/web/live.feature.spec.js": 108394,
+          ".features-gen/features/web/management.feature.spec.js": 63825,
+          ".features-gen/features/web/motion.feature.spec.js": 56032,
+          ".features-gen/features/web/reactions.feature.spec.js": 17135,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 12725,
+          ".features-gen/features/web/settings.feature.spec.js": 8770,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 10900,
+          ".features-gen/features/workflow/health.feature.spec.js": 7533
+        }
+      }
+    ],
+    "offset": [36000, 37000, 40000],
+    "other": 692000,
+    "tail": 15000,
+    "wall": 707000
+  },
+  {
+    "run": "52582278333",
+    "start": "2026-12-29T18:08:29Z",
+    "end": "2026-12-29T18:22:25Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 264000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 108803
+        }
+      },
+      {
+        "ms": 431000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 260549
+        }
+      },
+      {
+        "ms": 792000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 23435,
+          ".features-gen/features/web/backfill.feature.spec.js": 29977,
+          ".features-gen/features/web/dialogs.feature.spec.js": 74330,
+          ".features-gen/features/web/export.feature.spec.js": 108180,
+          ".features-gen/features/web/live.feature.spec.js": 133699,
+          ".features-gen/features/web/management.feature.spec.js": 87306,
+          ".features-gen/features/web/motion.feature.spec.js": 77894,
+          ".features-gen/features/web/reactions.feature.spec.js": 23233,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 16700,
+          ".features-gen/features/web/settings.feature.spec.js": 11667,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 13982,
+          ".features-gen/features/workflow/health.feature.spec.js": 10571
+        }
+      }
+    ],
+    "offset": [27000, 27000, 26000],
+    "other": 514000,
+    "tail": 13000,
+    "wall": 831000
+  },
+  {
+    "run": "52593917080",
+    "start": "2026-12-29T19:13:12Z",
+    "end": "2026-12-29T19:24:48Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 232000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 85316
+        }
+      },
+      {
+        "ms": 496000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 302397
+        }
+      },
+      {
+        "ms": 656000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 18872,
+          ".features-gen/features/web/backfill.feature.spec.js": 24940,
+          ".features-gen/features/web/dialogs.feature.spec.js": 60696,
+          ".features-gen/features/web/export.feature.spec.js": 87509,
+          ".features-gen/features/web/live.feature.spec.js": 116288,
+          ".features-gen/features/web/management.feature.spec.js": 69348,
+          ".features-gen/features/web/motion.feature.spec.js": 61258,
+          ".features-gen/features/web/reactions.feature.spec.js": 18663,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 13778,
+          ".features-gen/features/web/settings.feature.spec.js": 9593,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 11894,
+          ".features-gen/features/workflow/health.feature.spec.js": 8254
+        }
+      }
+    ],
+    "offset": [40000, 25000, 24000],
+    "other": 560000,
+    "tail": 12000,
+    "wall": 692000
+  },
+  {
+    "run": "52596204337",
+    "start": "2026-12-29T19:25:57Z",
+    "end": "2026-12-29T19:48:22Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 221000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 83029
+        }
+      },
+      {
+        "ms": 449000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 268727
+        }
+      },
+      {
+        "ms": 688000,
+        "count": 47,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 20095,
+          ".features-gen/features/web/backfill.feature.spec.js": 26847,
+          ".features-gen/features/web/dialogs.feature.spec.js": 65376,
+          ".features-gen/features/web/export.feature.spec.js": 93978,
+          ".features-gen/features/web/live.feature.spec.js": 121830,
+          ".features-gen/features/web/management.feature.spec.js": 74592,
+          ".features-gen/features/web/motion.feature.spec.js": 66472,
+          ".features-gen/features/web/reactions.feature.spec.js": 20095,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 14515,
+          ".features-gen/features/web/settings.feature.spec.js": 10255,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12541,
+          ".features-gen/features/workflow/health.feature.spec.js": 9023
+        }
+      }
+    ],
+    "offset": [29000, 25000, 638000],
+    "other": 1258000,
+    "tail": 17000,
+    "wall": 1343000
+  },
+  {
+    "run": "52600349446",
+    "start": "2026-12-29T19:49:36Z",
+    "end": "2026-12-29T20:01:21Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 237000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 97410
+        }
+      },
+      {
+        "ms": 451000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 269554
+        }
+      },
+      {
+        "ms": 667000,
+        "count": 49,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 18922,
+          ".features-gen/features/web/backfill.feature.spec.js": 24992,
+          ".features-gen/features/web/dialogs.feature.spec.js": 61450,
+          ".features-gen/features/web/export.feature.spec.js": 88111,
+          ".features-gen/features/web/live.feature.spec.js": 118075,
+          ".features-gen/features/web/management.feature.spec.js": 70060,
+          ".features-gen/features/web/motion.feature.spec.js": 62079,
+          ".features-gen/features/web/reactions.feature.spec.js": 18922,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 13188,
+          ".features-gen/features/web/settings.feature.spec.js": 27918,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 11697,
+          ".features-gen/features/workflow/health.feature.spec.js": 8386
+        }
+      }
+    ],
+    "offset": [23000, 24000, 23000],
+    "other": 506000,
+    "tail": 12000,
+    "wall": 702000
+  },
+  {
+    "run": "52602532627",
+    "start": "2026-12-29T20:02:08Z",
+    "end": "2026-12-29T20:14:55Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 267000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 99566
+        }
+      },
+      {
+        "ms": 472000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 284520
+        }
+      },
+      {
+        "ms": 700000,
+        "count": 49,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 19707,
+          ".features-gen/features/web/backfill.feature.spec.js": 26356,
+          ".features-gen/features/web/dialogs.feature.spec.js": 63660,
+          ".features-gen/features/web/export.feature.spec.js": 92038,
+          ".features-gen/features/web/live.feature.spec.js": 121255,
+          ".features-gen/features/web/management.feature.spec.js": 73144,
+          ".features-gen/features/web/motion.feature.spec.js": 64817,
+          ".features-gen/features/web/reactions.feature.spec.js": 19602,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 14339,
+          ".features-gen/features/web/settings.feature.spec.js": 29086,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12334,
+          ".features-gen/features/workflow/health.feature.spec.js": 8737
+        }
+      }
+    ],
+    "offset": [34000, 30000, 29000],
+    "other": 513000,
+    "tail": 37000,
+    "wall": 766000
+  },
+  {
+    "run": "52605102601",
+    "start": "2026-12-29T20:16:34Z",
+    "end": "2026-12-29T20:32:04Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 232000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 94135
+        }
+      },
+      {
+        "ms": 365000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 214682
+        }
+      },
+      {
+        "ms": 874000,
+        "count": 49,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 18591,
+          ".features-gen/features/web/backfill.feature.spec.js": 24825,
+          ".features-gen/features/web/dialogs.feature.spec.js": 60845,
+          ".features-gen/features/web/export.feature.spec.js": 89698,
+          ".features-gen/features/web/live.feature.spec.js": 117156,
+          ".features-gen/features/web/management.feature.spec.js": 69032,
+          ".features-gen/features/web/motion.feature.spec.js": 61106,
+          ".features-gen/features/web/reactions.feature.spec.js": 18486,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 13046,
+          ".features-gen/features/web/settings.feature.spec.js": 27517,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 11462,
+          ".features-gen/features/workflow/health.feature.spec.js": 8274
+        }
+      }
+    ],
+    "offset": [26000, 22000, 22000],
+    "other": 498000,
+    "tail": 13000,
+    "wall": 909000
+  },
+  {
+    "run": "52608325881",
+    "start": "2026-12-29T20:34:42Z",
+    "end": "2026-12-29T20:48:43Z",
+    "pr": true,
+    "ui": [
+      {
+        "ms": 243000,
+        "count": 3,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/export-search.feature.spec.js": 98415
+        }
+      },
+      {
+        "ms": 487000,
+        "count": 23,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/search.feature.spec.js": 272840
+        }
+      },
+      {
+        "ms": 776000,
+        "count": 49,
+        "workers": 1,
+        "costs": {
+          ".features-gen/features/web/attachments.feature.spec.js": 21034,
+          ".features-gen/features/web/backfill.feature.spec.js": 27661,
+          ".features-gen/features/web/dialogs.feature.spec.js": 67657,
+          ".features-gen/features/web/export.feature.spec.js": 100191,
+          ".features-gen/features/web/live.feature.spec.js": 123896,
+          ".features-gen/features/web/management.feature.spec.js": 77190,
+          ".features-gen/features/web/motion.feature.spec.js": 68964,
+          ".features-gen/features/web/reactions.feature.spec.js": 21344,
+          ".features-gen/features/web/roundtrip.feature.spec.js": 44221,
+          ".features-gen/features/web/settings.feature.spec.js": 30877,
+          ".features-gen/features/web/vector-panel.feature.spec.js": 12847,
+          ".features-gen/features/workflow/health.feature.spec.js": 9346
+        }
+      }
+    ],
+    "offset": [49000, 50000, 49000],
+    "other": 528000,
+    "tail": 15000,
+    "wall": 840000
+  }
+]

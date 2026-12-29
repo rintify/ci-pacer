@@ -33,6 +33,19 @@ test("skew, cold start and noisy history", () => {
   assert.equal(balance(ids, {}, { shards: 5, targetMs: 4500, startupMs: 3000 }).lanes.length, 5);
 });
 
+test("two small lanes achieve the exhaustive optimum including overhead", () => {
+  for (let n = 2; n <= 13; n++) {
+    const ids = Array.from({ length: n }, (_, i) => String(i));
+    const times = Object.fromEntries(ids.map((id, i) => [id, ((i * 411 + n * 19) % 103) + 1]));
+    const sum = ids.reduce((a, id) => a + times[id], 0);
+    let optimum = sum;
+    for (let mask = 1; mask < 2 ** n - 1; mask++) {
+      const a = ids.reduce((s, id, i) => s + (mask & (1 << i) ? times[id] : 0), 0);
+      optimum = Math.min(optimum, Math.max(a, sum - a));
+    }
+    assert.equal(balance(ids, times, { shards: 2, startupMs: 17 }).peakMs, optimum + 17);
+  }
+});
 test("reject broken plans, duplicates, invalid values and unscheduled work", () => {
   for (const bad of [[], ["a", "a"], ["a", ""], ["\n"], [null]]) {
     assert.throws(() => balance(bad, {}, { shards: 2 }));
