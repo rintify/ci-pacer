@@ -6,6 +6,12 @@ import { detach } from "./hooks.mjs";
 
 export const enginePath = ".cipacer/policy.ts";
 const originals = {
+  "tools/coverage-pack.ts": "89c14fe2e95d4d4e523bd1ca7e49216229dc58a2cdee7acb453905048740b9fd",
+  "tools/coverage-record.ts": "7253e86e9dc34e7e2fd27d765a41db83403c5376414b57605e36c5a7ee72baa1",
+  "tools/coverage-report.ts": "8fd7fe96198aa332705fc4f8ca0a305a792543e0202bd4cbd4cace88730c8675",
+  "tools/ci-report.ts": "4d583e1f9245e52bf741ca511745221917918fee4373cc63ea55442570aa32af",
+  ".dockerignore": "69f2def4831083b01a5f953e2639187be14d736847c22135db65da60428c0def",
+  "tools/standalone.ts": "b0b3ca4a9a7c73282d53e6b29431601368119710f4dd8d7215e2b6e166cdd8a0",
   "tools/ci.ts": "14cb9a6988182f62b59edfbc553d6fc45a9f6d6a72d5c603bb7fcdd6ef522978",
   "tools/aggregate.ts": "1235273a2aa6b9fab50a16609a6e600ce90a9fc0b5925d67a57a2f9f9c522394",
   "tools/record.ts": "87213c710a7b60b03dcadbfeebb499bd3c0fc4f462297ae8a5363ba54cab7c77",
@@ -27,115 +33,128 @@ function splice(s, start, end, value) {
   return s.slice(0, a) + value + s.slice(b);
 }
 
-function suite(source) {
-  let s = `import { allSucceeded, coveragePolicy, filterScope, lanes } from "../.cipacer/policy.ts";
-${source}`;
-  s = splice(
-    s,
-    "    const found = targets(scope, name);",
-    "  };",
-    `    return filterScope(scope, (value) => targets(value, name));
-`,
-  );
-  s = splice(
-    s,
-    '  const pull = event === "pull_request";',
-    "export function complete",
-    `  const full =
-    selection === "all" ||
-    (typeof selection === "object" && selection.ui === "all" && selection.integration === "all");
-  return coveragePolicy(event, ref, measured(selection), full);
-}
-`,
-  );
-  s = splice(
-    s,
-    "// CLI arguments",
-    "export type Selection",
-    `const pattern = (group: string) => String.raw\`/features/\${group}\\.feature\\.spec\\.js$\`;
-const routing = lanes(
-  {
-    ui: [pattern("web/export-search"), pattern("web/search"), null],
-    integration: [null, pattern("(?:search/(?:switch|lookup)|backfill/capture)")],
-  },
-  ["check", "integration", "dev-verify"],
-);
-const spec = (feature: string) => \`/\${feature}.spec.js\`;
-export function suite(name: string | undefined) {
-  const lane = routing.lane(name);
-  return {
-    check: name === undefined || name === "check",
-    ui: name === undefined || lane?.group === "ui",
-    integration: name === undefined || name === "integration" || lane?.group === "integration",
-    verify: name === undefined || name === "dev-verify",
-    shard: lane ? [lane.pattern] : [],
-  };
-}
+const suites = String.raw`import { validation } from "../.cipacer/policy.ts";
 
-`,
-  );
-  s = splice(
-    s,
-    "  const [shard]",
-    "/** What one runner",
-    `  return routing.targets(scope, name, spec);
-}
-`,
-  );
-  s = splice(
-    s,
-    '  const ui = ["ui-1/3"',
-    "    ...(all || selection.verify",
-    `  return [
-    "check",
-    ...routing.active("ui", all ? "all" : selection.ui, spec),
-    ...routing.active("integration", all ? "all" : selection.integration, spec),
-`,
-  );
-  return splice(
-    s,
-    "  const results = jobs.filter",
-    "function isPlan",
-    `  return allSucceeded(expected, jobs, "validate (");
-}
-`,
-  );
-}
+export type { Selection } from "../.cipacer/policy.ts";
+
+const pattern = (group: string) => "/features/" + group + "\\.feature\\.spec\\.js$";
+export const { suite, targets, work, planned, measured, recording, complete, parseSelection } =
+  validation({
+    groups: {
+      ui: [pattern("web/export-search"), pattern("web/search"), null],
+      integration: [null, pattern("(?:search/(?:switch|lookup)|backfill/capture)")],
+    },
+    check: "check",
+    verify: "dev-verify",
+    prefix: "validate (",
+    suffix: ")",
+    translate: (feature) => "/" + feature + ".spec.js",
+    workspace: /^(apps|packages)\/[a-z0-9-]+$/,
+    tool: /^tools\/[\w.-]+\.test\.ts$/,
+    feature: /^features\/[\w/-]+\.feature$/,
+  });
+`;
 function impact(source) {
-  let s = source.replace(
-    "import { type Change",
-    'import { changedInputs, closure, consumers, reverseImpact } from "../.cipacer/policy.ts";\nimport { type Change',
+  return String.raw`import { execFileSync } from "node:child_process";
+import { declaresHooks, stepUsers as findSteps } from "../.cipacer/gherkin.ts";
+import { createImpact } from "../.cipacer/policy.ts";
+import {
+  workspaces as discover,
+  onlyAddsScripts,
+  read,
+  references as scan,
+} from "../.cipacer/workspace.ts";
+import { reach } from "./reach.ts";
+
+export type { Plan, Scope } from "../.cipacer/policy.ts";
+export { declaresHooks, onlyAddsScripts };
+${section(source, "export type Reader", "export type Scope")}${section(source, "export const documents", "const specifiers =")}const roots = ["apps", "packages"];
+export const stepUsers = (tracked: string[]) => findSteps(tracked, read);
+${section(source, "const tags =", "/** Which features use")}export const { impact, loaders } = createImpact({
+  files: () =>
+    execFileSync("git", ["ls-files", "-z"], { encoding: "utf8" }).split("\0").filter(Boolean),
+  read,
+  scan: (paths) => scan(paths, roots, otherCommands, /^(@casru\/[\w-]+)(?:\/(.+))?$/),
+  hooks: (path, body) => path.startsWith("features/") && declaresHooks(path, body),
+  steps: stepUsers,
+  tags,
+  explain(path, features) {
+    if (features) console.log(path, "→ 通常検査", ...features);
+    else console.log("全体を選択", path, "影響を限定できません");
+  },
+  document: documents,
+  common: commonOnly,
+  traced,
+  planner: planners,
+  unsafe: runtime,
+  manual() {
+    const scripts = (read("package.json") ?? "").match(/tools\/[\w.-]+\.(?:ts|mjs)/g) ?? [];
+    const files = new Set([...scripts, ...manual, ...otherCommands]);
+    files.delete("tools/local.ts");
+    return files;
+  },
+  verify: new Set(["tools/local.ts", "tools/verify.ts"]),
+  test: /^tools\/.*\.test\.ts$/,
+  spec: /\.feature$/,
+  shared: "features/fixtures.ts",
+  direct: /^\.github\/workflows\/release\.yml$/,
+  isolated: /^tools\/[\w.-]+\.test\.ts$/,
+  prepare: (file, base) => file === "package.json" && onlyAddsScripts(base(file), read(file)),
+  root: (file) =>
+    file.match(/^((?:apps|packages)\/[a-z0-9-]+)\/src\//)?.[1] ??
+    (/^apps\/web\/(index\.html|vite\.config\.ts|public\/)/.test(file) ? "apps/web" : undefined),
+  known: workspaceRoot,
+  workspace: () => discover(roots),
+  web: webOnly,
+  app: /^apps\//,
+  unit: /\.test\.tsx?$/,
+  featureSource: /^apps\/web\//,
+  featureDirectory: /^features\//,
+  reach,
+});
+`;
+}
+function independent(source) {
+  return (
+    section(source, "// Standalone checks", "const owned =").replace(
+      'import { createHash } from "node:crypto";\n',
+      "",
+    ) +
+    section(source, "const supported =", "const definition =")
+      .replace(
+        "export function classify(\n",
+        "export function classify(\n  owned: RegExp,\n  excluded: Set<string>,\n",
+      )
+      .replace(
+        'path === "tools/standalone.ts" ||\n      path === "tools/standalone.test.ts"',
+        "excluded.has(path)",
+      ) +
+    section(source, "export function verifyFiles", "  if (direct.some") +
+    "}\n"
   );
-  s = splice(s, "function closure(", "function unquote(", "");
-  s = splice(
-    s,
-    "  const importers = new Map",
-    "/** Features whose",
-    String.raw`  return reverseImpact(imports, files, (f) => /^tools\/.*\.test\.ts$/.test(f));
+}
+function standalone(source) {
+  return `import { strict as assert } from "node:assert";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { classify as choose, verifyFiles as verify } from "../.cipacer/standalone.ts";
+
+${section(source, "const owned =", "const supported =")}${section(source, "const read =", "const files =")}export function classify(
+  changes: string[],
+  tracked?: string[],
+  source?: (path: string) => string | undefined,
+) {
+  const excluded = new Set([
+    "tools/standalone.ts",
+    "tools/standalone.test.ts",
+    ".cipacer/runtime.gz",
+    ".cipacer/install.lock",
+  ]);
+  return choose(owned, excluded, changes, tracked, source);
 }
 
-`,
-  );
-  s = splice(
-    s,
-    "  if (unsafe || !files.length)",
-    "  if (inputs.every",
-    `  const inputs = changedInputs(files, unsafe, (file) => documents.test(file));
-  if (inputs === "all") return everything("削除・改名、mainの取り込み、古い分岐、差分なし");
-  if (inputs === "docs") return inputs;
-`,
-  );
-  return splice(
-    s,
-    "  // Set iteration also visits newly",
-    "    if (![...roots].some",
-    `  const roots = consumers(changed, changed.size ? workspaces() : [], (dir) =>
-    workspaceRoot.test(dir),
-  );
-  if (!roots) return everything("未知のワークスペース");
-  if (roots.size) {
-`,
-  );
+${section(source, "const definition =", "  for (const file of direct)")}  verify(direct);
+${source.slice(source.indexOf("  if (direct.some"))}`;
 }
 function section(source, start, end) {
   const i = source.indexOf(start),
@@ -170,6 +189,33 @@ function modules(files) {
 `,
   ).replace('from "node:module";', 'from "node:module";\nimport { hitTests } from "./policy.ts";');
   return {
+    ".cipacer/capture.ts": splice(
+      files["tools/coverage-record.ts"],
+      "/** Where the containers",
+      "// Partial records",
+      "",
+    ),
+    ".cipacer/v8.ts": `${section(
+      files["tools/coverage-pack.ts"],
+      "import { createHash",
+      "// Give the containers",
+    )
+      .replace(
+        'import { readdirSync, readFileSync } from "node:fs";\nimport { join } from "node:path";\n',
+        "",
+      )
+      .replace(
+        'import { folders, incomplete } from "./coverage-record.ts";\nimport { inScope } from "./coverage-report.ts";\n',
+        "",
+      )
+      .replace("type Raw =", "export type Raw =")
+      .replace("function relative(", "export function relative(")
+      .replace(
+        'function add(files: Pack["files"], script: Script, map: Cached, roots: string[])',
+        'export function add(\n  files: Pack["files"],\n  script: Script,\n  map: Cached,\n  roots: string[],\n  inScope: (path: string) => boolean,\n)',
+      )
+      .trimEnd()}\n`,
+    ".cipacer/standalone.ts": independent(files["tools/standalone.ts"]),
     ".cipacer/gherkin.ts": `${gherkin.trimEnd()}\n`,
     ".cipacer/trace.ts": trace,
     ".cipacer/records.ts": `import { execFileSync } from "node:child_process";
@@ -177,10 +223,10 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { combineRecords as merge } from "./policy.ts";
+import { combineRecords as merge, offsetIndex } from "./policy.ts";
 import { type Change, digest, hunks, type Records } from "./trace.ts";
 
-${section(record, "type Script =", "const sorted =")}${section(record, "// A container's record", "type Run =").replace("collect(raw: string, roots: string[], read: (path: string) => string): Records", "collect(\n  raw: string,\n  roots: string[],\n  read: (path: string) => string,\n  inScope: (path: string) => boolean,\n): Records")}${section(record, "/** How each file", "if (process.argv[1]").trimEnd()}
+${section(record, "type Script =", "const sorted =")}${section(record, "// A container's record", "type Run =").replace("let line = 0;\n          while ((starts[line + 1] ?? Infinity) <= offset) line++;", "const line = offsetIndex(starts, offset);").replace("collect(raw: string, roots: string[], read: (path: string) => string): Records", "collect(\n  raw: string,\n  roots: string[],\n  read: (path: string) => string,\n  inScope: (path: string) => boolean,\n): Records")}${section(record, "/** How each file", "if (process.argv[1]").trimEnd()}
 `,
     ".cipacer/workspace.ts": `import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -205,7 +251,7 @@ ${section(impact, "const specifiers =", "function closure(")
 function driver(source) {
   let s = source.replace(
     "import { attempt }",
-    'import { historyIndex, publishPlan } from "../.cipacer/policy.ts";\nimport { attempt }',
+    'import { historyIndex, proofs, publishPlan, runChecks, selectChange } from "../.cipacer/policy.ts";\nimport { attempt }',
   );
   s = splice(
     s,
@@ -245,6 +291,89 @@ const index = historyIndex(command, (paths) => {
   );
 `,
   );
+  s = splice(
+    s,
+    "function merged(",
+    "function mainPush(",
+    `const { merged, passed, load } = proofs(
+  command,
+  { mainSelection, previousSuccess },
+  "refs/heads/main",
+  "validated",
+  Number(process.env.GITHUB_RUN_NUMBER),
+);
+`,
+  );
+  s = splice(
+    s,
+    "  const { direct, rest }",
+    "function pnpm(",
+    `  return selectChange(
+    files,
+    unsafe,
+    classify,
+    collect,
+    (rest) =>
+      impact(
+        rest,
+        false,
+        (path) => command("git", "show", \`\${base}:\${path}\`),
+        () => {
+          const origin = index.baseline(base);
+          const dir = resolve(".local/records");
+          const records = load(repository, origin, (id) =>
+            fetchRecords(command, repository, origin, dir, id),
+          );
+          return records && { records, change: changesSince(base) };
+        },
+      ),
+    () => command("git", "diff", "--check", base, head),
+  );
+}
+
+`,
+  );
+  const indent = (text) =>
+    text
+      .trimEnd()
+      .split("\n")
+      .map((line) => `  ${line}`)
+      .join("\n");
+  const tools = section(
+    source,
+    '    pnpm("exec", "biome", "check", ...plan.tools);',
+    "  } else {",
+  ).replaceAll("plan.tools", "tests");
+  const projects = section(source, "    const filters =", "  }\n  if (full || plan.bdd)")
+    .replace('plan.tools !== "all" && plan.tools.length', "tests.length")
+    .replace("...plan.tools", "...tests")
+    .replace("plan.bdd", "bdd");
+  const scenarios = section(
+    source,
+    "    if (coverage && pullRequest)",
+    "\n  }\n}\nif (coverage && (run.ui",
+  );
+  s = splice(
+    s,
+    "if (run.check) {",
+    "if (coverage && (run.ui",
+    `if (run.check) {
+  runChecks(plan, {
+    installed: (dir) => existsSync(\`\${dir}/package.json\`),
+    full: () => pnpm("check:base"),
+    tools(tests) {
+${indent(tools)}
+    },
+    projects(roots, tests, bdd) {
+${indent(projects)}
+    },
+    scenarios() {
+${indent(scenarios)}
+    },
+  });
+}
+`,
+  );
   return splice(
     s,
     "  appendFileSync(",
@@ -254,6 +383,42 @@ const index = historyIndex(command, (paths) => {
 }
 function transform(file, source) {
   switch (file) {
+    case "tools/ci-report.ts":
+      return `import { readFileSync } from "node:fs";
+import { timingReport } from "../.cipacer/policy.ts";
+
+export const report = timingReport("pr-ci", "main");
+${source.slice(source.indexOf("if (import.meta.main)"))}`;
+    case "tools/coverage-record.ts":
+      return `export { attempt, folders, incomplete, markIncomplete, noteKill } from "../.cipacer/capture.ts";
+
+${section(source, "/** Where the containers", "// Partial records").trimEnd()}
+`;
+    case "tools/coverage-pack.ts":
+      return `import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { add, type Pack, type Raw, relative } from "../.cipacer/v8.ts";
+import { folders, incomplete } from "./coverage-record.ts";
+import { inScope } from "./coverage-report.ts";
+
+export type { Pack, Point } from "../.cipacer/v8.ts";
+
+${source.slice(source.indexOf("// Give the containers")).replace("add(files, script, map, roots)) used = true;", "add(files, script, map, roots, inScope))\n        used = true;")}`;
+    case "tools/coverage-report.ts":
+      return `import { coverageLookup, changedLines as selectLines } from "../.cipacer/policy.ts";\n${splice(
+        source,
+        "export function changedLines",
+        "function collect(",
+        `export const changedLines = (diff: string) => selectLines(diff, inScope);
+
+`,
+      )
+        .replace(
+          "  const rows: string[] = [];\n  const unseen:",
+          "  const indices = new Map([...files].map(([path, forms]) => [path, coverageLookup(forms)]));\n  const rows: string[] = [];\n  const unseen:",
+        )
+        .replace("for (const forms of files.values())", "for (const [path, forms] of files)")
+        .replaceAll("reached(forms, line, column)", "indices.get(path)?.(line, column)")}`;
     case "tools/ci.ts":
       return driver(source);
     case "tools/aggregate.ts":
@@ -315,30 +480,13 @@ export const { reusable, previousSuccess, mainSelection } = githubPolicy({
     case "tools/main-selection.ts":
       return 'export { mainSelection } from "./reuse.ts";\n';
     case "tools/suite.ts":
-      return suite(source);
+      return suites;
     case "tools/impact.ts":
-      return splice(
-        impact(source),
-        "import { existsSync,",
-        "type Targets =",
-        `import { declaresHooks, stepUsers as findSteps } from "../.cipacer/gherkin.ts";
-import { changedInputs, closure, consumers, reverseImpact } from "../.cipacer/policy.ts";
-import {
-  workspaces as discover,
-  onlyAddsScripts,
-  read,
-  references as scan,
-} from "../.cipacer/workspace.ts";
-import { type Change, type Records, reach } from "./reach.ts";
-
-export { declaresHooks, onlyAddsScripts };
-${section(source, "export type Reader", "const specifiers =")}const roots = ["apps", "packages"];
-const workspaces = () => discover(roots);
-const references = (tracked: string[]) =>
-  scan(tracked, roots, otherCommands, /^(@casru\\/[\\w-]+)(?:\\/(.+))?$/);
-export const stepUsers = (tracked: string[]) => findSteps(tracked, read);
-${section(source, "const tags =", "/** Which features use")}`,
-      );
+      return impact(source);
+    case "tools/standalone.ts":
+      return standalone(source);
+    case ".dockerignore":
+      return `${source}!.cipacer/policy.ts\n!.cipacer/trace.ts\n!.cipacer/gherkin.ts\n!.cipacer/workspace.ts\n!.cipacer/records.ts\n!.cipacer/standalone.ts\n!.cipacer/capture.ts\n!.cipacer/v8.ts\n`;
     default:
       throw Error("Unknown migration target");
   }

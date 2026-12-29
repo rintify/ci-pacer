@@ -1,24 +1,27 @@
 # 既存CIを一括移行する
 
-[CASruDiscordArchive 8349e59](https://github.com/CASru-IT/CASruDiscordArchive/tree/8349e59fcbafa92580d5db5a8386c5699778ff30)で確認した8ファイルを対象にする。対象リポジトリのルートで実行する。
+[CASruDiscordArchive 8349e59](https://github.com/CASru-IT/CASruDiscordArchive/tree/8349e59fcbafa92580d5db5a8386c5699778ff30)で確認した13ファイルを対象にする。対象リポジトリのルートで実行する。
 
 ```sh
 npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.3.0/ci-pacer.tgz setup --migrate
 ```
 
-通常の `setup` は自動検出と追加導入を行う。`--migrate` は対象ソースのハッシュを照合し、未知の版や編集済みの管理ファイルがあれば書き込み前に停止する。末尾に `--dry-run` を付けて変更対象を確認できる。Gitに含めるのは `.cipacer/`、変更されたワークフロー、以下の8ファイル。元の呼び出し口は必要なので削除しない。
+通常の `setup` は自動検出と追加導入を行う。`--migrate` は対象ソースのハッシュを照合し、未知の版や編集済みの管理ファイルがあれば書き込み前に停止する。末尾に `--dry-run` を付けて変更対象を確認できる。Gitに含めるのは `.cipacer/`、変更されたワークフロー、Dockerの検査ステージで読み込む8個のTypeScriptファイルだけを許可する `.dockerignore` の追記、以下の13ファイル。元の呼び出し口は必要なので削除しない。
 
-| tools/ 以下                 | 共通化した処理                                                 |
-| --------------------------- | -------------------------------------------------------------- |
-| ci.ts                       | Gitの差分、履歴の遡及、検査計画の出力                          |
-| reuse.ts、main-selection.ts | 同じ検証対象の成功確認、マージ後の再利用条件                   |
-| impact.ts                   | 逆依存、ワークスペース探索、Gherkinの参照解析                  |
-| suite.ts、aggregate.ts      | 分割と補集合、記録条件、必須ジョブの過不足・失敗の検出         |
-| reach.ts、record.ts         | 変更行と関数の対応付け、カバレッジ収集、異なる版を除外した統合 |
+| tools/ 以下                                              | 共通化した処理                                                 |
+| -------------------------------------------------------- | -------------------------------------------------------------- |
+| standalone.ts                                            | 独立ディレクトリの判定と構文検査                               |
+| ci-report.ts                                             | ゲート待ち時間、再試行、キューと実行時間の集計                 |
+| coverage-pack.ts、coverage-record.ts、coverage-report.ts | V8データの変換、記録の欠損検知、変更行と通過位置の照合         |
+| ci.ts                                                    | Gitの差分、履歴の遡及、検査計画の出力、通常・部分検査の実行順  |
+| reuse.ts、main-selection.ts                              | 同じ検証対象の成功確認、マージ後の再利用条件                   |
+| impact.ts                                                | 逆依存、ワークスペース探索、Gherkinの参照解析                  |
+| suite.ts、aggregate.ts                                   | 分割と補集合、記録条件、必須ジョブの過不足・失敗の検出         |
+| reach.ts、record.ts                                      | 変更行と関数の対応付け、カバレッジ収集、異なる版を除外した統合 |
 
 `.cipacer/policy.ts` はCI Pacer配布物の共通ライブラリ。ほかのプロジェクトでも `node .cipacer/run.cjs policy` でソースを標準出力に取り出せる。`githubPolicy` でブランチと必須ゲート、`lanes` で分割規則、`historyIndex` で履歴の参照方法を指定できる。実行時にパッケージ導入は不要。
 
-`workspace.ts`、`gherkin.ts`、`trace.ts`、`records.ts` は導入先の既存コードからローカルで抽出する。対象ディレクトリ、タグ、検査コマンド、成果物の取得、レビュー条件などプロジェクト固有の規則は残る。ランナーは従来の互換版更新に従う。検査を省略できる判定コードは導入時点に固定し、遠隔更新しない。`node .cipacer/run.cjs uninstall` は `install.lock` の圧縮バックアップを照合し、変更していないファイルを復元する。移行後に対象ソースを編集した場合はそのまま停止する。
+`workspace.ts`、`gherkin.ts`、`trace.ts`、`records.ts`、`standalone.ts`、`capture.ts`、`v8.ts` は導入先の既存コードからローカルで抽出する。対象ディレクトリ、タグ、検査コマンド、成果物の取得、レビュー条件などプロジェクト固有の規則は残る。ランナーは従来の互換版更新に従う。検査を省略できる判定コードは導入時点に固定し、遠隔更新しない。`node .cipacer/run.cjs uninstall` は `install.lock` の圧縮バックアップを照合し、変更していないファイルを復元する。移行後に対象ソースを編集した場合はそのまま停止する。
 
 ## 検証と比較
 

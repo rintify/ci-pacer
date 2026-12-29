@@ -8,6 +8,59 @@ const policy = await import(
   `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString("base64")}`
 );
 
+test("missing workspaces force full checks before scenarios and unsafe paths keep direct checks", () => {
+  const events = [];
+  const steps = {
+    installed: () => false,
+    full: () => events.push("full"),
+    scenarios: () => events.push("bdd"),
+    tools: () => events.push("tools"),
+    projects: () => events.push("projects"),
+  };
+  policy.runChecks({ check: ["gone"], bdd: false }, steps);
+  policy.runChecks({ check: [], tools: ["test"], bdd: false }, steps);
+  policy.runChecks({ check: ["known"], tools: [], bdd: true }, { ...steps, installed: () => true });
+  assert.deepEqual(events, ["full", "bdd", "tools", "projects", "bdd"]);
+  const direct = [];
+  assert.equal(
+    policy.selectChange(
+      ["file"],
+      true,
+      (paths) => ({ direct: paths, rest: [] }),
+      (files) => direct.push(...files),
+      assert.fail,
+      assert.fail,
+    ),
+    "all",
+  );
+  assert.deepEqual(direct, ["file"]);
+});
+test("validation groups reject invalid paths, skipped suites and missing results", () => {
+  const plan = policy.validation({
+    groups: { ui: ["export$", null], integration: [null, "heavy$"] },
+    check: "check",
+    verify: "verify",
+    prefix: "test (",
+    suffix: ")",
+    translate: String,
+    workspace: /^src$/,
+    tool: /^test$/,
+    feature: /^\w+$/,
+  });
+  const value = {
+    check: ["src"],
+    tools: [],
+    ui: ["export"],
+    integration: [],
+    bdd: false,
+    verify: false,
+    coverage: false,
+  };
+  assert.deepEqual(plan.planned(plan.parseSelection(JSON.stringify(value))), ["check", "ui-1/2"]);
+  assert.throws(() => plan.parseSelection(JSON.stringify({ ...value, ui: ["../x"] })));
+  assert.equal(plan.complete(value, []), false);
+  assert.deepEqual(plan.work(value, "ui-2/2").ui, undefined);
+});
 test("graph traversal keeps cyclic consumers and skips only recognized documents", () => {
   assert.equal(
     policy.changedInputs(["readme"], true, () => true),
@@ -174,4 +227,37 @@ test("gate requires a complete tag plan and an exact list of successful checks",
   assert.equal(policy.jobGate("failure", "branch", true, jobs, "app / ", validate), false);
   assert.throws(() => policy.publishPlan("all", ["x", "x"], ["x"], false));
   assert.deepEqual(policy.publishPlan("docs", [], ["x"], false).skipped, ["x"]);
+});
+
+test("indexed coverage equals the nearest preceding marker in each compiled form", () => {
+  const forms = [
+    [
+      [1, 7, true],
+      [1, 9, false],
+      [3, 2, true],
+      [1, 7, false],
+    ],
+    [
+      [1, 5, true],
+      [1, 8, false],
+      [2, 5, true],
+    ],
+  ];
+  const hit = policy.coverageLookup(forms);
+  for (let line = 0; line < 5; line++)
+    for (let col = 0; col < 15; col++) {
+      const expected = forms.some(
+        (form) =>
+          form
+            .filter(([l, c]) => l === line && c <= col)
+            .sort((a, b) => a[1] - b[1])
+            .at(-1)?.[2],
+      );
+      assert.equal(hit(line, col), expected);
+    }
+  const changed = policy.changedLines("+++ b/src/a\n@@ -2 +3,2 @@\n+++ b/b\n@@ -9 +10 @@", (p) =>
+    p.startsWith("src/"),
+  );
+  assert.deepEqual([...changed.get("src/a")], [3, 4]);
+  assert.equal(changed.size, 1);
 });

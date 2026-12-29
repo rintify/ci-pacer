@@ -352,6 +352,9 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       ? [
           enginePath,
           ".cipacer/gherkin.ts",
+          ".cipacer/standalone.ts",
+          ".cipacer/capture.ts",
+          ".cipacer/v8.ts",
           ".cipacer/trace.ts",
           ".cipacer/workspace.ts",
           ".cipacer/records.ts",

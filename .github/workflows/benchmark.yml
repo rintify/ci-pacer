@@ -112,12 +112,12 @@ jobs:
       - name: Verify installed adapter against current validation contracts
         if: inputs.mode == 'list'
         run: |
-          git add .cipacer .github/workflows/ci-pacer.yml .github/workflows/pr.yml tools/{ci,aggregate,reach,record,suite,impact,reuse,main-selection}.ts
+          git add .cipacer .github/workflows/ci-pacer.yml .github/workflows/pr.yml .dockerignore tools/{coverage-pack,coverage-record,coverage-report,ci-report,standalone,ci,aggregate,reach,record,suite,impact,reuse,main-selection}.ts
           node ../scripts/replay-policy.mjs compare "$RUNNER_TEMP/policy.json"
           pnpm check:base
           pnpm test:bdd
           CI_PACER_OFFLINE=1 node .cipacer/run.cjs uninstall
-          git diff --exit-code HEAD -- tools .github/workflows .cipacer
+          git diff --exit-code HEAD -- .dockerignore tools .github/workflows .cipacer
       - name: Isolate the disposable search volume for a diagnostic run
         if: matrix.suite == 'ui-2/3' && (inputs.mode == 'search-volume' || inputs.mode == 'calibrated')
         run: |

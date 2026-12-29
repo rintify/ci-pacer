@@ -399,3 +399,559 @@ export function hitTests(
   }
   return narrowest?.[2] ?? defaults;
 }
+
+export type Scope = string[] | "all";
+export type Plan = {
+  check: string[] | null;
+  tools: Scope;
+  bdd: boolean;
+  ui: Scope;
+  integration: Scope;
+  verify: boolean;
+  coverage: boolean;
+};
+export type Selection = Plan | "all" | "docs" | "same" | "direct";
+type Files = (file: string) => string | undefined;
+type Index = {
+  users: Map<string, Set<string>>;
+  imports: Map<string, string[]>;
+  typed: Set<string>;
+};
+type Usage = { used: Map<string, Set<string>>; unresolved: string[] };
+type Runtime<C> = { records: CoverageIndex; change: (file: string) => C };
+type ImpactConfig<C> = {
+  explain?: (path: string, features?: string[]) => void;
+  files: () => string[];
+  read: Files;
+  scan: (files: string[]) => Index;
+  hooks: (path: string, source: string) => boolean;
+  steps: (files: string[]) => Usage;
+  tags: (text: string) => Set<string>;
+  document: RegExp;
+  common: RegExp;
+  traced: RegExp;
+  planner: string[];
+  unsafe: Set<string>;
+  manual: () => Set<string>;
+  verify: Set<string>;
+  test: RegExp;
+  spec: RegExp;
+  shared: string;
+  direct: RegExp;
+  isolated: RegExp;
+  prepare: (file: string, base: Files) => boolean;
+  root: (file: string) => string | undefined;
+  known: RegExp;
+  workspace: () => { dir: string; name: string; uses: string[] }[];
+  web: Set<string>;
+  app: RegExp;
+  unit: RegExp;
+  featureSource: RegExp;
+  featureDirectory: RegExp;
+  reach: (records: CoverageIndex, file: string, change: C) => string[] | string;
+};
+function memo<T>(get: () => T) {
+  let value: T | undefined;
+  return () => (value ??= get());
+}
+// A checkout supplies paths and language bindings. Each index is built lazily once.
+export function createImpact<C>(cfg: ImpactConfig<C>) {
+  const files = memo(cfg.files);
+  const index = memo(() => cfg.scan(files()));
+  const usage = memo(() => cfg.steps(files()));
+  const planners = memo(() => closure(cfg.planner, (f) => index().imports.get(f) ?? []));
+  const manual = memo(cfg.manual);
+  const dependents = (paths: string[]) => closure(paths, (p) => index().users.get(p) ?? []);
+  const tests = (graph: Index["imports"], paths: string[]) =>
+    reverseImpact(graph, paths, (p) => cfg.test.test(p));
+  function loaders(tracked: string[], paths: string[], imports = cfg.scan(tracked).imports) {
+    const { tools, reached } = tests(imports, paths);
+    const { used } = cfg.steps(tracked);
+    return {
+      tools,
+      features: reached.flatMap((p) => [...(used.get(p) ?? [])]),
+      screens: reached.some((p) => cfg.featureSource.test(p)),
+    };
+  }
+  function trace(path: string) {
+    if (planners().has(path)) return;
+    const { users, typed } = index();
+    const { used, unresolved } = usage();
+    let verify = false,
+      known = !users.has(path) && typed.has(path);
+    const features = new Set<string>();
+    for (const file of dependents([path])) {
+      if (
+        cfg.unsafe.has(file) ||
+        (cfg.featureDirectory.test(file) && cfg.hooks(file, cfg.read(file) ?? ""))
+      )
+        return;
+      verify ||= cfg.verify.has(file);
+      known ||=
+        verify ||
+        cfg.test.test(file) ||
+        manual().has(file) ||
+        cfg.direct.test(file) ||
+        cfg.common.test(file);
+      if (cfg.spec.test(file)) features.add(file);
+      else if (file === cfg.shared) {
+        for (const spec of files()) if (cfg.spec.test(spec)) features.add(spec);
+      } else {
+        const matches = used.get(file);
+        if (matches?.size) for (const spec of [...matches, ...unresolved]) features.add(spec);
+      }
+    }
+    return known || features.size ? { features, verify } : undefined;
+  }
+  function impact(
+    paths: string[],
+    unsafe = false,
+    base: Files = () => undefined,
+    input?: Runtime<C> | (() => Runtime<C> | undefined),
+  ): "docs" | "all" | Plan {
+    const changes = changedInputs(paths, unsafe, (p) => cfg.document.test(p));
+    if (typeof changes === "string") return changes;
+    if (changes.every((p) => cfg.isolated.test(p) && !index().users.has(p)))
+      return {
+        check: [],
+        tools: changes,
+        bdd: false,
+        ui: [],
+        integration: [],
+        verify: false,
+        coverage: false,
+      };
+    const unit = new Set<string>(),
+      sources = new Map<string, string>(),
+      ui = new Set<string>(),
+      integration = new Set<string>();
+    let full = false,
+      verify = false;
+    function add(feature: string) {
+      const tags = cfg.tags(cfg.read(feature) ?? "");
+      if (tags.has("ui")) ui.add(feature);
+      if (tags.has("integration")) integration.add(feature);
+      return tags.size > 0;
+    }
+    for (const path of changes) {
+      const root = cfg.root(path);
+      if (root) {
+        if (!cfg.known.test(root)) return "all";
+        if (cfg.unit.test(path) && !index().users.has(path)) unit.add(root);
+        else sources.set(path, root);
+        continue;
+      }
+      full = true;
+      if (cfg.common.test(path) || cfg.prepare(path, base)) continue;
+      const result = cfg.traced.test(path) ? trace(path) : undefined;
+      if (!result) {
+        cfg.explain?.(path);
+        return "all";
+      }
+      cfg.explain?.(path, [...result.features]);
+      verify ||= result.verify;
+      for (const feature of result.features) if (!add(feature)) return "all";
+    }
+    const roots = consumers(new Set(sources.values()), sources.size ? cfg.workspace() : [], (p) =>
+      cfg.known.test(p),
+    );
+    if (!roots || (roots.size && ![...roots].some((p) => cfg.app.test(p)))) return "all";
+    const server = [...roots].some((p) => !cfg.web.has(p));
+    const changed = [...sources.keys()];
+    const data = server ? (typeof input === "function" ? input() : input) : undefined;
+    let whole = server && !data;
+    const hit = new Set<string>();
+    if (data)
+      for (const [file, dir] of sources) {
+        if (cfg.web.has(dir)) continue;
+        const matches = cfg.reach(data.records, file, data.change(file));
+        if (typeof matches === "string") {
+          whole = true;
+          break;
+        }
+        for (const test of matches) hit.add(test);
+      }
+    let tools: Scope = full ? "all" : [];
+    let screens = [...sources.values()].some((dir) => cfg.web.has(dir));
+    if (data && !whole) {
+      const loaded = loaders(files(), changed, index().imports);
+      if (!full) tools = loaded.tools;
+      screens ||= loaded.screens;
+      const known = new Set(data.records.features);
+      for (const path of files()) if (cfg.spec.test(path) && !known.has(path)) hit.add(path);
+      for (const path of [...hit, ...loaded.features]) if (!add(path)) return "all";
+    } else if (!full && changed.length) tools = tests(index().imports, changed).tools;
+    return {
+      tools,
+      check: full ? null : union([...roots, ...unit]),
+      bdd:
+        server ||
+        (roots.size > 0 && [...dependents(changed)].some((p) => cfg.featureDirectory.test(p))),
+      ui: whole || screens || (roots.size && !server) ? "all" : [...ui].sort(),
+      integration: whole ? "all" : [...integration].sort(),
+      verify: verify || server,
+      coverage: server,
+    };
+  }
+  return { impact, loaders };
+}
+
+export function validation(cfg: {
+  groups: { ui: (string | null)[]; integration: (string | null)[] };
+  check: string;
+  verify: string;
+  prefix: string;
+  suffix: string;
+  translate: (file: string) => string;
+  workspace: RegExp;
+  tool: RegExp;
+  feature: RegExp;
+}) {
+  const { check, verify, translate } = cfg;
+  const route = lanes(cfg.groups, [check, verify, "integration"]);
+  function suite(name: string | undefined) {
+    const lane = route.lane(name);
+    return {
+      check: name === undefined || name === check,
+      verify: name === undefined || name === verify,
+      ui: name === undefined || lane?.group === "ui",
+      integration: name === undefined || name === "integration" || lane?.group === "integration",
+      shard: lane ? [lane.pattern] : [],
+    };
+  }
+  function planned(value: Selection) {
+    if (typeof value === "string" && value !== "all") return [];
+    const plan = value === "all" ? undefined : value;
+    return [
+      check,
+      ...route.active("ui", plan?.ui ?? "all", translate),
+      ...route.active("integration", plan?.integration ?? "all", translate),
+      ...(!plan || plan.verify ? [verify] : []),
+    ];
+  }
+  const targets = (scope: Scope, name: string | undefined) => route.targets(scope, name, translate);
+  function work(value: Selection, name: string | undefined) {
+    const run = suite(name);
+    const plan = typeof value === "object" ? value : undefined;
+    const files = (key: "ui" | "integration") =>
+      run[key] ? filterScope(plan?.[key] ?? "all", (scope) => targets(scope, name)) : undefined;
+    return {
+      check: run.check,
+      ui: files("ui"),
+      integration: files("integration"),
+      verify: run.verify && (!plan || plan.verify),
+    };
+  }
+  const measured = (v: Selection) => v === "all" || (typeof v === "object" && v.coverage);
+  function recording(v: Selection, event?: string, ref?: string) {
+    return coveragePolicy(
+      event,
+      ref,
+      measured(v),
+      v === "all" || (typeof v === "object" && v.ui === "all" && v.integration === "all"),
+    );
+  }
+  function complete(value: Selection, jobs: unknown[]) {
+    return allSucceeded(
+      planned(value).map((name) => cfg.prefix + name + cfg.suffix),
+      jobs,
+      cfg.prefix,
+    );
+  }
+  function parseSelection(raw: string): Selection {
+    const value = JSON.parse(raw);
+    if (["docs", "same", "direct", "all"].includes(value)) return value;
+    if (!value || typeof value !== "object" || Array.isArray(value)) throw Error("Invalid CI plan");
+    const { check: roots, tools, bdd, ui, integration, verify, coverage, ...extra } = value;
+    const list = (a: unknown, re: RegExp) =>
+      Array.isArray(a) && a.every((p) => typeof p === "string" && re.test(p));
+    if (
+      Object.keys(extra).length ||
+      !(roots === null ? tools === "all" : list(roots, cfg.workspace) && list(tools, cfg.tool)) ||
+      ![ui, integration].every((s) => s === "all" || list(s, cfg.feature)) ||
+      ![bdd, verify, coverage].every((b) => typeof b === "boolean")
+    )
+      throw Error("Invalid CI plan");
+    return value;
+  }
+  return { suite, targets, work, planned, measured, recording, complete, parseSelection };
+}
+
+export function proofs(
+  run: Command,
+  policy: Pick<ReturnType<typeof githubPolicy>, "mainSelection" | "previousSuccess">,
+  branch: string,
+  marker: string,
+  number: number,
+) {
+  const git = (...args: string[]) => run("git", ...args);
+  const api = (repository: string, path: string) =>
+    JSON.parse(run("gh", "api", `repos/${repository}/${path}`));
+  function check(repository: string, head: string, key: string, confirm?: (id: number) => void) {
+    return policy.previousSuccess(
+      number,
+      head,
+      key,
+      (path) => api(repository, `actions/${path}`),
+      confirm,
+    );
+  }
+  function merged(
+    repository: string,
+    before: string,
+    after: string,
+    attempt: string,
+    confirm?: (id: number) => void,
+  ) {
+    const parents = git("show", "-s", "--format=%P", after).split(" ");
+    const tree = git("rev-parse", `${after}^{tree}`);
+    return policy.mainSelection(
+      { branch, base: before, sha: after, attempt, parents, tree },
+      () => api(repository, `commits/${after}/pulls`),
+      (key, head) => check(repository, head, key, confirm),
+    );
+  }
+  function passed(repository: string, pr: number, base: string, sha: string) {
+    const key = [marker, pr, base, sha, git("rev-parse", "HEAD^{tree}")].join(" ");
+    return check(repository, sha, key);
+  }
+  function load<T>(repository: string, origin: string, fetch: (id?: number) => T | undefined) {
+    let source: number | undefined;
+    merged(repository, git("show", "-s", "--format=%P", origin), origin, "1", (id) => {
+      source = id;
+    });
+    return (source && fetch(source)) || fetch();
+  }
+  return { merged, passed, load };
+}
+
+export function runChecks(
+  plan: Plan | undefined,
+  steps: {
+    installed: (dir: string) => boolean;
+    full: () => void;
+    tools: (files: string[]) => void;
+    projects: (dirs: string[], tests: string[], bdd: boolean) => void;
+    scenarios: () => void;
+  },
+) {
+  const roots = plan?.check;
+  if (!plan || !roots || roots.some((p) => !steps.installed(p))) {
+    steps.full();
+    steps.scenarios();
+    return;
+  }
+  if (!roots.length) {
+    if (plan.tools === "all" || !plan.tools.length) throw Error("Missing tool tests");
+    steps.tools(plan.tools);
+  } else steps.projects(roots, plan.tools === "all" ? [] : plan.tools, plan.bdd);
+  if (plan.bdd) steps.scenarios();
+}
+export function selectChange(
+  paths: string[],
+  unsafe: boolean,
+  classify: (files: string[]) => { direct: string[]; rest: string[] },
+  collect: (direct: string[]) => void,
+  decide: (files: string[]) => Selection,
+  check: () => void,
+): Selection {
+  const { direct, rest } = classify(paths);
+  collect(direct);
+  if (unsafe || !paths.length) return "all";
+  const selection = rest.length ? decide(rest) : "docs";
+  if (selection !== "docs") return selection;
+  check();
+  return direct.length ? "direct" : "docs";
+}
+
+type Point = [number, number, boolean];
+// Binary search the last mapping at or before a generated location.
+export function offsetIndex(starts: number[], offset: number) {
+  let lo = 0,
+    hi = starts.length;
+  while (lo + 1 < hi) {
+    const mid = (lo + hi) >>> 1;
+    if ((starts[mid] ?? Infinity) <= offset) lo = mid;
+    else hi = mid;
+  }
+  return lo;
+}
+// Different compilers can place markers at different columns. Never carry a
+// marker across a line boundary or pool columns across compiled forms.
+export function coverageLookup(forms: Point[][]) {
+  const indices = forms.map((points) => {
+    const byLine = new Map<number, Point[]>();
+    for (const point of points) {
+      const line = point[0];
+      if (!byLine.has(line)) byLine.set(line, []);
+      byLine.get(line)?.push(point);
+    }
+    const index = new Map<number, { columns: number[]; points: Point[] }>();
+    for (const [line, row] of byLine) {
+      row.sort((a, b) => a[1] - b[1]);
+      index.set(line, { columns: row.map((p) => p[1]), points: row });
+    }
+    return index;
+  });
+  return (line: number, column: number) =>
+    indices.some((index) => {
+      const row = index.get(line);
+      if (!row || column < (row.columns[0] ?? Infinity)) return false;
+      return row.points[offsetIndex(row.columns, column)]?.[2] === true;
+    });
+}
+export function changedLines(diff: string, allow: (path: string) => boolean) {
+  const result = new Map<string, Set<number>>();
+  let lines: Set<number> | undefined;
+  for (const row of diff.split("\n")) {
+    if (row.startsWith("diff --git ")) lines = undefined;
+    if (row.startsWith("+++ ")) {
+      const path = row.startsWith("+++ b/") ? row.slice(6) : "";
+      lines = path && allow(path) ? new Set() : undefined;
+      if (lines) result.set(path, lines);
+    }
+    const span = lines && /^@@ -\S+ \+(\d+)(?:,(\d+))? @@/.exec(row);
+    if (span && lines)
+      for (let i = 0; i < Number(span[2] ?? 1); i++) lines.add(Number(span[1]) + i);
+  }
+  return result;
+}
+type Observation = {
+  phase: string;
+  kind: string;
+  run: {
+    databaseId: number;
+    attempt: number;
+    event: string;
+    headSha: string;
+    createdAt: string;
+    conclusion: string;
+    jobs: { name: string; conclusion: string; startedAt: string; completedAt: string }[];
+  };
+  pr?: { number: number; headRefOid: string; createdAt: string; mergedAt: string | null } | null;
+};
+function distribution(values: number[]) {
+  const n = values.length;
+  if (!n) return [0, null, null];
+  const sorted = values.sort((a, b) => a - b);
+  return [
+    n,
+    ((sorted[(n - 1) >> 1] ?? 0) + (sorted[n >> 1] ?? 0)) / 2,
+    sorted[Math.ceil(0.95 * n) - 1],
+  ];
+}
+export function timingReport(gate: string, pushKind: string) {
+  const seconds = (s: string) => {
+    const ms = Date.parse(s);
+    if (!Number.isFinite(ms)) throw Error("Invalid time");
+    return ms / 1000;
+  };
+  return (rows: Observation[]) => {
+    const attempts = new Map<number, number>();
+    const failures = new Map<string, Map<number, number>>();
+    const signature = (r: Observation["run"]) => JSON.stringify([r.event, r.headSha]);
+    const seen = new Set<string>();
+    for (const { run, phase, kind } of rows) {
+      const { databaseId: id, attempt } = run;
+      const key = `${id}/${attempt}`;
+      if (
+        !Number.isSafeInteger(id) ||
+        !Number.isSafeInteger(attempt) ||
+        attempt < 1 ||
+        seen.has(key) ||
+        !run.headSha ||
+        !phase ||
+        !kind
+      )
+        throw Error("Duplicate or incomplete sample");
+      seen.add(key);
+      if (run.conclusion !== "failure") continue;
+      attempts.set(id, Math.min(attempt, attempts.get(id) ?? Infinity));
+      const ref = signature(run);
+      if (!failures.has(ref)) failures.set(ref, new Map());
+      const byRun = failures.get(ref);
+      byRun?.set(id, Math.min(seconds(run.createdAt), byRun.get(id) ?? Infinity));
+    }
+    const earliest = new Map(
+      [...failures].map(([key, items]) => [
+        key,
+        [...items].sort((a, b) => a[1] - b[1]).slice(0, 2),
+      ]),
+    );
+    const excluded: number[] = [],
+      recovered: number[] = [],
+      merged = new Set<number>();
+    const groups = new Map<
+      string,
+      {
+        phase: string;
+        kind: string;
+        elapsed: number[];
+        queue: number[];
+        runner: number[];
+        merge: number[];
+      }
+    >();
+    for (const { run, pr, phase, kind } of rows) {
+      const id = run.databaseId;
+      if (
+        run.conclusion === "success" &&
+        ((attempts.get(id) ?? Infinity) < run.attempt ||
+          earliest
+            .get(signature(run))
+            ?.some(([other, t]) => other !== id && t < seconds(run.createdAt)))
+      )
+        recovered.push(id);
+      if (run.conclusion !== "success" || run.attempt !== 1) {
+        excluded.push(id);
+        continue;
+      }
+      if (run.event !== (kind === pushKind ? "push" : "pull_request"))
+        throw Error("Unexpected event");
+      const jobs = run.jobs.filter((j) => j.conclusion !== "skipped");
+      const gates = jobs.filter((j) => j.name === gate);
+      const required = gates[0];
+      if (gates.length !== 1 || required?.conclusion !== "success")
+        throw Error("Missing required check");
+      const key = JSON.stringify([phase, kind]);
+      if (!groups.has(key))
+        groups.set(key, { phase, kind, elapsed: [], queue: [], runner: [], merge: [] });
+      const group = groups.get(key);
+      if (!group) throw Error("Missing group");
+      const start = seconds(run.createdAt);
+      let first = Infinity,
+        work = 0;
+      for (const job of jobs) {
+        const at = seconds(job.startedAt),
+          end = seconds(job.completedAt);
+        if (end < at) throw Error("Negative job duration");
+        first = Math.min(first, at);
+        work += end - at;
+      }
+      group.elapsed.push(seconds(required.completedAt) - start);
+      group.runner.push(work);
+      group.queue.push(first - start);
+      if (
+        kind !== pushKind &&
+        pr?.mergedAt &&
+        pr.headRefOid === run.headSha &&
+        !merged.has(pr.number)
+      ) {
+        merged.add(pr.number);
+        group.merge.push(seconds(pr.mergedAt) - seconds(pr.createdAt));
+      }
+    }
+    return {
+      groups: Array.from(groups.values(), (g) => ({
+        phase: g.phase,
+        kind: g.kind,
+        elapsed: distribution(g.elapsed),
+        queue: distribution(g.queue),
+        runner: distribution(g.runner),
+        merge: distribution(g.merge),
+      })),
+      excluded,
+      recovered,
+    };
+  };
+}
