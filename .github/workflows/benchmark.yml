@@ -4,7 +4,7 @@ on:
     inputs:
       mode:
         type: choice
-        options: [balanced, baseline, list]
+        options: [balanced, baseline, list, changed-ui]
         default: list
         required: true
 permissions:
@@ -44,7 +44,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJSON(inputs.mode == 'list' && '["inventory"]' || '["inventory","ui-1/3","ui-2/3","ui-3/3","integration-1/2","integration-2/2"]') }}
+        suite: ${{ fromJSON(inputs.mode == 'list' && '["inventory"]' || inputs.mode == 'changed-ui' && '["inventory","ui-1/3","ui-3/3"]' || '["inventory","ui-1/3","ui-2/3","ui-3/3","integration-1/2","integration-2/2"]') }}
     defaults:
       run:
         working-directory: app

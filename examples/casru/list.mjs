@@ -2,8 +2,11 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { resolve } from "node:path";
+import { pathToFileURL } from "node:url";
 import { pools } from "./partition.mjs";
 
+const { suite } = await import(pathToFileURL(resolve("tools/suite.ts")).href);
 const patterns = JSON.parse(process.env.CI_PACER);
 function list(group, ...args) {
   const report = JSON.parse(
@@ -30,6 +33,10 @@ for (const [project, n] of Object.entries(pools)) {
     list(project, patterns[`${project}-${i + 1}/${n}`]),
   );
   assert.deepEqual(parts.flat().sort(), all);
+  if (project === "ui") {
+    assert.deepEqual(parts[1], list(project, ...suite("ui-2/3").shard));
+    console.log("Movable UI cases:", parts[0].length + parts[2].length);
+  }
   console.log(
     project,
     all.length,

@@ -39,6 +39,7 @@ test("CASru adapter separates search and honors project worker counts", () => {
     r.test("/tmp/.features-gen/features/web/search.feature.spec.js"),
   );
   assert.equal(inventory.ui.filter((id) => search.test(`/tmp/${id}`)).length, 1);
+  assert.equal(search, regex[1]);
   assert.equal(
     partition(inventory, original, [], 2).decisions.integration.reason,
     "insufficient gain",

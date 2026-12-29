@@ -16,6 +16,13 @@ export function propose(
   verify(ids, { version: 1, lanes: groups.map((items) => ({ items })) });
   if (ids.some((id) => !Object.hasOwn(times, id))) return retain("unmeasured inventory");
   const plan = balance(ids, times, { shards: groups.length, solo });
+  // Keep isolated fixtures on their existing runner (including runner-specific caches).
+  for (const id of solo) {
+    const target = groups.findIndex((items) => items.length === 1 && items[0] === id);
+    if (target < 0) continue;
+    const from = plan.lanes.findIndex((lane) => lane.items[0] === id);
+    [plan.lanes[from], plan.lanes[target]] = [plan.lanes[target], plan.lanes[from]];
+  }
   const previous = Math.max(
     ...groups.map((items) => items.reduce((n, id) => n + Math.max(1, Math.round(times[id])), 0)),
   );
