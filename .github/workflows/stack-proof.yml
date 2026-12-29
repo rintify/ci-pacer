@@ -110,7 +110,7 @@ jobs:
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - if: matrix.stack == 'rust'
         name: Run detected checks
-        run: node .cipacer/run.cjs checks
+        run: cargo test
       - if: matrix.stack == 'uv'
         uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
         with:
@@ -145,7 +145,7 @@ jobs:
           cache: maven
       - if: matrix.stack == 'maven'
         name: Run detected checks
-        run: node .cipacer/run.cjs checks
+        run: mvn -B test
       - if: matrix.stack == 'pnpm'
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
         with:
@@ -222,7 +222,7 @@ jobs:
         uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb
       - if: matrix.stack == 'gradle'
         name: Run detected checks
-        run: node .cipacer/run.cjs checks
+        run: ./gradlew check
       - if: matrix.stack == 'dotnet'
         uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
         with:

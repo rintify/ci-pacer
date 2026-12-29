@@ -128,6 +128,38 @@ ${before}      - uses: actions/setup-${tool}
     null,
   );
 });
+test("automatic GitLab download caches are per-job and never replace inherited configuration", () => {
+  const src = `js:
+  script:
+    - npm ci
+    - npm test
+python:
+  before_script:
+    - python -m pip install -r requirements.txt
+  script:
+    - pytest -q
+`;
+  const profiles = { npm: true, pip: true };
+  const changes = integrate(src, "gitlab", [], { profiles });
+  const { data } = parseCI(changes.text);
+  assert.deepEqual(data.js.cache.paths, [".ci-pacer/npm/_cacache/"]);
+  assert.equal(data.python.variables.PIP_CACHE_DIR, "$CI_PROJECT_DIR/.ci-pacer/pip");
+  assert.deepEqual(data.python.before_script, parseCI(src).data.python.before_script);
+  assert.equal(detach(changes.text, changes.hooks), src);
+  for (const prefix of [
+    "include: base.yml\n",
+    "default:\n  image: node\n",
+    "variables:\n  PIP_CACHE_DIR: mine\n",
+  ]) {
+    const edit = integrate(prefix + src, "gitlab", [], { profiles });
+    assert.equal(parseCI(edit.text).data.js.cache, undefined);
+    assert.equal(detach(edit.text, edit.hooks), prefix + src);
+  }
+  assert.equal(
+    parseCI(integrate(src, "gitlab", [], { profiles, partial: true }).text).data.python.cache,
+    undefined,
+  );
+});
 test("GitLab reuses only explicit local npm download caches and preserves the install command", () => {
   const script = "test:\n  script:\n    - npm ci --cache .npm --prefer-offline\n    - npm test\n";
   const locks = ["package-lock.json"];

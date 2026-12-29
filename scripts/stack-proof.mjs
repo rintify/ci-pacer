@@ -38,7 +38,7 @@ const planned = (dir, id) =>
       "utf8",
     ),
   ).jobs.checks.steps;
-const skip = (id) => (samples[id][existing] ? 1 : 2);
+const skip = (steps) => (steps[1]?.uses?.startsWith("actions/setup-node@") ? 2 : 1);
 function verify(report, id) {
   if (!samples[id][existing])
     return assert.equal(report.githubChecks, true, `Missing workflow for ${id}`);
@@ -60,6 +60,10 @@ function sample(id) {
     const result = run("init");
     verify(result, id);
     const steps = planned(dir, id);
+    if (["rust", "gradle", "maven", "dotnet", "existing-npm"].includes(id)) {
+      assert.deepEqual(result.engines, [], "single checks do not need an external scheduler");
+      assert.ok(!steps.some((s) => s.uses?.startsWith("actions/setup-node@")));
+    }
     assert.deepEqual(run("init").changes, []);
     run("uninstall");
     assert.equal(execFileSync("git", ["diff", "--name-only"], { cwd: dir, encoding: "utf8" }), "");
@@ -73,7 +77,7 @@ function sample(id) {
 
 function generate() {
   const fixtures = Object.fromEntries(Object.keys(samples).map((id) => [id, sample(id)]));
-  const [checkout, node] = fixtures.rust;
+  const [checkout, node] = fixtures.go;
   const steps = [
     { ...checkout, with: { ...checkout.with, path: "pacer" } },
     node,
@@ -84,9 +88,10 @@ function generate() {
     },
   ];
   for (const id of runCases) {
-    assert.deepEqual(fixtures[id].slice(0, skip(id)), [checkout, node].slice(0, skip(id)));
+    const first = skip(fixtures[id]);
+    assert.deepEqual(fixtures[id].slice(0, first), [checkout, node].slice(0, first));
     steps.push(
-      ...fixtures[id].slice(skip(id)).map((entry) => ({ if: `matrix.stack == '${id}'`, ...entry })),
+      ...fixtures[id].slice(first).map((entry) => ({ if: `matrix.stack == '${id}'`, ...entry })),
     );
   }
   steps.push({
@@ -146,7 +151,8 @@ if (process.argv[2] === "--prepare") {
       (s) => s.if === `matrix.stack == '${id}'` && s.name !== "Exercise warm compiler cache",
     )
     .map(({ if: _condition, ...s }) => s);
-  assert.deepEqual(planned(dir, id).slice(skip(id)), selected);
+  const installed = planned(dir, id);
+  assert.deepEqual(installed.slice(skip(installed)), selected);
   console.log(`${id}: generated actions and commands match the steps about to run.`);
 } else if (process.argv[2] === "--write") {
   writeFileSync(workflow, generate());

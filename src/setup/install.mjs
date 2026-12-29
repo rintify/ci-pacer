@@ -7,6 +7,7 @@ import { check } from "../balance.mjs";
 import { analyzeLine, projectInfo } from "../engines/catalog.mjs";
 import { observationKey } from "../engines/feedback.mjs";
 import { requirements, versions } from "../engines/provision.mjs";
+import { pytestConfigured } from "../engines/pytest.mjs";
 import toolPins from "../engines/tools.json" with { type: "json" };
 import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
@@ -220,9 +221,7 @@ function nativeContext(root) {
         return false;
       }
     })(),
-    pytestConfigured: ["pytest.ini", "pyproject.toml", "setup.cfg", "tox.ini", "pytest.toml"].some(
-      (file) => has(file, /\baddopts\b/),
-    ),
+    pytestConfigured: pytestConfigured(root),
     gradleConfigured: has("gradle.properties", /org\.gradle\.(parallel|workers)/),
     mavenConfigured: has(".mvn/maven.config", /\S/),
   };
@@ -472,7 +471,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     // and previously selected commands. Never stack generated steps.
     const refresh =
       prior &&
-      (item.provider === "github" ||
+      (["github", "gitlab"].includes(item.provider) ||
         (context.python &&
           prior.hooks.some(
             (h) =>

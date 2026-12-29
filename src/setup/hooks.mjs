@@ -1,5 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
-import { isAlias, isMap, isScalar, isSeq, visit } from "yaml";
+import { isAlias, isMap, isScalar, isSeq, stringify, visit } from "yaml";
 import { check } from "../balance.mjs";
 import { parseCI } from "./detect.mjs";
 import { removeNative } from "./native.mjs";
@@ -20,6 +20,25 @@ const cacheHooks = {
   "gitlab-npm":
     "cache:\n  key:\n    prefix: ci-pacer-npm\n    files:\n      - package-lock.json\n  paths:\n    - .npm/_cacache/",
 };
+const gitlabDownloads = {
+  npm: {
+    variables: { NPM_CONFIG_CACHE: "$CI_PROJECT_DIR/.ci-pacer/npm" },
+    cache: {
+      key: { prefix: "ci-pacer-npm-v1", files: ["package-lock.json"] },
+      paths: [".ci-pacer/npm/_cacache/"],
+    },
+  },
+  pip: {
+    variables: { PIP_CACHE_DIR: "$CI_PROJECT_DIR/.ci-pacer/pip" },
+    cache: {
+      key: { prefix: "ci-pacer-pip-v1", files: ["requirements.txt"] },
+      paths: [".ci-pacer/pip/"],
+    },
+  },
+};
+for (const [name, config] of Object.entries(gitlabDownloads)) {
+  cacheHooks[`gitlab-download-${name}-v1`] = stringify(config).trimEnd();
+}
 const runners = {
   shell: `- ${JSON.stringify(command)}`,
   "gitlab-after": `after_script:\n  - ${JSON.stringify(command)}`,
@@ -479,6 +498,62 @@ function portable(source, doc, data, provider, locks, observe, partial) {
   return edits;
 }
 
+function gitlabCaches(source, doc, data, profiles) {
+  if (
+    !profiles ||
+    /\b(?:include|extends|inherit|default|environment|deploy|publish|production|release|secrets|windows|powershell|pwsh|NPM_CONFIG_CACHE|PIP_CACHE_DIR|PIP_NO_CACHE_DIR)\b/i.test(
+      source,
+    ) ||
+    data.cache ||
+    data.before_script
+  )
+    return [];
+  const edits = [];
+  for (const [key, job] of Object.entries(data)) {
+    if (
+      key.startsWith(".") ||
+      !job?.script ||
+      job.trigger ||
+      Object.hasOwn(job, "variables") ||
+      Object.hasOwn(job, "cache") ||
+      job.services ||
+      job.environment ||
+      job.parallel ||
+      edits.length >= 200
+    )
+      continue;
+    const lines = [job.before_script ?? [], job.script].flat();
+    if (
+      !lines.every(
+        (s) =>
+          typeof s === "string" &&
+          !/[\n\r]|\b(?:cd|pushd)\b|--cache|--no-cache|(?:npm|pip) config/.test(s),
+      )
+    )
+      continue;
+    const npm =
+      profiles.npm &&
+      lines.some((s) =>
+        /^npm ci(?: --(?:prefer-offline|ignore-scripts|no-fund|no-audit))*$/.test(s),
+      );
+    const pip =
+      profiles.pip &&
+      lines.some((s) => /^(?:python3? -m )?pip3? install -r requirements\.txt$/.test(s));
+    if (!!npm === !!pip) continue;
+    const name = npm ? "npm" : "pip";
+    const entry = insert(
+      source,
+      doc.getIn([key], true),
+      `gitlab-download-${name}-v1`,
+      edits.length,
+    );
+    if (!entry) continue;
+    Object.assign(job, gitlabDownloads[name]);
+    edits.push(entry);
+  }
+  return edits;
+}
+
 // Only splice at YAML node boundaries. Compare the parsed result against the
 // original structure with the intended addition. All unrelated bytes survive.
 export function integrate(
@@ -506,6 +581,8 @@ export function integrate(
     provider === "github"
       ? [...caches(source, doc, data, locks), ...toolSteps(source, doc, data, profiles, snippet)]
       : portable(source, doc, data, provider, locks, observe, partial);
+  if (provider === "gitlab" && !observe && !partial)
+    edits.push(...gitlabCaches(source, doc, data, profiles));
   if (!edits.length) return null;
   let text = source;
   for (const { index, content } of edits.sort((a, b) => b.index - a.index)) {

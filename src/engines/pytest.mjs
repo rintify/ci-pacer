@@ -1,7 +1,24 @@
 import { spawnSync } from "node:child_process";
 import { delimiter } from "node:path";
 import { check } from "../balance.mjs";
+import { textFile } from "../setup/files.mjs";
 import { provision } from "./provision.mjs";
+
+export function pytestConfigured(root) {
+  try {
+    return [
+      "pytest.ini",
+      ".pytest.ini",
+      "pyproject.toml",
+      "setup.cfg",
+      "tox.ini",
+      "pytest.toml",
+      ".pytest.toml",
+    ].some((file) => /\baddopts\b/.test(textFile(root, file) ?? ""));
+  } catch {
+    return true;
+  }
+}
 
 const probe = [
   "import sys",
@@ -13,7 +30,10 @@ const probe = [
 
 export async function pythonEnv(root, command, env = process.env) {
   check(
-    !env.PYTEST_ADDOPTS && !env.PYTEST_DISABLE_PLUGIN_AUTOLOAD && !env.PYTEST_PLUGINS,
+    !env.PYTEST_ADDOPTS &&
+      !env.PYTEST_DISABLE_PLUGIN_AUTOLOAD &&
+      !env.PYTEST_PLUGINS &&
+      !pytestConfigured(root),
     "Kept existing pytest options",
   );
   const bin = command.startsWith("python3 ") ? "python3" : "python";

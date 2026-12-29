@@ -50,7 +50,9 @@ async function batch(
   return withProcesses(async (launch) => {
     let plan;
     // The fallback boundary ends BEFORE the first actual test or build starts.
-    if (!disabled && !(selected === "pytest-xdist" && jobs === 1)) {
+    const single =
+      !hook && !reuse && tasks.length === 1 && (selected === "moon" || selected === "turbo");
+    if (!disabled && !single && !(selected === "pytest-xdist" && jobs === 1)) {
       try {
         if (selected === "pytest-xdist") {
           const env = await pythonEnv(root, commands[0]);

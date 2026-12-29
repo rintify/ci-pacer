@@ -59,10 +59,18 @@ export function starter(root, project, locks) {
     if (!custom) return null;
     steps.push(...custom.steps);
   }
+  // One native task cannot gain any parallelism from a second scheduler.
+  // npm workspaces and pytest still benefit from splitting a single command.
+  const single =
+    project.checks.length === 1 &&
+    !workspace &&
+    ["npm", "rust", "maven", "gradle", "swift"].includes(stack);
+  const direct = custom?.run ?? (single ? project.checks[0].command : undefined);
+  if (direct && !/^(?:npm |pnpm |yarn |bun |mise )/.test(direct)) steps.splice(1, 1);
   steps.push({
     name: "Run detected checks",
     run:
-      custom?.run ??
+      direct ??
       `node .cipacer/run.cjs checks${workspace ? project.workspaceTargets.map((t) => ` --target ${t}`).join("") : ""}`,
   });
   return stringify(

@@ -162,13 +162,13 @@ export function projectInfo(root) {
     (!has("turbo.json") && !has("turbo.jsonc") && (!!pkg.workspaces || has("pnpm-workspace.yaml")));
   const engines = new Set();
   if (nx) engines.add("nx");
-  if (npm || turbo) engines.add(turboTool);
-  if (python) engines.add("pytest-xdist");
+  if ((npm && (!!pkg.workspaces || checks.length > 1)) || turbo) engines.add(turboTool);
+  if (checks.some((c) => c.id === "pytest")) engines.add("pytest-xdist");
   if (
-    !engines.size ||
-    checks.some(({ command }) => analyzeLine(command)?.engine === "moon") ||
+    (checks.length > 1 && checks.some(({ command }) => analyzeLine(command)?.engine === "moon")) ||
     new Set(checks.map(({ command }) => analyzeLine(command)?.engine)).size > 1 ||
-    (!nx && !turbo && !npm && available.length)
+    (checks.length > 1 && !nx && !turbo && !npm && available.length) ||
+    (has("tasks.json") && !engines.size)
   )
     engines.add("moon");
   return {

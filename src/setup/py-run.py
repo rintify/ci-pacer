@@ -83,6 +83,25 @@ def prepare():
     config = json.loads(Path(__file__).with_name("config.json").read_text("utf-8-sig"))
     if config.get("schema") != 1 or config.get("enabled") is not True:
         return None
+    for name in (
+        "pytest.ini",
+        ".pytest.ini",
+        "pyproject.toml",
+        "setup.cfg",
+        "tox.ini",
+        "pytest.toml",
+        ".pytest.toml",
+    ):
+        file = Path(name)
+        if file.is_symlink() or (
+            file.exists()
+            and (
+                not file.is_file()
+                or file.stat().st_size > 1024 * 1024
+                or re.search(r"\baddopts\b", file.read_text("utf-8-sig"))
+            )
+        ):
+            return None
     from importlib import metadata
 
     if int(metadata.version("pytest").partition(".")[0]) < 7:
