@@ -45,4 +45,8 @@ JUnit XMLの読込には [sax 2.0.1](https://github.com/isaacs/sax-js) を使い
 - [erlef/setup-beam v1.24.1](https://github.com/erlef/setup-beam/tree/54075bcc5e249e4758d363f27d099f55d843f124)
 - [shivammathur/setup-php 2.41.0](https://github.com/shivammathur/setup-php/tree/c91f2a269170e088f7ac26baf75b2ed61772ce8a)
 
-Python 配布版は、必要な場合に [Node.js 公式アーカイブ](https://nodejs.org/dist/v24.24.0/) から Node.js と npm を一時展開します。[Node.js のライセンス](https://github.com/nodejs/node/blob/v24.24.0/LICENSE) は配布元で確認できます。これらのバイナリやソースは CI Pacer に同梱していません。
+PowerShell 版、シェル版、Python 版は、必要な場合に [Node.js 公式アーカイブ](https://nodejs.org/dist/v24.24.0/) から Node.js と npm を一時展開します。[Node.js のライセンス](https://github.com/nodejs/node/blob/v24.24.0/LICENSE) は配布元で確認できます。これらのバイナリやソースは CI Pacer に同梱していません。
+
+[Bats](https://github.com/bats-core/bats-core/releases/tag/v1.13.0) と [Rush](https://github.com/shenwei356/rush/releases/tag/v0.11.1) は対象のシェル検査があるときに上流の配布物を取得します。各ライセンスは各プロジェクトに付属しています。CI Pacer に実行ファイルは同梱していません。GitLab で使う [イメージ一覧](src/setup/gitlab-images.json) も配布元への参照です。
+
+[gitlab-ci-local 4.79.1](https://github.com/firecow/gitlab-ci-local) と [ShellCheck](https://github.com/koalaman/shellcheck) は開発時の生成物の検査に使用します。[OR-Tools CP-SAT](https://github.com/google/or-tools)、[binpacking](https://github.com/benmaier/binpacking)、[pytest-split](https://github.com/jerry-git/pytest-split) は分割の比較に、[Docker Buildx Bake](https://docs.docker.com/build/bake/) はビルドの先行実行の比較に使います。いずれも [検証用の依存](docs/results.md) です。

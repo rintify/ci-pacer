@@ -3,7 +3,7 @@
 [CASruDiscordArchive 8349e59](https://github.com/CASru-IT/CASruDiscordArchive/tree/8349e59fcbafa92580d5db5a8386c5699778ff30)で確認した13ファイルを対象にする。対象リポジトリのルートで実行する。
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup
 ```
 
 通常の `setup` は検証済みの13個の TypeScript ファイルと `.dockerignore` をハッシュで照合し、全て一致した場合に一括移行する。移行前の内容は管理記録に保管し、解除時に復元する。1ファイルでも未知の版であれば一括移行は行わず、対応可能な接続だけを行う。初回に `--keep-policy` を付ければ、この自動移行を見送れる。`--migrate` は対象ソースのハッシュを照合し、未知の版や編集済みの管理ファイルがあれば書き込み前に停止する。末尾に `--dry-run` を付けて変更対象を確認できる。Gitに含めるのは `.cipacer/`、変更されたワークフロー、Dockerの検査ステージで読み込む8個のTypeScriptファイルだけを許可する `.dockerignore` の追記、以下の13ファイル。元の呼び出し口は必要なので削除しない。
@@ -24,6 +24,8 @@ npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.
 `workspace.ts`、`gherkin.ts`、`trace.ts`、`records.ts`、`standalone.ts`、`capture.ts`、`v8.ts` は導入先の既存コードからローカルで抽出する。対象ディレクトリ、タグ、検査コマンド、成果物の取得、レビュー条件などプロジェクト固有の規則は残る。ランナーは従来の互換版更新に従う。検査を省略できる判定コードは導入時点に固定し、遠隔更新しない。`node .cipacer/run.cjs uninstall` は `install.lock` の圧縮バックアップを照合し、変更していないファイルを復元する。移行後に対象ソースを編集した場合はそのまま停止する。
 
 ## 検証と比較
+
+固定版 `8349e59` を使った最新の [139件の対照実験とOSS比較](results.md) に、短縮幅、合計時間、見送った案をまとめました。
 
 [アプリ再生ワークフロー](../.github/workflows/benchmark.yml) の list モードで導入の前後を比較する。669パスそれぞれの単独変更・複数変更・安全に絞れない変更と4種類の固定計画を照合する。さらに実際のPlaywrightのテストIDの過不足、既存の検査、取り外し後の差分を確認する。
 

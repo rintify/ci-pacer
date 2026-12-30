@@ -1,3 +1,7 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["ortools==9.15.6755", "binpacking==2.0.1", "pytest-split==0.11.0"]
+# ///
 """Run the installed OSS schedulers on earlier controls and score on unseen ones."""
 
 import json

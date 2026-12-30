@@ -2,27 +2,35 @@
 
 ## 1コマンドで導入
 
-対象リポジトリのルートで、普段使っているツールから起動します。Node.js 22.14 以上と npm がある場合は次のコマンドを使えます。GitHubへのログイン、npmへのログイン、グローバルインストールは不要です。
+Git リポジトリのルートで、環境に合うコマンドを1つ実行します。CI Pacer が CI、依存ファイル、テストコマンドを調べ、必要な実行ツールを PC と CI の両方で用意します。Node.js・npm・Python の事前インストールや管理者権限は不要です。
 
-```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
+**Windows PowerShell**
+
+```powershell
+& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.ps1)))
 ```
 
-Node.js がない環境では [uv](https://docs.astral.sh/uv/) で同じ CLI を起動できます。Python だけで導入する方法も [導入手順](docs/install.md) にあります。
+**Linux、macOS**
 
 ```sh
-uv run --no-project https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py setup
+curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.sh | sh
 ```
 
-URLの `v1.8.0` は初回の起動用です。`setup` が導入時に新しい互換版を確認するため、npmのキャッシュが残っていても同じコマンドを使えます。既存CIを検出し、対応できる箇所にだけ接続します。変更を確認するだけなら末尾に `--dry-run` を付けます。
+**Node.js 22.14 以上と npm を使う場合**
 
-`setup` は検査に合わせて **Nx、Turborepo、moon、pytest-xdist と execnet** をリポジトリ外へ自動導入します。実行するマシンでも不足分を取得します。適用したコマンドは `accelerated`、選んだツールと取得状況は `engines` に表示します。[対応条件と自動実行の例](docs/engines.md)を確認できます。
+```sh
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup
+```
 
-GitHub Actions では、依存ファイルと実際のコマンドから必要な OSS を選びます。たとえば Cargo なら Rust 用キャッシュ、uv なら uv 本体とキャッシュを CI に追加します。既存 CI がない構成では、依存関係の準備からテストまでを含むワークフローを作れます。追加した Action は `actions` に表示します。[対応構成と実行結果](docs/stacks.md)を参照してください。
+[導入手順](docs/install.md)には事前確認、uv・Python 配布版、対応プラットフォームと解除の方法があります。初回の URL は固定です。`setup` が新しい互換リリースを検証するため、次回も同じコマンドが使えます。
+
+`setup` は検査に合わせて **Nx、Turborepo、moon、pytest-xdist、execnet、Bats、Rush** をリポジトリ外へ自動導入します。実行するマシンでも不足分を取得します。適用したコマンドは `accelerated`、選んだツールと取得状況は `engines` に表示します。[対応条件と自動実行の例](docs/engines.md)を確認できます。
+
+GitHub Actions と [GitLab CI](docs/gitlab.md) に対応した生成機能は、複数言語や独立したサブプロジェクトを別のジョブに分けます。GitHub Actions では、依存ファイルと実際のコマンドから必要な OSS を選びます。たとえば Cargo なら Rust 用キャッシュ、uv なら uv 本体とキャッシュを CI に追加します。既存 CI がない構成では、依存関係の準備からテストまでを含むワークフローを作れます。追加した Action は `actions` に表示します。[対応構成と実行結果](docs/stacks.md)を参照してください。
 
 対応する検査は、通常の実行時間を使って並列化の効果を判定します。実行履歴を得られた短い処理は元のまま維持します。検証済みの CASru の版では、同じコマンドで [CI の判断処理を共通化](docs/migration.md) します。
 
-初回の差分を通常の手順でコミットして反映すると、以後は起動時に互換リリースを確認し、リポジトリ内の設定ファイルを編集せずに新しい本体を使います。CI Pacerは利用側のコミット、push、必須チェックの変更を行いません。
+初回の差分を通常の手順でコミットして反映すると、以後は `.cipacer/run.cjs` が起動時に互換リリースを確認し、リポジトリ内の設定ファイルを編集せずに新しい本体を使います。固定した Action・コンテナイメージ・判定コードの更新は同じ導入コマンドで行います。利用側のコミット、push、必須チェックの設定変更は行いません。
 
 **[CIごとの対応範囲・自動更新・取り外し](docs/install.md)** ｜ [GitHub Releases](https://github.com/rintify/ci-pacer/releases/latest)
 
@@ -32,11 +40,11 @@ GitHub Actions では、依存ファイルと実際のコマンドから必要�
 
 ## できること
 
-CIのテストを、過去の所要時間から並列ジョブへ配分するCLIとGitHub Actionです。テストファイルや検査IDを受け取り、Python・Rust・Java・Node.jsなどの既存コマンドに引数として渡します。CLI 本体は Node.js 22.14 以上で実行します。Python 配布版は必要な場合にランタイムも取得します。既存 CI の pytest は Node.js のないイメージにも対応します。
+CIのテストを、過去の所要時間から並列ジョブへ配分するCLIとGitHub Actionです。テストファイルや検査IDを受け取り、Python・Rust・Java・Node.jsなどの既存コマンドに引数として渡します。CLI 本体は Node.js 22.14 以上で実行します。シェル版、PowerShell 版と Python 版は必要に応じてランタイムを取得します。既存 CI の pytest は Node.js のないイメージにも対応します。
 
 **既定では検査を減らしません。** 分割前の一覧と全担当の和を照合し、新規・重複・欠落・空の担当を確認します。失敗したコマンドの終了コードも引き継ぎます。変更の影響を受ける検査だけを実行する機能は明示的に有効化します。
 
-実アプリのUI 50件を同じ2台に再配分した[実測例](docs/casru.md)では、両方の担当が完了するまでの時間が固定配分の15分59秒に対し、再配分の2回で10分08秒と10分03秒でした。結合試験は再配分で合計時間が増えたため、アダプターは元の割り当てを維持します。PR全体の改善率は未確定です。
+CASruDiscordArchive の同じ UI 75 件・結合 64 件で、導入前後を [3 組実行して比較](docs/results.md) しました。5 ジョブの待ち時間の中央値は **10分39秒 → 8分46秒（17.7%短縮）**、3 組の合計ジョブ時間は **2.6%増加** しました。1 組は導入後が1秒遅く、PR 全体の短縮率は未確定です。
 
 - [CASruDiscordArchiveでの検証と導入](docs/casru.md)
 - [ビルド・検査・テストの依存順実行](docs/pipeline.md)

@@ -1,32 +1,59 @@
 # 導入と自動更新
 
-**Node.js 22.14以降とnpm** がある環境で、導入先のルートから実行します。[npx](https://docs.npmjs.com/cli/v11/commands/npx/) が公開リリースのパッケージを起動します。プロジェクトの `package.json`、依存ロック、Gitの設定を変更せず、グローバルインストールや個人トークンも必要ありません。
+## 1コマンドで導入
 
-```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup
+Git リポジトリのルートで、環境に合うコマンドを1つ実行します。CI Pacer が CI、依存ファイル、テストコマンドを調べ、必要な実行ツールを PC と CI の両方で用意します。Node.js・npm・Python の事前インストールや管理者権限は不要です。
+
+**Windows PowerShell**
+
+```powershell
+& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.ps1)))
 ```
 
-### Node.js や npm のない PC から導入する
-
-Python 3.9 以上を使える環境では、[Python 配布版](https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py) も選べます。次のいずれかを実行します。
+**Linux、macOS**
 
 ```sh
-uv run --no-project https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py setup
+curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.sh | sh
+```
+
+**Node.js 22.14 以上と npm を使う場合**
+
+```sh
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup
+```
+
+配布スクリプトをダウンロードしてそのまま実行するコマンドです。実行前に確認したい場合は [公開リリース](https://github.com/rintify/ci-pacer/releases/tag/v1.9.0) の該当ファイルと `.sha256` を保存し、内容とハッシュを確認できます。スクリプトには本体を同梱しており、本体と取得したランタイムの SHA-256 を照合します。グローバルな PATH、Git の設定、アプリの依存ファイルは変更しません。
+
+| 目的         | Windows で保存したファイル       | Linux・macOS で保存したファイル  |
+| ------------ | -------------------------------- | -------------------------------- |
+| 差分候補のみ | `.\ci-pacer.ps1 setup --dry-run` | `sh ci-pacer.sh setup --dry-run` |
+| 導入         | `.\ci-pacer.ps1`                 | `sh ci-pacer.sh`                 |
+| 状態         | `.\ci-pacer.ps1 status`          | `sh ci-pacer.sh status`          |
+| 解除         | `.\ci-pacer.ps1 uninstall`       | `sh ci-pacer.sh uninstall`       |
+
+初回の自動取得は Windows、Linux（glibc）、macOS の x64・arm64 に対応します。Windows は PowerShell 5.1 または 7、Linux・macOS は POSIX sh、curl、tar、gzip、base64、sha256sum または shasum を使います。musl 環境などではネイティブの Node.js 22.14 以上と npm が必要です。CI を新規生成する場合は Git が利用できる状態で、依存ファイルを追跡対象にしてください。初回導入時には GitHub と必要なツールの配布元に接続します。
+
+### uv・Python からの導入
+
+Python 3.9 以上を使える環境では、[Python 配布版](https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.py) も選べます。次のいずれかを実行します。
+
+```sh
+uv run --no-project https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.py setup
 ```
 
 ```sh
-curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.py | python3 -I - setup
+curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.py | python3 -I - setup
 ```
 
 取得したファイルを先に確認したい場合や Windows では、配布版を保存して `python -I ci-pacer.py setup` と実行できます。引数を `status` や `uninstall` に変えると Node.js のない環境でも状態確認・解除ができます。
 
-Python 配布版には同じ CLI を圧縮して同梱しています。利用可能な Node.js を検出できない場合は Windows、macOS、Linux（glibc）の x64・arm64 用に [Node.js 24.24.0 の公式配布物](https://nodejs.org/dist/v24.24.0/) を取得します。署名済み一覧から固定した SHA-256 で毎回照合し、Node.js と npm を一時領域に展開します。グローバル設定やリポジトリの依存は変更しません。アーカイブを `CI_PACER_CACHE_DIR` またはユーザーのキャッシュ領域に保存します。オフラインでの初回実行には対応する Node.js または取得済みアーカイブが必要です。Python 版の起動に必要なダウンロードは CLI のプレビューより前に発生します。
+Python 配布版には同じ CLI を圧縮して同梱しています。利用可能な Node.js を検出できない場合は Windows、macOS、Linux（glibc）の x64・arm64 用に [Node.js 24.24.0 の公式配布物](https://nodejs.org/dist/v24.24.0/) を取得します。署名済み一覧から固定した SHA-256 で毎回照合し、Node.js と npm を一時領域に展開します。グローバル設定やリポジトリの依存は変更しません。アーカイブを `CI_PACER_CACHE_DIR` またはユーザーのキャッシュ領域に保存します。オフラインでの初回実行には対応する Node.js または取得済みアーカイブが必要です。各配布版を起動するためのダウンロードは CLI のプレビューより前に発生します。
 
 ### 反映と更新
 
 `setup --dry-run` は通信やアプリコードの実行をせず、変更候補を表示します。実際の導入時には取得できた履歴に基づいて短いコマンドを変更対象から外すため、プレビューより変更が少なくなる場合があります。
 
-`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.8.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
+`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.9.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
 
 返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。再実行しても同じ処理を二重に挿入しません。
 
@@ -62,7 +89,7 @@ CIの標準パスを検出し、プロジェクト直下と主なモノレポの
 | Jenkinsfile、AppVeyor、Cloud Build、TeamCity、Bitrise、Semaphore、Codemagic、Cirrusなど                                    | 自動検出。独自言語、外部テンプレート等を勝手に変更せず、共通の起動処理を導入                                                                                                                       |
 | 未対応の定義・CIなし（下記の新規作成対象を除く）                                                                           | 起動処理を導入し、既存ファイルは維持。必要な場合は既存の検査に `node .cipacer/run.cjs ci` を追加                                                                                                   |
 
-GitHub の origin を確認でき、既存 CI がなく、検査と依存ファイルを識別できた単一の構成では、新しい検査ワークフローを作ります。詳細は[検出条件と追加される Action](stacks.md)を参照してください。既存の定義でも、対象のコマンドの直前に不足する Action を入れます。
+既存 CI がなく、origin と追跡ファイルから検査を識別できた場合は [GitHub Actions](stacks.md) または [GitLab CI](gitlab.md) を生成します。複数の言語、独立したサブプロジェクト、npm・pnpm ワークスペースに対応します。既存の定義でも、対象のコマンドの直前に不足する Action を入れます。
 
 既存CIに追加するGitHub分析ジョブは既存の合否ゲートの後で動きます。実行時間が別途発生します。分析対象のブランチ名やPRのコードをシェルで実行せず、既定ブランチのツールを使います。`actions: read` と `contents: read` が必要です。リポジトリまたは組織の設定でActionsが無効な場合、その設定は変更しません。
 

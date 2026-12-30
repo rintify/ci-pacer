@@ -1,7 +1,7 @@
 # 既存テストの並列化
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup --parallel 2
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup --parallel 2
 ```
 
 既存の検査を同じジョブの中で並列化する。フレームワークが対象テストを収集し、元の終了コードがそのままCIへ伝わる。ジョブ名、必須チェック、他のコマンドは維持する。2〜16の整数を指定できる。共有DB、ポート、ファイルを占有する試験では並列実行の可否を先に確かめる。`--dry-run` は変更予定のファイルとコマンドを表示する。`detect` は候補を `parallel` に表示する。オプションなしの `setup` では[対応するコマンド](engines.md)を2ワーカーで実行する。その他のネイティブ並列指定は `--parallel` で有効にする。
@@ -9,7 +9,7 @@ npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.
 ## 実測で選ぶ
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.tgz setup --parallel 2 --benchmark-tests
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup --parallel 2 --benchmark-tests
 ```
 
 **信頼でき、繰り返し実行できるプロジェクト専用。** この指定では導入前に、検出したpytestとCTestをローカルでコマンドごとに最大4回実行する。依存パッケージとビルド済みのテストが必要。CIの環境変数やサービスは再現しない。テストが生成するデータや外部への作用も通常実行と同じ。計測専用のJUnitファイルは一時領域に作成する。ローカルでの測定値はCIでの時間を保証しない。
@@ -18,7 +18,7 @@ npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.8.0/ci-pacer.
 
 ## 認識範囲
 
-GitHub Actions、GitLab、CircleCI、Buildkite、Bitbucket Pipelines、Azure Pipelines、Travis、CodeBuild、Drone、Woodpecker、Gitea、Forgejoの定型YAMLが対象。複合シェルやテンプレート、明示的なワーカー指定は変えない。CI用の追加パッケージを勝手にインストールしない。導入済みの構成は同じコマンドで更新できる。`node .cipacer/run.cjs uninstall` で解除できる。管理された行が移動・編集されたときは自動で上書きせずに停止する。実行エンジンの自動更新は編集済みYAMLの書き換えを行わない。
+GitHub Actions、GitLab、CircleCI、Buildkite、Bitbucket Pipelines、Azure Pipelines、Travis、CodeBuild、Drone、Woodpecker、Gitea、Forgejoの定型YAMLが対象。複合シェルやテンプレート、明示的なワーカー指定は変えない。対象の外部実行ツールはプロジェクト外へ自動取得する。導入済みの構成は同じコマンドで更新できる。`node .cipacer/run.cjs uninstall` で解除できる。管理された行が移動・編集されたときは自動で上書きせずに停止する。実行エンジンの自動更新は編集済みYAMLの書き換えを行わない。
 
 | 実行系                                                                          | 対象例と制約                                                                                      |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -29,7 +29,7 @@ GitHub Actions、GitLab、CircleCI、Buildkite、Bitbucket Pipelines、Azure Pip
 | [Gradle](https://docs.gradle.org/current/userguide/command_line_interface.html) | `./gradlew test` など。プロジェクト間並列とワーカー上限を設定                                     |
 | [Maven](https://maven.apache.org/ref/3.9.9/maven-embedder/cli.html)             | `mvn -B verify` など。並列ビルド対応のプラグインが必要                                            |
 | Swift                                                                           | `swift test`。並列実行可能なテスト向け                                                            |
-| Bats                                                                            | `bats tests` など。事前のGNU Parallel導入を認識した場合                                           |
+| Bats                                                                            | `bats tests` など。Bats と Rush を自動取得。ファイル内の順序を維持                                |
 
 ## 比較の再現
 
