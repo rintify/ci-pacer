@@ -71,8 +71,17 @@ jobs:
           cache-dependency-glob: uv.lock
       - run: uv sync --frozen
       - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+      - name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-ad31d7cca85e1ca84b7c-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-ad31d7cca85e1ca84b7c-${{ runner.os }}-${{ runner.arch }}-
       - name: Run detected checks
         run: node .cipacer/run.cjs checks --only pytest
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - name: Return the source checkout for action cleanup
         if: always()
         run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
@@ -106,8 +115,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: true
+      - name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-3c0ddc5d1f73a6200a88-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-3c0ddc5d1f73a6200a88-${{ runner.os }}-${{ runner.arch }}-
       - name: Run detected checks
         run: node .cipacer/run.cjs checks --only go-vet --only go-test
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - name: Return the source checkout for action cleanup
         if: always()
         run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
@@ -220,8 +238,17 @@ jobs:
           go-version-file: backend/go.mod
           cache: true
           cache-dependency-path: backend/go.sum
+      - name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-58e54f27508c9fc0798b-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-58e54f27508c9fc0798b-${{ runner.os }}-${{ runner.arch }}-
       - name: Run detected checks
         run: node .cipacer/run.cjs checks --only go-vet --only go-test --dir backend
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - name: Return the source checkout for action cleanup
         if: always()
         run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
@@ -292,8 +319,17 @@ jobs:
         working-directory: services/api
       - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
         working-directory: services/api
+      - name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-6353f266157465124df8-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-6353f266157465124df8-${{ runner.os }}-${{ runner.arch }}-
       - name: Run detected checks
         run: node .cipacer/run.cjs checks --only pytest --dir services/api
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - name: Return the source checkout for action cleanup
         if: always()
         run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
@@ -330,8 +366,17 @@ jobs:
           cache-dependency-path: services/report/requirements.txt
       - run: python -m pip install -r requirements.txt
         working-directory: services/report
+      - name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-5584e224fb9aa3ca01d8-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-5584e224fb9aa3ca01d8-${{ runner.os }}-${{ runner.arch }}-
       - name: Run detected checks
         run: node .cipacer/run.cjs checks --only pytest --dir services/report
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - name: Return the source checkout for action cleanup
         if: always()
         run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
@@ -462,8 +507,18 @@ jobs:
           go-version-file: go.mod
           cache: true
       - if: matrix.stack == 'go'
+        name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-3c0ddc5d1f73a6200a88-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-3c0ddc5d1f73a6200a88-${{ runner.os }}-${{ runner.arch }}-
+      - if: matrix.stack == 'go'
         name: Run detected checks
         run: node .cipacer/run.cjs checks
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - if: matrix.stack == 'rust'
         uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
       - if: matrix.stack == 'rust'
@@ -480,8 +535,18 @@ jobs:
       - if: matrix.stack == 'uv'
         run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
       - if: matrix.stack == 'uv'
+        name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-ad31d7cca85e1ca84b7c-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-ad31d7cca85e1ca84b7c-${{ runner.os }}-${{ runner.arch }}-
+      - if: matrix.stack == 'uv'
         name: Run detected checks
         run: node .cipacer/run.cjs checks
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - if: matrix.stack == 'cmake'
         uses: Mozilla-Actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba
         with:

@@ -3,14 +3,14 @@ import { availableParallelism } from "node:os";
 import { check } from "../balance.mjs";
 import { withProcesses } from "../execute.mjs";
 import { pipeline } from "../pipeline.mjs";
-import { rootDir, textFile } from "../setup/files.mjs";
+import { rootDir, sum, textFile } from "../setup/files.mjs";
 import { workers } from "../setup/native.mjs";
 import { analyzeLine, hookId, projectInfo } from "./catalog.mjs";
 import { feedback } from "./feedback.mjs";
 import { moonPlan } from "./moon.mjs";
 import { npmCommand } from "./npm.mjs";
 import { defaultTargets, nxPlan } from "./nx.mjs";
-import { pythonEnv } from "./pytest.mjs";
+import { pytestWorkers, pythonEnv } from "./pytest.mjs";
 import { configuredPlan, turboPlan } from "./turbo.mjs";
 
 function original(cmd) {
@@ -115,11 +115,23 @@ export async function boost(id) {
   const off = disabled(root, true);
   const choice =
     !off && spec.adaptive && line.engine !== "nx" ? feedback(root, id, line.engine) : null;
+  return measured(
+    root,
+    line.commands,
+    workers(spec.count),
+    {
+      workspace: line.workspace,
+      hook: true,
+      disabled: off,
+    },
+    choice,
+  );
+}
+async function measured(root, commands, count, options, choice) {
   const start = performance.now();
-  const result = await batch(root, line.commands, workers(spec.count), {
-    workspace: line.workspace,
-    hook: true,
-    disabled: off || choice?.mode === "original",
+  const result = await batch(root, commands, count, {
+    ...options,
+    disabled: options.disabled || choice?.mode === "original",
   });
   if (choice && (result.engine === "original") === (choice.mode === "original")) {
     const elapsedMs = Math.max(1, Math.round(performance.now() - start));
@@ -180,15 +192,21 @@ export async function checks(options) {
   }
   const selected = project.checks.filter((c) => !options.only || options.only.includes(c.id));
   if (options.only) check(selected.length === options.only.length, "Unknown or repeated check ID");
-  if (options["dry-run"]) return { checks: selected, jobs, engines: project.engines };
+  const adaptive = process.env.CI_PACER_ADAPTIVE === "1" && !options.reuse && !options.jobs;
+  const python = selected.length === 1 && selected[0].id === "pytest";
+  const count = adaptive && python ? pytestWorkers(root, jobs) : jobs;
+  if (options["dry-run"]) return { checks: selected, jobs: count, engines: project.engines };
   check(selected.length, "No recognized checks. Supply a pipeline with --config.");
-  return batch(
-    root,
-    selected.map((c) => c.command),
-    jobs,
-    {
-      reuse: !!options.reuse,
-      disabled: disabled(root, false) || (!!options.dir && disabled(process.cwd(), false)),
-    },
-  );
+  const off = disabled(root, false) || (!!options.dir && disabled(process.cwd(), false));
+  const commands = selected.map((c) => c.command);
+  const engine = python
+    ? "pytest-xdist"
+    : project.npm && selected.every((c) => c.id.startsWith("npm-"))
+      ? project.turboTool
+      : "moon";
+  const choice =
+    adaptive && !off && count > 1 && (python || commands.length > 1)
+      ? feedback(root, sum(JSON.stringify(["checks", options.dir, commands, count])), engine)
+      : null;
+  return measured(root, commands, count, { reuse: !!options.reuse, disabled: off }, choice);
 }

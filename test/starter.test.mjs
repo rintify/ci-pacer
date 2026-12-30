@@ -207,7 +207,12 @@ for (const provider of ["github", "gitlab"]) {
         steps("services-report-pytest").at(-1).run,
         "node .cipacer/run.cjs checks --only pytest --dir services/report",
       );
-      assert.equal(steps("services-api-pytest").at(-2)["working-directory"], "services/api");
+      assert.equal(steps("services-api-pytest").at(-3)["working-directory"], "services/api");
+      const timings = steps("services-api-pytest").at(-2);
+      assert.ok(timings.with.path.endsWith("/speed-*.json"));
+      assert.notEqual(timings.with.key, steps("services-report-pytest").at(-2).with.key);
+      assert.equal(steps("services-api-pytest").at(-1).env.CI_PACER_ADAPTIVE, "1");
+      assert.ok(!steps("apps-web-npm").some((s) => s.name === "CI Pacer timings"));
     } else {
       const jobs = expected.map((k) => ci[`check-${k}`]);
       assert.equal(new Set(jobs.map((j) => j.cache.key.prefix)).size, 5);

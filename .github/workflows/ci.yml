@@ -52,6 +52,7 @@ jobs:
           python -m pip install --disable-pip-version-check pytest==9.0.2
           node scripts/engine-check.mjs
           node scripts/timing-check.mjs
+          node scripts/learning-check.mjs
           node scripts/python-check.mjs
           python -I scripts/launcher-check.py
       - name: Check the standalone workflow analyzer

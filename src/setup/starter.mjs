@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { directCommands, starterCommands } from "./presets.mjs";
+import { starterTimings } from "./speed.mjs";
 import { forDirectory, subprojects } from "./subprojects.mjs";
 
 export function gitOrigin(root) {
@@ -176,6 +177,11 @@ export function starter(root, project, locks, warnings = []) {
     if (!info || Object.hasOwn(jobs, id)) return null;
     jobs[id] = group.dir ? forDirectory(info.job, group.dir, group.locks) : info.job;
     if (!jobs[id]) return null;
+    if (info.engine && info.engine !== "nx") {
+      const steps = jobs[id].steps;
+      steps.at(-1).env = { CI_PACER_ADAPTIVE: "1" };
+      steps.splice(steps.length - 1, 0, starterTimings(group.key));
+    }
     if (info.engine) engines.add(info.engine);
   }
   if (mixed) jobs.checks = gate(Object.keys(jobs));

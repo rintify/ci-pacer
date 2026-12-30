@@ -4,6 +4,32 @@ import { check } from "../balance.mjs";
 import { textFile } from "../setup/files.mjs";
 import { provision } from "./provision.mjs";
 
+// With --dist=loadfile starting more processes than test files cannot
+// improve the schedule. This is only a concurrency hint, never a test list.
+export function pytestWorkers(root, limit) {
+  if (limit <= 1) return limit;
+  try {
+    const out = spawnSync(
+      "git",
+      ["-c", "core.fsmonitor=false", "ls-files", "-z", "--cached", "--", "*.py"],
+      {
+        cwd: root,
+        encoding: "utf8",
+        maxBuffer: 2 * 1024 * 1024,
+        windowsHide: true,
+        timeout: 1500,
+      },
+    );
+    if (out.status !== 0) return limit;
+    const files = out.stdout
+      .split("\0")
+      .filter((file) => /(?:^|\/)(?:test_[^/]*|[^/]+_test)\.py$/.test(file));
+    return files.length ? Math.min(limit, files.length) : limit;
+  } catch {
+    return limit;
+  }
+}
+
 export function pytestConfigured(root) {
   try {
     return [

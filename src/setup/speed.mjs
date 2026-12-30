@@ -1,5 +1,6 @@
 import { isDeepStrictEqual } from "node:util";
 import { check } from "../balance.mjs";
+import pins from "./actions-v1.json" with { type: "json" };
 import { parseCI } from "./detect.mjs";
 import { sum } from "./files.mjs";
 
@@ -33,6 +34,13 @@ function snippet({ id, width }) {
   };
 }
 
+// Keep immutable text for removing the original integration. New, completely
+// managed workflows can take the latest reviewed cache action directly.
+export function starterTimings(key) {
+  const id = sum(JSON.stringify(["starter", key])).slice(0, 20);
+  const { step } = snippet({ id, width: 1 });
+  return { ...step, uses: `actions/cache@${pins["actions/cache"].revision}` };
+}
 // Persist only validated duration samples, never test results or executables.
 // Keep the step optional and use one cache per job, shared between runners.
 export function speedCache(plan, file) {
