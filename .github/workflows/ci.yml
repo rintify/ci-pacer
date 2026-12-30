@@ -31,6 +31,11 @@ jobs:
       - name: Check generated workflows, repeat setup and rollback
         if: matrix.node == 24
         run: node scripts/stack-proof.mjs
+      - name: Validate generated GitLab jobs with gitlab-ci-local
+        if: matrix.node == 24
+        run: |
+          npm ci --prefix scripts/validation --ignore-scripts --no-audit --no-fund
+          GITLAB_CI_LOCAL=scripts/validation/node_modules/gitlab-ci-local/dist/index.js node scripts/gitlab-check.mjs
       - name: CI Pacer timings
         if: matrix.node == 24 && github.event_name == 'push'
         uses: actions/cache@caa296126883cff596d87d8935842f9db880ef25

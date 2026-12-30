@@ -4,23 +4,28 @@ import { join } from "node:path";
 import { stringify } from "yaml";
 import { directCommands, starterCommands } from "./presets.mjs";
 
-export function githubOrigin(root) {
+export function gitOrigin(root) {
   if (!existsSync(join(root, ".git"))) return false;
   try {
-    const origin = execFileSync("git", ["config", "--local", "--get", "remote.origin.url"], {
+    return execFileSync("git", ["config", "--local", "--get", "remote.origin.url"], {
       cwd: root,
       encoding: "utf8",
       windowsHide: true,
       stdio: ["ignore", "pipe", "ignore"],
     }).trim();
-    const match =
-      /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)\/?$/i.exec(
-        origin,
-      );
-    return match?.[1]?.replace(/\.git$/i, "") ?? null;
   } catch {
     return false;
   }
+}
+
+export function githubOrigin(root) {
+  const origin = gitOrigin(root);
+  if (!origin) return null;
+  const match =
+    /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)\/?$/i.exec(
+      origin,
+    );
+  return match?.[1]?.replace(/\.git$/i, "") ?? null;
 }
 
 // Each lane restores its own dependencies on a fresh runner. Only internally
@@ -40,6 +45,7 @@ function lane({ stack, checks, options }, project, locks, mixed) {
   if (stack === "npm") {
     if (
       !project.npm ||
+      !locks.includes("package.json") ||
       (project.workspace && !workspace) ||
       !locks.some((l) => ["package-lock.json", "npm-shrinkwrap.json"].includes(l))
     )
@@ -99,8 +105,7 @@ function gate(needs) {
   };
 }
 
-export function starter(root, project, locks) {
-  if (!githubOrigin(root)) return null;
+export function groupsFor(root, project, locks) {
   const indexed = new Map();
   for (const check of project.checks) {
     const stack = check.id.split("-")[0];
@@ -121,6 +126,13 @@ export function starter(root, project, locks) {
     if (!options) return null;
     groups.push({ stack: "mise", checks: [], options });
   }
+  return groups;
+}
+
+export function starter(root, project, locks) {
+  if (!githubOrigin(root)) return null;
+  const groups = groupsFor(root, project, locks);
+  if (!groups) return null;
   const mixed = groups.length > 1;
   const jobs = {},
     engines = new Set();

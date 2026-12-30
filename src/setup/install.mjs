@@ -23,6 +23,7 @@ import {
   textFile,
   textHash,
 } from "./files.mjs";
+import { gitlabPath, gitlabStarter } from "./gitlab.mjs";
 import { application, detach, integrate } from "./hooks.mjs";
 import { checkMigration, enginePath, migrate } from "./migration.mjs";
 import { nativePlan, workers } from "./native.mjs";
@@ -156,6 +157,13 @@ function load(root, files) {
       "Generated workflow edited or missing. Preserving local changes.",
     );
   }
+  if (data.gitlab) {
+    const bytes = read(root, gitlabPath);
+    check(
+      bytes && textHash(bytes) === data.gitlab.digest,
+      "Generated GitLab workflow edited or missing. Preserving local changes.",
+    );
+  }
   if (data.pythonRunner) {
     const bytes = read(root, pythonRunner);
     check(
@@ -271,6 +279,10 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       engine: version,
       targets: state?.targets ?? [],
       companion: !!state?.companion,
+      ...(state?.starter ? { githubChecks: true, lanes: state.lanes } : {}),
+      ...(state?.gitlab
+        ? { gitlabChecks: true, lanes: state.gitlab.lanes, images: state.gitlab.images }
+        : {}),
       policy: !!state?.policy,
       config: raw ? "present" : "not installed",
       enabled: config?.enabled,
@@ -286,6 +298,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       pending.push(edit(file, source, format(detach(input, hooks))));
     }
     if (state.companion) pending.push(edit(companionPath, read(root, companionPath), null));
+    if (state.gitlab) pending.push(edit(gitlabPath, read(root, gitlabPath), null));
     if (state.pythonRunner) pending.push(edit(pythonRunner, read(root, pythonRunner), null));
     const config = read(root, settings);
     if (config && textHash(config) === state.config) pending.push(edit(settings, config, null));
@@ -391,6 +404,30 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   ]);
   const profiles = managed ? stackInfo(root, locks) : null;
   const recipe = managed && !found.ci.length ? starter(root, project, locks) : null;
+  const gl =
+    managed &&
+    !state?.companion &&
+    !recipe &&
+    found.ci.every((item) => state?.gitlab && item.file === gitlabPath)
+      ? gitlabStarter(root, project, locks, context)
+      : undefined;
+  if (gl) {
+    const before = read(root, gitlabPath);
+    check(!before || state?.gitlab, "Existing GitLab workflow preserved");
+    const digest = sum(gl.yaml);
+    next.gitlab = {
+      digest,
+      lanes: gl.lanes,
+      python: gl.python,
+      engines: gl.engines,
+      images: gl.images,
+    };
+    if (state?.gitlab?.digest !== digest) pending.push(edit(gitlabPath, before, gl.yaml));
+  } else if (state?.gitlab) {
+    next.gitlab = state.gitlab;
+    warnings.push("Previously generated GitLab workflow retained. Check the environment.");
+  }
+  if (next.gitlab) tracked.add(gitlabPath);
   const bootstrap = recipe?.yaml;
   const github = bootstrap ?? companion(found.ci);
   if (github) {
@@ -399,13 +436,19 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       warnings.push(`Existing ${companionPath} left untouched`);
     else {
       next.companion = sum(github);
-      if (bootstrap) next.starter = true;
+      if (bootstrap) {
+        next.starter = true;
+        next.lanes = recipe.lanes;
+      }
       if (current === null || textHash(current) !== next.companion)
         pending.push(edit(companionPath, current, github));
     }
   } else if (state?.companion) {
     next.companion = state.companion;
-    if (state.starter) next.starter = true;
+    if (state.starter) {
+      next.starter = true;
+      next.lanes = state.lanes;
+    }
     warnings.push("Previously generated GitHub workflow retained. Check the environment.");
   }
 
@@ -461,6 +504,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     }
   }
   for (const item of found.ci) {
+    if (next.gitlab && item.file === gitlabPath) continue;
     const prior = next.targets.find((t) => t.file === item.file);
     const adoptingTimings =
       prior &&
@@ -580,7 +624,10 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     next.runner = state.runner;
     next.fallback = state.fallback;
   }
-  if (next.targets.some(({ hooks }) => hooks.some((h) => h.type === "engine" && h.python))) {
+  if (
+    next.gitlab?.python ||
+    next.targets.some(({ hooks }) => hooks.some((h) => h.type === "engine" && h.python))
+  ) {
     const text = pythonScript();
     next.pythonRunner = sum(text);
     const before = read(root, pythonRunner);
@@ -620,6 +667,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     if (actions.length) next.actions = actions;
     const need =
       recipe?.engines ??
+      next.gitlab?.engines ??
       (setup.length && !project.checks.length && !accelerated.length ? [] : project.engines);
     next.engines = requirements([
       ...need,
@@ -638,7 +686,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     warnings.push(
       `Detected ${item.provider} at ${item.file}. No safe automatic hook. Existing file preserved.`,
     );
-  if (!found.ci.length && !next.starter)
+  if (!found.ci.length && !next.starter && !next.gitlab)
     warnings.push("No known workflow found. Installed the portable runner only.");
   const checkPaths = [
     ...(next.policy
@@ -659,6 +707,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     statePath,
     ...(next.pythonRunner ? [pythonRunner] : []),
     ...(next.companion ? [companionPath] : []),
+    ...(next.gitlab ? [gitlabPath] : []),
   ];
   let ignoredFiles = ignored(root, checkPaths);
   const managedRules = next.pythonRunner ? pythonRules : exceptionRules;
@@ -694,7 +743,10 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     dryRun,
     changes,
     githubInsights: !!next.companion && !next.starter,
-    ...(next.starter ? { githubChecks: true, lanes: recipe?.lanes } : {}),
+    ...(next.starter ? { githubChecks: true, lanes: next.lanes } : {}),
+    ...(next.gitlab
+      ? { gitlabChecks: true, lanes: next.gitlab.lanes, images: next.gitlab.images }
+      : {}),
     policy: !!next.policy,
     accelerated,
     ...(next.fast

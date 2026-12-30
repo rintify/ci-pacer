@@ -1,0 +1,7 @@
+{
+  "name": "ci-pacer-gitlab-validation",
+  "private": true,
+  "dependencies": {
+    "gitlab-ci-local": "4.79.1"
+  }
+}
