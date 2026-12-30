@@ -53,7 +53,19 @@ test("verified replay pairs can be read offline and cannot be counted twice", ()
   assert.equal(all.cases, 139);
   assert.equal(all.cases, ui.cases + integration.cases);
   assert.equal(changed.cases, 52);
-  assert.ok(all.rows.length >= 4);
+  assert.ok(all.rows.length >= 5);
+  assert.equal(all.leaveOneOut.length, all.rows.length);
+  for (const [i, entry] of all.leaveOneOut.entries()) {
+    assert.equal(entry.omittedRuns.length, 2);
+    for (const v of [0, 1]) {
+      assert.equal(entry.combinedJobMs[v] + all.rows[i][v].total, all.combinedJobMs[v]);
+      assert.equal(
+        entry.combinedPlaywrightMs[v] + all.rows[i][v].testTotal,
+        all.combinedPlaywrightMs[v],
+      );
+      assert.ok(all.rows[i][v].testPeak <= all.rows[i][v].peak + 1000);
+    }
+  }
   const duplicate = run("--append", "52641855226", "52641859515");
   assert.notEqual(duplicate.status, 0);
   assert.match(duplicate.stderr, /Run already included/);

@@ -12,6 +12,7 @@ const runs = [
   [52644431083, 52644427614],
   [52646099893, 52646103696],
   [52658862118, 52658858940],
+  [52661651010, 52661654610],
 ];
 const suites = ["ui-1/3", "ui-2/3", "ui-3/3", "integration-1/2", "integration-2/2"];
 const scopes = {
@@ -22,6 +23,26 @@ const scopes = {
 };
 const expected = { all: 139, ui: 75, changed: 52, integration: 64 };
 const get = api("rintify/ci-pacer", AbortSignal.timeout(240000));
+
+function browserSetup(log) {
+  const install = log.match(/^(\S+Z) Installing dependencies\.\.\./m);
+  const start = log.match(/^(\S+Z) Running \d+ tests? using \d+ workers?/m);
+  if (!install || !start || install.index >= start.index) return;
+  const ms = Date.parse(start[1]) - Date.parse(install[1]);
+  if (!Number.isFinite(ms) || ms < 0) return;
+  // APT reports package indexes and archives separately. Store only the
+  // reported volume and duration, never the whole log or the mirror URL.
+  const lines = log.slice(install.index, start.index);
+  const apt = Array.from(
+    lines.matchAll(/Z Fetched (\d+(?:\.\d+)?) (kB|MB|B|GB) in (?:(\d+)min )?(\d+)s\b/g),
+    ([, value, units, minutes, seconds]) => ({
+      value: Number(value),
+      units,
+      seconds: Number(minutes ?? 0) * 60 + Number(seconds),
+    }),
+  );
+  return { ms, apt };
+}
 
 async function loadRun(id, mode) {
   const response = new Map();
@@ -62,6 +83,7 @@ async function loadRun(id, mode) {
       ms: Date.parse(job.completed_at) - Date.parse(job.started_at),
       testStepMs: Date.parse(step.completed_at) - Date.parse(step.started_at),
       elapsedMs,
+      browserSetup: suite.startsWith("ui-") ? browserSetup(log) : undefined,
       count,
       workers,
       costs,
@@ -82,7 +104,31 @@ function describe(record, scope) {
   return {
     span: Math.max(...lanes.map((l, i) => starts[i] + l.ms)) - Math.min(...starts),
     peak: Math.max(...lanes.map((l) => l.ms)),
+    // The Playwright header and final summary bound each test run. These
+    // durations omit job provisioning but include the test fixtures.
+    testPeak: Math.max(...lanes.map((l) => l.elapsedMs)),
+    testTotal: lanes.reduce((sum, l) => sum + l.elapsedMs, 0),
     total: lanes.reduce((sum, l) => sum + l.ms, 0),
+  };
+}
+function summarize(rows) {
+  const stat = (key, fn) => [0, 1].map((index) => fn(rows.map((row) => row[index][key])));
+  const percent = ([a, b]) => Math.round((1 - b / a) * 1000) / 10;
+  const sum = (v) => v.reduce((a, b) => a + b, 0);
+  const span = stat("span", median);
+  const total = stat("total", sum);
+  const testPeak = stat("testPeak", median);
+  const testTotal = stat("testTotal", sum);
+  return {
+    medianSpanMs: span,
+    medianSpanSavedPercent: percent(span),
+    medianPeakMs: stat("peak", median),
+    combinedJobMs: total,
+    combinedSavedPercent: percent(total),
+    medianPlaywrightPeakMs: testPeak,
+    medianPlaywrightPeakSavedPercent: percent(testPeak),
+    combinedPlaywrightMs: testTotal,
+    combinedPlaywrightSavedPercent: percent(testTotal),
   };
 }
 function aggregate(pairs) {
@@ -105,6 +151,19 @@ function aggregate(pairs) {
         const ref = reference[variant].lanes[name];
         assert.equal(lane.workers, name.startsWith("ui") ? 1 : 2);
         assert.equal(lane.count, ref.count);
+        if (lane.browserSetup) {
+          const { ms, apt } = lane.browserSetup;
+          assert.ok(Number.isFinite(ms) && ms >= 0 && ms + lane.elapsedMs <= lane.ms + 1000);
+          for (const batch of apt) {
+            assert.ok(Number.isFinite(batch.value) && batch.value >= 0);
+            assert.ok(["kB", "MB", "B", "GB"].includes(batch.units));
+            assert.ok(
+              Number.isSafeInteger(batch.seconds) &&
+                batch.seconds >= 0 &&
+                batch.seconds * 1000 <= ms + 1000,
+            );
+          }
+        }
         const files = Object.keys(lane.costs).sort();
         assert.deepEqual(files, Object.keys(ref.costs).sort());
         if (!scopes.changed.includes(name)) {
@@ -122,18 +181,15 @@ function aggregate(pairs) {
   const result = {};
   for (const scope of Object.keys(scopes)) {
     const rows = pairs.map((pair) => pair.map((r) => describe(r, scope)));
-    const stat = (key, fn) => [0, 1].map((index) => fn(rows.map((row) => row[index][key])));
-    const percent = ([a, b]) => Math.round((1 - b / a) * 1000) / 10;
-    const span = stat("span", median);
-    const peak = stat("peak", median);
-    const total = stat("total", (v) => v.reduce((a, b) => a + b, 0));
     result[scope] = {
       cases: expected[scope],
-      medianSpanMs: span,
-      medianSpanSavedPercent: percent(span),
-      medianPeakMs: peak,
-      combinedJobMs: total,
-      combinedSavedPercent: percent(total),
+      ...summarize(rows),
+      // Omit each whole pair in turn. Keep both sides of every observation
+      // in the primary result, even for a slow dependency mirror.
+      leaveOneOut: pairs.map((pair, i) => ({
+        omittedRuns: pair.map((r) => r.run),
+        ...summarize(rows.filter((_, index) => index !== i)),
+      })),
       rows,
     };
   }
