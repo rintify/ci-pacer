@@ -36,7 +36,7 @@ const runCases = [
 ];
 const workflow = fileURLToPath(new URL("../.github/workflows/stack-proof.yml", import.meta.url));
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
-const aggregate = { mixed: "checks", nested: "nested-checks" };
+const aggregate = { mixed: "checks", nested: "nested-checks", custom: "custom-checks" };
 const docker = ["docker", "existing-docker"];
 const planned = (dir, id) => {
   const jobs = parse(
@@ -70,6 +70,14 @@ function verify(report, id) {
       id.endsWith("-light") ? [] : ["nx"],
     );
     assert.deepEqual(report.lanes, [id.split("-")[1]]);
+  }
+  if (id === "custom") {
+    assert.deepEqual(report.lanes, [
+      "console-v2-npm",
+      "products-ledger-v3-query-go",
+      "teams-data-ingest-pytest",
+    ]);
+    assert.deepEqual(report.engines.map((e) => e.name).sort(), ["execnet", "moon", "pytest-xdist"]);
   }
   if (id === "nested") {
     assert.deepEqual(report.lanes, [
@@ -122,6 +130,8 @@ function sample(id) {
 }
 
 function generate() {
+  const covered = [...docker, ...Object.keys(aggregate), ...runCases].sort();
+  assert.deepEqual(covered, Object.keys(samples).sort(), "Every sample needs exactly one proof");
   const fixtures = Object.fromEntries(Object.keys(samples).map((id) => [id, sample(id)]));
   const [checkout, node] = fixtures.go;
   const steps = [

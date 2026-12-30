@@ -1,7 +1,7 @@
 # CI Pacer が導入する実行ツール
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.11.0/ci-pacer.tgz setup
 ```
 
 プロジェクトに高速化用パッケージを追加する作業は不要です。Node.js 22.14 以降と npm がない場合も [シェル版と PowerShell 版](install.md) が必要なランタイムを取得します。`setup` が CI 定義とマニフェストを読み、使うツールを選んで取得します。実際のジョブが別のマシンで始まるときも必要なツールを取得します。アプリ自体の開発環境や依存関係は従来の手順で準備します。

@@ -167,7 +167,7 @@ export function projectGroups(root, project, locks, warnings) {
       continue;
     }
     for (const group of groups) {
-      const key = dir ? `${dir.replaceAll("/", "-")}-${group.stack}`.toLowerCase() : group.stack;
+      const key = dir ? `${dir.replace(/[./]/g, "-")}-${group.stack}`.toLowerCase() : group.stack;
       if (keys.has(key) || keys.size >= 32) return refuse();
       keys.add(key);
       result.push({ ...context, ...group, key });

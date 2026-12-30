@@ -427,14 +427,19 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       warnings.push("Untracked workspace definitions. Kept the original task selection.");
     }
   }
-  const recipe = managed && !found.ci.length ? starter(root, project, locks, warnings) : null;
-  const gl =
+  // A new detector can infer additional jobs, but it must never silently
+  // replace the checks we already installed with a smaller set or a report.
+  const retainsChecks = (old, plan) => !old || old.every((id) => plan?.lanes.includes(id));
+  const proposed = managed && !found.ci.length ? starter(root, project, locks, warnings) : null;
+  const recipe = retainsChecks(state?.lanes, proposed) ? proposed : null;
+  const gitlabPlan =
     managed &&
     !state?.companion &&
     !recipe &&
     found.ci.every((item) => state?.gitlab && item.file === gitlabPath)
       ? gitlabStarter(root, project, locks, context, warnings)
       : undefined;
+  const gl = retainsChecks(state?.gitlab?.lanes, gitlabPlan) ? gitlabPlan : null;
   if (gl) {
     const before = read(root, gitlabPath);
     check(!before || state?.gitlab, "Existing GitLab workflow preserved");
@@ -453,7 +458,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   }
   if (next.gitlab) tracked.add(gitlabPath);
   const bootstrap = recipe?.yaml;
-  const github = bootstrap ?? companion(found.ci);
+  const github = bootstrap ?? (state?.starter ? null : companion(found.ci));
   if (github) {
     const current = textFile(root, companionPath);
     if (current !== null && !state?.companion)
@@ -721,10 +726,11 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       : state?.declined;
     if (declined?.length) next.declined = declined;
     if (fast.size) next.fast = [...fast.values()];
-    const generated =
-      next.starter && bootstrap
-        ? Object.values(parseCI(bootstrap).data.jobs).flatMap((job) => job.steps)
-        : [];
+    const generated = next.starter
+      ? Object.values(parseCI(bootstrap ?? textFile(root, companionPath)).data.jobs).flatMap(
+          (job) => job.steps,
+        )
+      : [];
     const setup = next.targets.flatMap((t) =>
       t.hooks.flatMap((h) => {
         if (h.type === "buildx-v1")
@@ -745,6 +751,9 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     const need =
       recipe?.engines ??
       next.gitlab?.engines ??
+      (next.starter
+        ? state?.engines?.map((e) => e.name).filter((name) => Object.hasOwn(versions, name))
+        : undefined) ??
       (setup.length && !project.checks.length && !accelerated.length ? [] : project.engines);
     next.engines = requirements([
       ...need,

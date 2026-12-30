@@ -20,6 +20,7 @@ const stacks = [
   "ruby",
   "dart",
   "nested",
+  "custom",
   "workspace-npm",
   "workspace-pnpm",
   "workspace-pnpm-light",

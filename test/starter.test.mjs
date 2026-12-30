@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -302,3 +302,88 @@ for (const provider of ["github", "gitlab"]) {
     }
   });
 }
+
+for (const provider of ["github", "gitlab"]) {
+  test(`${provider} discovers tracked checks outside conventional folders and skips examples`, (t) => {
+    const { run, root, read, exists } = checkout(t, provider, "custom");
+    mkdirSync(join(root, "untracked"));
+    writeFileSync(join(root, "untracked", "go.mod"), "module unfinished");
+    const file = provider === "github" ? github : gitlab;
+    const preview = run("init", { "dry-run": true });
+    assert.equal(exists(file), false);
+    assert.deepEqual(preview.lanes, [
+      "console-v2-npm",
+      "products-ledger-v3-query-go",
+      "teams-data-ingest-pytest",
+    ]);
+    const result = run();
+    assert.deepEqual(result.lanes, preview.lanes);
+    const data = parse(read(file));
+    if (provider === "github") {
+      assert.deepEqual(data.jobs.checks.needs, result.lanes);
+      assert.equal(
+        data.jobs["console-v2-npm"].steps[1].with["cache-dependency-path"],
+        "console.v2/package-lock.json",
+      );
+      assert.equal(
+        data.jobs["products-ledger-v3-query-go"].steps[2].with["go-version-file"],
+        "products/ledger/v3/query/go.mod",
+      );
+      assert.match(
+        data.jobs["teams-data-ingest-pytest"].steps.at(-1).run,
+        /--dir teams\/data\/ingest$/,
+      );
+    } else {
+      assert.equal(data["check-console-v2-npm"].script[0], "cd 'console.v2'");
+      assert.deepEqual(data["check-products-ledger-v3-query-go"].cache.key.files, [
+        "products/ledger/v3/query/go.sum",
+      ]);
+    }
+    assert.deepEqual(run("upgrade").changes, []);
+    run("uninstall");
+    assert.equal(exists(file) || exists(".cipacer"), false);
+  });
+  test(`${provider} rejects nested owners and ambiguous job names before writing a partial plan`, (t) => {
+    for (const [path, source] of [
+      ["products/go.work", "go 1.23"],
+      ["teams/data/package.json", "{}"],
+      ["products-ledger-v3-query/go.mod", "module duplicate"],
+    ]) {
+      const { run, root, git, exists, put } = checkout(t, provider, "custom");
+      mkdirSync(join(root, path.split("/")[0]), { recursive: true });
+      put(path, source);
+      git("add", "--", path);
+      const result = run();
+      assert.ok(result.warnings.some((m) => /ambiguous/.test(m)));
+      assert.equal(exists(github) || exists(gitlab), false);
+    }
+  });
+  test(`${provider} never silently drops an existing check on upgrade`, (t) => {
+    const { run, git, read } = checkout(t, provider, "custom");
+    const file = provider === "github" ? github : gitlab;
+    const first = run();
+    const before = read(file);
+    git("mv", "console.v2", "examples/console.v2");
+    const result = run("upgrade");
+    assert.ok(result.warnings.some((m) => /retained/.test(m)));
+    assert.deepEqual(result.lanes, first.lanes);
+    assert.equal(read(file), before);
+    assert.deepEqual(run("status").lanes, first.lanes);
+    assert.deepEqual(result.engines, first.engines);
+    git("mv", "examples/console.v2", "console.v2");
+    assert.deepEqual(run("upgrade").changes, []);
+  });
+}
+test("existing custom working directories are matched without rewriting the test command", (t) => {
+  const { run, git, root, put, read } = checkout(t, "github", "existing-nested");
+  mkdirSync(join(root, "platform", "devices"), { recursive: true });
+  git("mv", "apps/web", "platform/devices/browser.v2");
+  const original = read(existing).replaceAll("apps/web", "platform/devices/browser.v2");
+  put(existing, original);
+  const result = run();
+  assert.ok(result.actions.some((a) => a.dir === "platform/devices/browser.v2"));
+  assert.match(read(existing), /hashFiles\('platform\/devices\/browser\.v2\/package-lock\.json'\)/);
+  assert.deepEqual(run().changes, []);
+  run("uninstall");
+  assert.equal(read(existing), original);
+});

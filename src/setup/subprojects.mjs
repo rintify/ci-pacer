@@ -7,11 +7,22 @@ import { recipeFiles } from "./presets.mjs";
 
 // Only independent, checked-in projects are candidates. A workspace-level
 // task graph already owns its children and must never execute them twice.
-const top = ["api", "backend", "client", "frontend", "server", "ui", "web", "worker"];
-const parents = ["apps", "packages", "services", "modules", "libs"];
+// Discover manifests wherever Git tracks them. Do not turn dependencies,
+// generated trees, or example/fixture projects into executable CI jobs.
+const ignored =
+  /^(?:\..*|node_modules|bower_components|venv|vendor|third[-_]?party|external|generated|target|build|dist|out|coverage|__fixtures__|fixtures?|testdata|examples?|samples?|demos?|templates?)$/i;
 export const safeDirectory = (dir) =>
   typeof dir === "string" &&
-  /^[a-zA-Z][a-zA-Z0-9_-]{0,47}(?:\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,47})?$/.test(dir);
+  dir.length <= 97 &&
+  /^[A-Za-z]/.test(dir) &&
+  dir
+    .split("/")
+    .every(
+      (part) =>
+        /^[A-Za-z0-9][A-Za-z0-9._-]{0,47}$/.test(part) &&
+        !part.includes("..") &&
+        !part.endsWith("."),
+    );
 const manifests = new Set([
   "package.json",
   "go.mod",
@@ -43,24 +54,33 @@ const inputs = new Set([
   "rust-toolchain.toml",
   ".mvn/maven.config",
 ]);
+const graphs = [
+  "pnpm-workspace.yaml",
+  "go.work",
+  "lerna.json",
+  "rush.json",
+  "settings.gradle",
+  "settings.gradle.kts",
+  "nx.json",
+  "turbo.json",
+];
+function ownsChildren(root) {
+  return graphs.some((f) => existsSync(join(root, f)));
+}
 function owned(root, project) {
   return (
     project.workspace ||
     project.turbo ||
     project.nx ||
-    [
-      "pnpm-workspace.yaml",
-      "go.work",
-      "lerna.json",
-      "rush.json",
-      "settings.gradle",
-      "settings.gradle.kts",
-    ].some((f) => existsSync(join(root, f))) ||
+    ownsChildren(root) ||
     /^\s*\[workspace\]/m.test(textFile(root, "Cargo.toml") ?? "") ||
     /^\s*\[tool\.uv\.workspace\]/m.test(textFile(root, "pyproject.toml") ?? "")
   );
 }
 
+// Git handles recursive matching in the index, including inputs such as
+// gradle/wrapper/gradle-wrapper.properties. No filesystem-wide walk.
+const names = new Map(Array.from(inputs, (file) => [file.split("/").at(-1), file]));
 export function subprojects(root, project) {
   if (owned(root, project)) return [];
   const index = execFileSync(
@@ -72,7 +92,7 @@ export function subprojects(root, project) {
       "--stage",
       "-z",
       "--",
-      ...[...top, ...parents].map((d) => `${d}/`),
+      ...Array.from(inputs, (f) => `:(glob)**/${f}`),
     ],
     {
       cwd: root,
@@ -88,20 +108,30 @@ export function subprojects(root, project) {
     if (!record) continue;
     const tab = record.indexOf("\t");
     const path = record.slice(tab + 1);
-    const parts = path.split("/");
-    const level = parents.includes(parts[0]) ? 2 : 1;
-    if (parts.length <= level) continue;
-    const file = parts.slice(level).join("/");
-    if (!inputs.has(file)) continue;
-    const dir = parts.slice(0, level).join("/");
+    const file = names.get(path.slice(path.lastIndexOf("/") + 1));
+    if (!file || !path.endsWith(`/${file}`)) continue;
+    const dir = path.slice(0, -file.length - 1);
+    if (dir.split("/").some((part) => ignored.test(part))) continue;
     if (!dirs.has(dir)) dirs.set(dir, new Map());
     dirs.get(dir).set(file, /^100(?:644|755) [a-f0-9]+ 0$/.test(record.slice(0, tab)));
   }
   const result = [];
+  const parents = new Set();
   for (const [dir, indexed] of dirs) {
     if (!Array.from(indexed.keys()).some((f) => manifests.has(f))) continue;
     // The same path will become an Action input and a GitLab directory.
     if (!safeDirectory(dir) || result.length >= 32) return null;
+    // An inner manifest may be a workspace member or input to its parent.
+    // Refuse an overlapping plan instead of running the same checks twice.
+    const parts = dir.split("/");
+    for (let i = 1; i < parts.length; i++) {
+      const parent = parts.slice(0, i).join("/");
+      if (parents.has(parent)) continue;
+      if (Array.from(dirs.get(parent)?.keys() ?? []).some((f) => manifests.has(f))) return null;
+      const folder = locate(root, parent, true);
+      if (existsSync(join(folder, ".git")) || ownsChildren(folder)) return null;
+      parents.add(parent);
+    }
     const path = locate(root, dir, true);
     if (!existsSync(path) || existsSync(join(path, ".git"))) return null;
     const locks = [];

@@ -219,6 +219,24 @@ samples.nested = {
   ...nested("services/api", "uv"),
   ...nested("services/report", "existing-pip"),
 };
+// None of these roots depends on the directory names of the reference app.
+// The ignored trees contain real manifests with a failing script on purpose.
+samples.custom = {
+  ...nested("console.v2", "existing-npm"),
+  ...nested("products/ledger/v3/query", "go"),
+  ...nested("teams/data/ingest", "existing-pip"),
+  ...Object.fromEntries(
+    [
+      "vendor/lib",
+      "tools/examples/app",
+      "examples/old",
+      "tests/fixtures/bad",
+      "node_modules/old",
+      ".cache/pkg",
+      "web/dist/app",
+    ].map((dir) => [`${dir}/package.json`, JSON.stringify({ scripts: { test: "exit 1" } })]),
+  ),
+};
 samples["existing-nested"] = {
   ...nested("apps/web", "existing-npm"),
   [existing]: workflow(["npm ci", "npm test"]).replaceAll(

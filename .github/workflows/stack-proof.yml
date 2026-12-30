@@ -529,6 +529,147 @@ jobs:
         env:
           PASSED: ${{ needs.apps-web-npm.result == 'success' && needs.backend-go.result == 'success' && needs.modules-parse-rust.result == 'success' && needs.services-api-pytest.result == 'success' && needs.services-report-pytest.result == 'success' }}
         run: test "$PASSED" = true
+  console-v2-npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: custom
+          PACER_LANE: console-v2-npm
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: console.v2/package-lock.json
+      - run: npm ci
+        working-directory: console.v2
+      - name: Run detected checks
+        run: npm run test
+        working-directory: console.v2
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  products-ledger-v3-query-go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: custom
+          PACER_LANE: products-ledger-v3-query-go
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: products/ledger/v3/query/go.mod
+          cache: true
+          cache-dependency-path: products/ledger/v3/query/go.sum
+      - name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-e84ade36db9db6f25253-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-e84ade36db9db6f25253-${{ runner.os }}-${{ runner.arch }}-
+      - name: Run detected checks
+        run: node .cipacer/run.cjs checks --only go-vet --only go-test --dir products/ledger/v3/query
+        env:
+          CI_PACER_ADAPTIVE: "1"
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  teams-data-ingest-pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: custom
+          PACER_LANE: teams-data-ingest-pytest
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: 3.x
+          cache: pip
+          cache-dependency-path: teams/data/ingest/requirements.txt
+      - run: python -m pip install -r requirements.txt
+        working-directory: teams/data/ingest
+      - name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-262ec6b2537a346dda69-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-262ec6b2537a346dda69-${{ runner.os }}-${{ runner.arch }}-
+      - name: Run detected checks
+        run: node .cipacer/run.cjs checks --only pytest --dir teams/data/ingest
+        env:
+          CI_PACER_ADAPTIVE: "1"
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  custom-checks:
+    needs:
+      - console-v2-npm
+      - products-ledger-v3-query-go
+      - teams-data-ingest-pytest
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every detected check
+        env:
+          PASSED: ${{ needs.console-v2-npm.result == 'success' && needs.products-ledger-v3-query-go.result == 'success' && needs.teams-data-ingest-pytest.result == 'success' }}
+        run: test "$PASSED" = true
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 8

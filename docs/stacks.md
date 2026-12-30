@@ -1,7 +1,7 @@
 # GitHub Actions に必要なツールを入れる
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.11.0/ci-pacer.tgz setup
 ```
 
 リポジトリのルートで実行します。最初のコマンドには Node.js 22.14 以上と npm が必要です。導入先に以下のツールを用意しておく必要はありません。CI Pacer はリポジトリ外に取得する [実行エンジン](engines.md) と、GitHub のランナー上で動く Action を別々に管理します。追加する Action は `actions` に、実行エンジンは `engines` に出力します。ローカルだけにツールを入れても一時ランナーからは見えないため、ランナー上の準備も生成します。
@@ -73,7 +73,9 @@ Node.js の npm ci、Python の pip install、Go の go mod download と、対�
 ## 複数言語とワークスペース
 
 - ルートに複数の言語がある場合は、言語ごとにジョブを分けます。`checks` は依存するすべてのジョブの成功を確認します。失敗、キャンセル、スキップは成功と扱いません。
-- `api`、`backend`、`client`、`frontend`、`server`、`ui`、`web`、`worker` および `apps/*`、`packages/*`、`services/*`、`modules/*`、`libs/*` にある独立プロジェクトを [追跡ファイルから識別](../src/setup/subprojects.mjs) します。依存ロックと作業ディレクトリを揃え、1リポジトリ最大32ジョブです。同名衝突や識別した子の入力不足では一部だけを含む生成を見送ります。
+- フォルダーの名前や階層を決め打ちせず、[Git のインデックス](https://git-scm.com/docs/git-ls-files) から [依存定義を検索](../src/setup/subprojects.mjs) します。たとえば `console.v2` の npm、`products/ledger/v3/query` の Go、`teams/data/ingest` の pytest を別々のジョブで実行します。依存関係の復元にはそのディレクトリのロックファイルを使います。
+- [Renovate の探索方法](https://docs.renovatebot.com/modules/manager/npm/) と [除外設定](https://docs.renovatebot.com/configuration-options/#ignorepaths) を参考に、`node_modules`、`vendor`、隠しディレクトリ、ビルド出力、サンプルやテスト用のデータなどは候補から外します。Git が追跡していないプロジェクトは追加しません。
+- 1リポジトリ最大32個の検査ジョブが対象です。子のパスは半角英字始まりで、各階層は半角英数字で始まる48文字以内、パス全体で97文字以内です。`_`、`-`、末尾や連続以外の `.` も使えます。生成するジョブ名の衝突、親子で検査範囲が重なる可能性、必要なファイルの不足がある場合、検査の一部だけが通る定義を作らないよう生成を見送ります。
 - 既存ジョブでも単一の追跡済みサブプロジェクトを指す `working-directory` を認識し、対象ディレクトリのロックに合わせます。別の階層にあるロックは使い回しません。
 - npm・pnpm ワークスペースは親のタスクグラフを使い、子プロジェクトの重複実行を防ぎます。[実行エンジンの選択](engines.md) では、Nx が未導入でも取得し、実行前に検査の一覧を照合します。
 - ルートの `test/` または `tests/` 直下に追跡済みの `.bats` テストがあり、ほかに検出した検査がない場合は Bats と Rush を取得します。並列化はファイル間だけに適用します。
@@ -82,10 +84,10 @@ Node.js の npm ci、Python の pip install、Go の go mod download と、対�
 
 実行エンジンの互換更新は [起動時](install.md) に確認します。GitHub が読み込む Action は [コミット ID で固定](../src/setup/actions-v1.json) します。CI に定義ファイルへの書き込み権限を与えず、定義の変更は次回の `setup` で適用します。ツールを直接実行するだけのステップには起動時の互換更新はありません。プロジェクトが指定した言語版や依存ファイルは書き換えません。
 
-`setup --dry-run` で差分候補を表示できます。`node .cipacer/run.cjs uninstall` は管理記録を照合し、追加した部分だけを取り外します。生成したワークフロー自体が手で編集された場合は上書きや削除の前に停止します。
+再導入や `upgrade` で前回生成した検査ジョブが減る場合は、ワークフローを元のまま残して警告します。別の CI が加わった場合も、検査用ワークフローを集計専用で上書きしません。`setup --dry-run` で差分候補を表示できます。`node .cipacer/run.cjs uninstall` は管理記録を照合し、追加した部分だけを取り外します。生成したワークフロー自体が手で編集された場合は上書きや削除の前に停止します。
 
 ## 検証方法
 
-[検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。新規23構成と既存ジョブ5構成、合計37ジョブに対して、GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。
+[検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。新規24構成と既存ジョブ5構成、合計41ジョブに対して、GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。
 
 Docker は同じ依存ファイルで検証を2度実行し、2回目の実行 ID を `node scripts/check-buildx.mjs <ID> --warm` に渡します。GitHub CLI でログを読み、準備とテストの両方で依存レイヤーが再利用され、テスト本体は1度だけ走ったことを調べます。初回は `--warm` を外すとテスト側だけに依存キャッシュのヒットを要求します。
