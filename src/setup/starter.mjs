@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
+import { dockerSteps } from "./docker.mjs";
 import { directCommands, profiles, stackInfo, starterCommands } from "./presets.mjs";
 import { starterTimings } from "./speed.mjs";
 import { forDirectory, subprojects } from "./subprojects.mjs";
@@ -178,10 +179,25 @@ export function projectGroups(root, project, locks, warnings) {
 export function starter(root, project, locks, warnings = []) {
   if (!githubOrigin(root)) return null;
   const groups = projectGroups(root, project, locks, warnings);
-  if (!groups?.length) return null;
+  if (!groups) return null;
+  const docker = !groups.length && stackInfo(root, locks).docker;
+  if (!groups.length && !docker) return null;
   const mixed = groups.length > 1;
   const jobs = {},
     engines = new Set();
+  if (docker) {
+    jobs.checks = {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 30,
+      steps: [
+        {
+          uses: "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
+          with: { "persist-credentials": false },
+        },
+        ...dockerSteps(docker),
+      ],
+    };
+  }
   for (const group of groups) {
     const id = mixed ? group.key : "checks";
     const info = lane(group, group.project, group.locks, mixed);
@@ -209,5 +225,5 @@ export function starter(root, project, locks, warnings = []) {
     },
     { lineWidth: 0 },
   );
-  return { yaml, engines: [...engines], lanes: groups.map((g) => g.key) };
+  return { yaml, engines: [...engines], lanes: docker ? ["docker"] : groups.map((g) => g.key) };
 }

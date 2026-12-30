@@ -301,6 +301,50 @@ test("fresh GitHub checkout gains a real CI job and no provider is fabricated fo
   }
 });
 
+test("upgrade refreshes pre-shell integrations, preserving config, edits and the original command", (t) => {
+  const cmd = "go vet ./... && go test ./...";
+  const original = flow(cmd);
+  const f = fixture(t, { [file]: original });
+  f.run();
+  const path = ".cipacer/install.lock",
+    script = ".cipacer/run.sh",
+    config = ".cipacer/config.json";
+  const prior = JSON.parse(f.read(path));
+  prior.version = "1.8.0";
+  delete prior.shellRunner;
+  for (const hook of prior.targets[0].hooks) {
+    delete hook.shell;
+    if (hook.type === "timings") delete hook.revision;
+  }
+  const extra = "# my settings\n";
+  const source =
+    extra +
+    f
+      .read(file)
+      .replace(wrapper(cmd, 2, false, true), wrapper(cmd, 2))
+      .replace(
+        "55cc8345863c7cc4c66a329aec7e433d2d1c52a9",
+        "caa296126883cff596d87d8935842f9db880ef25",
+      );
+  f.write(file, source);
+  rmSync(join(f.root, script));
+  f.write(path, JSON.stringify(prior));
+  const edited = JSON.stringify({ ...JSON.parse(f.read(config)), extra: "preserve" });
+  f.write(config, edited);
+  const plan = f.run("upgrade", { "dry-run": true });
+  assert(plan.changes.some((entry) => entry.path === script));
+  assert.equal(f.read(file), source);
+  const installed = f.run("upgrade");
+  assert.equal(installed.accelerated[0].engine, "moon");
+  assert.match(f.read(file), /\.cipacer\/run\.sh boost/);
+  assert.match(f.read(file), /actions\/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9/);
+  assert.equal(f.read(config), edited);
+  assert.deepEqual(f.run("upgrade").changes, []);
+  assert.deepEqual(f.run("init").changes, []);
+  f.run("uninstall");
+  assert.equal(f.read(file), extra + original);
+  assert.equal(f.read(config), edited);
+});
 test("Python-only runner upgrades legacy jobs and refuses to erase local edits", (t) => {
   const gitlab = ".gitlab-ci.yml",
     script = ".cipacer/py-run.py";

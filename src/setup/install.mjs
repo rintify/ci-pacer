@@ -12,6 +12,7 @@ import toolPins from "../engines/tools.json" with { type: "json" };
 import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
 import { companionPath, inspect, parseCI } from "./detect.mjs";
+import { dockerSteps } from "./docker.mjs";
 import {
   cleanManagedDir,
   commitFiles,
@@ -531,7 +532,6 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     const prior = next.targets.find((t) => t.file === item.file);
     const adoptingTimings =
       prior &&
-      command === "init" &&
       state?.version === "1.5.0" &&
       prior.hooks.filter(managedHook).every((h) => h.type === "engine" && h.count === 2);
     // A previous installation can predate a new tool or a new manifest.
@@ -550,7 +550,6 @@ export function installProject(command, options = {}, getRuntime = runtime) {
               h.type === "engine" && !h.python && analyzeLine(h.cmd)?.engine === "pytest-xdist",
           ))) &&
       managed &&
-      command === "init" &&
       !parallel &&
       prior.hooks
         .filter(managedHook)
@@ -705,6 +704,10 @@ export function installProject(command, options = {}, getRuntime = runtime) {
         : [];
     const setup = next.targets.flatMap((t) =>
       t.hooks.flatMap((h) => {
+        if (h.type === "buildx-v1")
+          return dockerSteps(h.digest)
+            .filter((s) => s.uses)
+            .map(({ uses }) => ({ file: t.file, uses }));
         const key = /^setup-([a-z]+)-v1$/.exec(h.type)?.[1];
         return key && Object.hasOwn(pinnedProfiles, key)
           ? [{ file: t.file, uses: pinnedProfiles[key].uses, ...(h.dir ? { dir: h.dir } : {}) }]

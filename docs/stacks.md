@@ -1,7 +1,7 @@
 # GitHub Actions に必要なツールを入れる
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.tgz setup
 ```
 
 リポジトリのルートで実行します。最初のコマンドには Node.js 22.14 以上と npm が必要です。導入先に以下のツールを用意しておく必要はありません。CI Pacer はリポジトリ外に取得する [実行エンジン](engines.md) と、GitHub のランナー上で動く Action を別々に管理します。追加する Action は `actions` に、実行エンジンは `engines` に出力します。ローカルだけにツールを入れても一時ランナーからは見えないため、ランナー上の準備も生成します。
@@ -37,9 +37,28 @@ jobs:
 | Dart        | pubspec.yaml、pubspec.lock、Flutter 依存なし                                 | setup-dart とキャッシュ                                                       |
 | PHP         | .php-version、composer.json、composer.lock                                   | setup-php と Composer 2                                                       |
 | Elixir      | mix.exs、mix.lock、Erlang と Elixir を指定した .tool-versions                | setup-beam                                                                    |
+| Docker      | Dockerfile に依存の準備とテストを分けた構成                                  | Buildx と GitHub Actions の依存レイヤーキャッシュ                             |
 | mise        | mise.toml、.mise.toml、.tool-versions のいずれか                             | mise-action とキャッシュ                                                      |
 
 npm・pip は既存のセットアップがない単純なインストール行の直前に、ロックまたは依存ファイルのハッシュで区別したキャッシュを追加します。インストールそのものは毎回実行します。すでにある setup-node、setup-python、setup-java、setup-dotnet には条件が合えばキャッシュ入力だけを追加します。専用の準備やキャッシュと衝突する場合は既存の設定を優先します。条件付きのステップ、マトリックス、シークレット、公開処理、作業ディレクトリの切り替えなどに制約があります。[コマンドの照合条件](../src/setup/tool-steps.mjs) と [キャッシュの条件](../src/setup/hooks.mjs) を確認できます。すべてのジョブが変更対象になるわけではありません。
+
+### Dockerfile でテストする場合
+
+[Dockerfile の解析](../src/setup/docker.mjs) で、ルートの依存ファイルと `deps`・`test` の2ステージを確認します。Docker の設定や Buildx 用 Action がまだない GitHub ホストの Ubuntu ジョブで、checkout の直後に `docker build --target test .` を実行する場合に対応します。CI がなく他の検査が見つからない場合も、この構成から同じジョブを作れます。
+
+```dockerfile
+FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+FROM deps AS test
+COPY . .
+RUN npm test
+```
+
+[Docker 公式の Buildx](https://github.com/docker/setup-buildx-action) で使い捨てのビルダーを用意し、[GitHub Actions のキャッシュ](https://docs.docker.com/build/cache/backends/gha/) に `deps` までを保存します。イメージの公開はしません。`test` は保存先に送らず、元のテストコマンドの失敗をそのまま返します。セットアップやキャッシュの失敗はテストを止めません。Dockerfile が変わった後は、再導入で内容を確認するまでリモートキャッシュを使いません。
+
+Node.js の npm ci、Python の pip install、Go の go mod download と、対応するテストを扱います。依存の準備でソース全体をコピーする構成、秘密情報のマウント、独自のフロントエンド、イメージの配布、ビルド引数、他のビルダーを持つジョブは対象外です。GitHub のキャッシュを読み取れる PR に共有できる依存だけを使ってください。
 
 ## 既存 CI がない場合
 
@@ -65,4 +84,4 @@ npm・pip は既存のセットアップがない単純なインストール行�
 
 ## 検証方法
 
-[検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。新規22構成と既存ジョブ4構成、合計35ジョブに対して、GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。
+[検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。新規23構成と既存ジョブ5構成、合計37ジョブに対して、GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。

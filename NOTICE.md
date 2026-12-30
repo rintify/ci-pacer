@@ -1,5 +1,7 @@
 # 利用しているOSSと考え方
 
+Dockerfile の構文解析には [dockerfile-ast](https://github.com/rcjsuen/dockerfile-ast) を使います。パーサーと vscode-languageserver-textdocument・vscode-languageserver-types の MIT ライセンスを配布物に同梱しています。依存レイヤーの準備には Docker 公式の [setup-buildx-action](https://github.com/docker/setup-buildx-action) と [build-push-action](https://github.com/docker/build-push-action) をコミット固定で呼び出します。
+
 JUnit XMLの読込には [sax 2.0.1](https://github.com/isaacs/sax-js) を使います。Isaac Z. Schlueter と各貢献者による [Blue Oak Model License 1.0.0](https://blueoakcouncil.org/license/1.0.0) の対象で、単体CLIにもライセンスへのリンクを含めています。
 
 ワークフローの依存関係の読込には [yaml 2.9.1](https://github.com/eemeli/yaml) を使います。著作権者はEemeli Aro、ライセンスはISCです。配布用CLIに同パッケージのLICENSE全文を含めています。

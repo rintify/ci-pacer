@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isAlias, isMap, isScalar, isSeq, stringify, visit } from "yaml";
 import { check } from "../balance.mjs";
 import { parseCI } from "./detect.mjs";
+import { dockerEdits, dockerSnippet } from "./docker.mjs";
 import { removeNative } from "./native.mjs";
 import { removeSpeed } from "./speed.mjs";
 import { safeDirectory } from "./subprojects.mjs";
@@ -83,7 +84,8 @@ const scopedLocks = {
   "cache-maven": "pom.xml",
   "cache-dotnet": "packages.lock.json",
 };
-function snippet({ type, width, number, dir }) {
+function snippet({ type, width, number, dir, digest }) {
+  if (type === "buildx-v1") return dockerSnippet({ width, number, digest });
   if (Object.hasOwn(casru, type)) return casru[type];
   if (type === "inline") return ["", `${JSON.stringify(command)}, `];
   check(
@@ -613,6 +615,7 @@ export function integrate(
       ? [
           ...caches(source, doc, data, locks, profiles),
           ...toolSteps(source, doc, data, profiles, snippet),
+          ...dockerEdits(source, doc, data, profiles?.docker),
         ]
       : portable(source, doc, data, provider, locks, observe, partial);
   if (provider === "gitlab" && !observe && !partial)

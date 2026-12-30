@@ -10,7 +10,20 @@ const yamlLicense = readFileSync("node_modules/yaml/LICENSE", "utf8")
 const tarLicense = readFileSync("node_modules/modern-tar/LICENSE", "utf8")
   .trim()
   .replaceAll("\r\n", "\n");
+const dockerLicenses = [
+  "dockerfile-ast",
+  "vscode-languageserver-textdocument",
+  "vscode-languageserver-types",
+]
+  .map((name) => {
+    const license = readFileSync(`node_modules/${name}/License.txt`, "utf8")
+      .trim()
+      .replaceAll("\r\n", "\n");
+    return `/*! Includes ${name} (MIT)\n${license}\n*/\n`;
+  })
+  .join("");
 const notice =
+  dockerLicenses +
   `/*! Includes modern-tar (MIT)\n${tarLicense}\n*/\n` +
   "/*! Includes sax " +
   sax.version +

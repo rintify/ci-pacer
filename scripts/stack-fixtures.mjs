@@ -138,6 +138,38 @@ jobs:
           persist-credentials: false
 ${commands.map((cmd) => `      - run: ${JSON.stringify(cmd)}`).join("\n")}
 `;
+samples.docker = {
+  "package.json": JSON.stringify({
+    name: "pacer-sample",
+    private: true,
+    dependencies: { "is-number": "7.0.0" },
+  }),
+  "package-lock.json": read("npm/package-lock.json"),
+  "numbers.test.cjs":
+    'const test=require("node:test");test("Buildx test executed",()=>require("node:assert/strict").ok(require("is-number")(42)));\n',
+  Dockerfile: `FROM node:24-alpine AS deps
+WORKDIR /app
+COPY package.json package-lock.json ./
+RUN npm ci --ignore-scripts
+FROM deps AS test
+COPY numbers.test.cjs ./
+RUN node --test numbers.test.cjs
+`,
+};
+samples["existing-docker"] = {
+  "requirements.txt": "pytest==9.0.2\n",
+  "test_deps.py":
+    'def test_dependency():\n    print("Buildx test executed")\n    assert 6 * 7 == 42\n',
+  Dockerfile: `FROM python:3.13-slim AS deps
+WORKDIR /app
+COPY requirements.txt ./
+RUN pip install --no-cache-dir -r requirements.txt
+FROM deps AS test
+COPY test_deps.py ./
+RUN python -m pytest -q -s
+`,
+  [existing]: workflow(["docker build --target test ."]),
+};
 samples["existing-npm"] = {
   "package.json": read("npm/package.json"),
   "package-lock.json": read("npm/package-lock.json"),

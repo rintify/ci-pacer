@@ -3,6 +3,7 @@ import { check } from "../balance.mjs";
 import { batsDirectory } from "../engines/bats.mjs";
 import { manifest } from "../engines/catalog.mjs";
 import pins from "./actions-v1.json" with { type: "json" };
+import { dockerPlan } from "./docker.mjs";
 import { textFile } from "./files.mjs";
 
 // References are commit IDs. Keep old revisions for exact undo of existing
@@ -50,6 +51,7 @@ export const profiles = {
   sccache: action("Mozilla-Actions/sccache-action", { version: "v0.23.0" }),
 };
 export const recipeFiles = [
+  "Dockerfile",
   "package.json",
   "pnpm-workspace.yaml",
   "bun.lock",
@@ -112,6 +114,7 @@ export function stackInfo(root, tracked) {
     ) &&
     (!manager || manager.startsWith("npm@"));
   return {
+    docker: has("Dockerfile") ? dockerPlan(read("Dockerfile"), tracked) : null,
     npm: standardNpm && has("package.json", "package-lock.json") && !has("npm-shrinkwrap.json"),
     shrinkwrap:
       standardNpm && has("package.json", "npm-shrinkwrap.json") && !has("package-lock.json"),

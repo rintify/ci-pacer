@@ -7,22 +7,22 @@ Git リポジトリのルートで、環境に合うコマンドを1つ実行し
 **Windows PowerShell**
 
 ```powershell
-& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.ps1)))
+& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.ps1)))
 ```
 
 **Linux、macOS**
 
 ```sh
-curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.sh | sh
+curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.sh | sh
 ```
 
 **Node.js 22.14 以上と npm を使う場合**
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.tgz setup
 ```
 
-配布スクリプトをダウンロードしてそのまま実行するコマンドです。実行前に確認したい場合は [公開リリース](https://github.com/rintify/ci-pacer/releases/tag/v1.9.0) の該当ファイルと `.sha256` を保存し、内容とハッシュを確認できます。スクリプトには本体を同梱しており、本体と取得したランタイムの SHA-256 を照合します。グローバルな PATH、Git の設定、アプリの依存ファイルは変更しません。
+配布スクリプトをダウンロードしてそのまま実行するコマンドです。実行前に確認したい場合は [公開リリース](https://github.com/rintify/ci-pacer/releases/tag/v1.10.0) の該当ファイルと `.sha256` を保存し、内容とハッシュを確認できます。スクリプトには本体を同梱しており、本体と取得したランタイムの SHA-256 を照合します。グローバルな PATH、Git の設定、アプリの依存ファイルは変更しません。
 
 | 目的         | Windows で保存したファイル       | Linux・macOS で保存したファイル  |
 | ------------ | -------------------------------- | -------------------------------- |
@@ -35,14 +35,14 @@ npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.
 
 ### uv・Python からの導入
 
-Python 3.9 以上を使える環境では、[Python 配布版](https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.py) も選べます。次のいずれかを実行します。
+Python 3.9 以上を使える環境では、[Python 配布版](https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.py) も選べます。次のいずれかを実行します。
 
 ```sh
-uv run --no-project https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.py setup
+uv run --no-project https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.py setup
 ```
 
 ```sh
-curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.py | python3 -I - setup
+curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.py | python3 -I - setup
 ```
 
 取得したファイルを先に確認したい場合や Windows では、配布版を保存して `python -I ci-pacer.py setup` と実行できます。引数を `status` や `uninstall` に変えると Node.js のない環境でも状態確認・解除ができます。
@@ -53,7 +53,7 @@ Python 配布版には同じ CLI を圧縮して同梱しています。利用�
 
 `setup --dry-run` は通信やアプリコードの実行をせず、変更候補を表示します。実際の導入時には取得できた履歴に基づいて短いコマンドを変更対象から外すため、プレビューより変更が少なくなる場合があります。
 
-`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.9.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
+`setup` は利用側にファイルを書き込む前に、新しい互換リリースを確認します。URLの `v1.10.0` は起動用パッケージを固定するための指定です。同じURLのパッケージをnpmが再利用しても、導入に使う本体を改めて選びます。すでにv1.0・v1.1を導入済みの場合も同じコマンドで更新できます。
 
 返された `changes` をいつものコミットに含めてください。自動でコミットやpushはしません。再実行しても同じ処理を二重に挿入しません。
 

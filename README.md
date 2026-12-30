@@ -7,30 +7,30 @@ Git リポジトリのルートで、環境に合うコマンドを1つ実行し
 **Windows PowerShell**
 
 ```powershell
-& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.ps1)))
+& ([scriptblock]::Create((Invoke-RestMethod -UseBasicParsing https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.ps1)))
 ```
 
 **Linux、macOS**
 
 ```sh
-curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.sh | sh
+curl -fsSL https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.sh | sh
 ```
 
 **Node.js 22.14 以上と npm を使う場合**
 
 ```sh
-npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.9.0/ci-pacer.tgz setup
+npx --yes https://github.com/rintify/ci-pacer/releases/download/v1.10.0/ci-pacer.tgz setup
 ```
 
 [導入手順](docs/install.md)には事前確認、uv・Python 配布版、対応プラットフォームと解除の方法があります。初回の URL は固定です。`setup` が新しい互換リリースを検証するため、次回も同じコマンドが使えます。
 
 `setup` は検査に合わせて **Nx、Turborepo、moon、pytest-xdist、execnet、Bats、Rush** をリポジトリ外へ自動導入します。実行するマシンでも不足分を取得します。適用したコマンドは `accelerated`、選んだツールと取得状況は `engines` に表示します。[対応条件と自動実行の例](docs/engines.md)を確認できます。
 
-GitHub Actions と [GitLab CI](docs/gitlab.md) に対応した生成機能は、複数言語や独立したサブプロジェクトを別のジョブに分けます。GitHub Actions では、依存ファイルと実際のコマンドから必要な OSS を選びます。たとえば Cargo なら Rust 用キャッシュ、uv なら uv 本体とキャッシュを CI に追加します。既存 CI がない構成では、依存関係の準備からテストまでを含むワークフローを作れます。追加した Action は `actions` に表示します。[対応構成と実行結果](docs/stacks.md)を参照してください。
+GitHub Actions と [GitLab CI](docs/gitlab.md) に対応した生成機能は、複数言語や独立したサブプロジェクトを別のジョブに分けます。GitHub Actions では、依存ファイルと実際のコマンドから必要な OSS を選びます。たとえば Cargo なら Rust 用キャッシュ、uv なら uv 本体とキャッシュ、Docker のテスト用ステージには Buildx と依存レイヤーのキャッシュを CI に追加します。既存 CI がない構成では、依存関係の準備からテストまでを含むワークフローを作れます。追加した Action は `actions` に表示します。[対応構成と実行結果](docs/stacks.md)を参照してください。
 
 対応する検査は、通常の実行時間を使って並列化の効果を判定します。実行履歴を得られた短い処理は元のまま維持します。検証済みの CASru の版では、同じコマンドで [CI の判断処理を共通化](docs/migration.md) します。
 
-初回の差分を通常の手順でコミットして反映すると、以後は `.cipacer/run.cjs` が起動時に互換リリースを確認し、リポジトリ内の設定ファイルを編集せずに新しい本体を使います。固定した Action・コンテナイメージ・判定コードの更新は同じ導入コマンドで行います。利用側のコミット、push、必須チェックの設定変更は行いません。
+初回の差分を通常の手順でコミットして反映すると、以後は `.cipacer/run.cjs` が起動時に互換リリースを確認し、リポジトリ内の設定ファイルを編集せずに新しい本体を使います。固定した Action・コンテナイメージの更新には同じ導入コマンドか `node .cipacer/run.cjs upgrade` を使います。アプリの判定コードの新規移行には導入コマンドを使います。利用側のコミット、push、必須チェックの設定変更は行いません。
 
 **[CIごとの対応範囲・自動更新・取り外し](docs/install.md)** ｜ [GitHub Releases](https://github.com/rintify/ci-pacer/releases/latest)
 

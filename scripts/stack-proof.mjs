@@ -37,6 +37,7 @@ const runCases = [
 const workflow = fileURLToPath(new URL("../.github/workflows/stack-proof.yml", import.meta.url));
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
 const aggregate = { mixed: "checks", nested: "nested-checks" };
+const docker = ["docker", "existing-docker"];
 const planned = (dir, id) => {
   const jobs = parse(
     readFileSync(
@@ -49,6 +50,13 @@ const planned = (dir, id) => {
 const skip = (steps) =>
   steps[1]?.uses?.startsWith("actions/setup-node@") && !steps[1].with?.cache ? 2 : 1;
 function verify(report, id) {
+  if (docker.includes(id)) {
+    assert.ok(report.actions.some((a) => a.uses.startsWith("docker/setup-buildx-action@")));
+    assert.ok(report.actions.some((a) => a.uses.startsWith("docker/build-push-action@")));
+    if (id === "docker") assert.deepEqual(report.lanes, ["docker"]);
+    else assert.ok(report.actions.every((a) => a.file === existing));
+    return;
+  }
   if (id === "bats") {
     assert.deepEqual(
       report.engines.map((e) => e.name),
@@ -154,6 +162,25 @@ function generate() {
     run: 'if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi',
   });
   const lanes = {};
+  for (const id of docker) {
+    assert.deepEqual(fixtures[id][0], checkout);
+    lanes[id] = {
+      "runs-on": "ubuntu-latest",
+      "timeout-minutes": 8,
+      steps: [
+        steps[0],
+        steps[1],
+        { ...steps[2], env: { PACER_SAMPLE: id } },
+        ...fixtures[id].slice(1),
+        {
+          name: "Verify Buildx provisioned",
+          if: "steps.ci_pacer_buildx.outcome != 'success' || steps.ci_pacer_deps.outcome != 'success'",
+          run: "exit 1",
+        },
+        steps.at(-1),
+      ],
+    };
+  }
   for (const [sample, gate] of Object.entries(aggregate))
     for (const [id, job] of Object.entries(fixtures[sample])) {
       if (id === "checks") {
@@ -196,7 +223,7 @@ if (process.argv[2] === "--prepare") {
   assert.equal(process.env.GITHUB_ACTIONS, "true");
   assert.equal(dir, realpathSync(process.env.GITHUB_WORKSPACE));
   assert.equal(root, join(dir, "pacer"));
-  assert.ok(runCases.includes(id) || Object.hasOwn(aggregate, id));
+  assert.ok(runCases.includes(id) || Object.hasOwn(aggregate, id) || docker.includes(id));
   createSample(dir, id);
   if (id === "gradle") {
     execFileSync("gradle", ["--no-daemon", "wrapper", "--gradle-version", "8.14.3"], {
@@ -217,7 +244,10 @@ if (process.argv[2] === "--prepare") {
   );
   const { jobs } = parse(readFileSync(workflow, "utf8"));
   const installed = planned(dir, id);
-  if (Object.hasOwn(aggregate, id)) {
+  if (docker.includes(id)) {
+    assert.deepEqual(installed.slice(1), jobs[id].steps.slice(3, -2));
+    console.log(`${id}: generated builder and uncached test command verified.`);
+  } else if (Object.hasOwn(aggregate, id)) {
     const lane = process.env.PACER_LANE;
     assert.ok(report.lanes.includes(lane));
     assert.deepEqual(installed.checks, jobs[aggregate[id]]);
