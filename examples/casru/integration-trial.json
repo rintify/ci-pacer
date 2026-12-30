@@ -1,0 +1,50 @@
+{
+  "optimal": true,
+  "groups": [
+    [
+      ".features-gen/features/api/session.feature.spec.js",
+      ".features-gen/features/api/timeline-race.feature.spec.js",
+      ".features-gen/features/archive/capacity.feature.spec.js",
+      ".features-gen/features/archive/erasure.feature.spec.js",
+      ".features-gen/features/archive/icons.feature.spec.js",
+      ".features-gen/features/archive/reactions.feature.spec.js",
+      ".features-gen/features/archive/timeline-files.feature.spec.js",
+      ".features-gen/features/archive/versions.feature.spec.js",
+      ".features-gen/features/backfill/period.feature.spec.js",
+      ".features-gen/features/discord/gateway.feature.spec.js",
+      ".features-gen/features/scope/order.feature.spec.js",
+      ".features-gen/features/scope/outage.feature.spec.js",
+      ".features-gen/features/search/delivery.feature.spec.js"
+    ],
+    [
+      ".features-gen/features/backfill/capture.feature.spec.js",
+      ".features-gen/features/search/lookup.feature.spec.js",
+      ".features-gen/features/search/switch.feature.spec.js"
+    ]
+  ],
+  "candidate": [
+    [
+      ".features-gen/features/api/session.feature.spec.js",
+      ".features-gen/features/api/timeline-race.feature.spec.js",
+      ".features-gen/features/archive/capacity.feature.spec.js",
+      ".features-gen/features/archive/erasure.feature.spec.js",
+      ".features-gen/features/archive/icons.feature.spec.js",
+      ".features-gen/features/archive/reactions.feature.spec.js",
+      ".features-gen/features/archive/timeline-files.feature.spec.js",
+      ".features-gen/features/archive/versions.feature.spec.js",
+      ".features-gen/features/backfill/period.feature.spec.js",
+      ".features-gen/features/discord/gateway.feature.spec.js",
+      ".features-gen/features/scope/order.feature.spec.js",
+      ".features-gen/features/scope/outage.feature.spec.js",
+      ".features-gen/features/search/lookup.feature.spec.js"
+    ],
+    [
+      ".features-gen/features/search/delivery.feature.spec.js",
+      ".features-gen/features/backfill/capture.feature.spec.js",
+      ".features-gen/features/search/switch.feature.spec.js"
+    ]
+  ],
+  "moved": 2,
+  "beforePeakMs": [616000, 475000, 480000, 480000, 552000, 638000],
+  "predictedPeakMs": [508539, 542957, 421739, 542719, 452818, 502914]
+}
