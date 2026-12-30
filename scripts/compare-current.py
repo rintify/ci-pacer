@@ -4,6 +4,7 @@ import json
 import subprocess
 import sys
 from collections import namedtuple
+from datetime import datetime, timedelta
 from importlib.metadata import version
 from pathlib import Path
 from statistics import median
@@ -38,6 +39,10 @@ def layout(record):
 
 def costs(record):
     return {f: v for k in suites for f, v in record["lanes"][k]["costs"].items()}
+
+
+def start(lane):
+    return datetime.fromisoformat(lane["start"].replace("Z", "+00:00"))
 
 
 def solve(weights):
@@ -77,9 +82,11 @@ for index in range(1, len(pairs)):
     # Fit only on completed earlier runs, never on the run used to score a plan.
     for train in past:
         assert sorted(costs(train)) == sorted(observed)
-        assert max(lane["start"] for lane in train["lanes"].values()) < min(
-            lane["start"] for lane in control["lanes"].values()
+        finished = max(
+            start(lane) + timedelta(milliseconds=lane["ms"])
+            for lane in train["lanes"].values()
         )
+        assert finished < min(start(lane) for lane in control["lanes"].values())
     pacer = json.loads(
         subprocess.check_output(
             ["node", "--input-type=module", "-e", program],

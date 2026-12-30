@@ -47,11 +47,23 @@ const sum = createHash("sha256").update(readFileSync(outfile)).digest("hex");
 writeFileSync(`${outfile}.sha256`, `${sum}  ci-pacer.mjs\n`);
 console.log(sum, outfile);
 const python = "dist/ci-pacer.py";
+const payload = portableGzip(readFileSync(outfile)).toString("base64");
 const launcher = readFileSync("src/setup/launcher.py", "utf8")
   .replaceAll("\r\n", "\n")
   .replace("__PACER_DIGEST__", sum)
-  .replace("__PACER_ARCHIVE__", portableGzip(readFileSync(outfile)).toString("base64"));
+  .replace("__PACER_ARCHIVE__", payload);
 writeFileSync(python, launcher);
 const pythonSum = createHash("sha256").update(launcher).digest("hex");
 writeFileSync(`${python}.sha256`, `${pythonSum}  ci-pacer.py\n`);
 console.log(pythonSum, python);
+for (const suffix of ["sh", "ps1"]) {
+  const file = `dist/ci-pacer.${suffix}`;
+  const source = readFileSync(`src/setup/entry.${suffix}`, "utf8")
+    .replaceAll("\r\n", "\n")
+    .replace("__PACER_DIGEST__", sum)
+    .replace("__PACER_ARCHIVE__", payload.match(/.{1,76}/g).join("\n"));
+  writeFileSync(file, source, { mode: 0o755 });
+  const hash = createHash("sha256").update(source).digest("hex");
+  writeFileSync(`${file}.sha256`, `${hash}  ci-pacer.${suffix}\n`);
+  console.log(hash, file);
+}

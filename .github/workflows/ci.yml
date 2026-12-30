@@ -28,6 +28,11 @@ jobs:
       - run: npm run lint
       - run: npm run bundle
       - run: node scripts/smoke-install.mjs
+      - name: Verify standalone shell payloads, setup, offline reuse and rollback
+        if: matrix.node == 24
+        run: |
+          shellcheck -s sh src/setup/entry.sh
+          node scripts/entry-check.mjs --provision
       - name: Check generated workflows, repeat setup and rollback
         if: matrix.node == 24
         run: node scripts/stack-proof.mjs
