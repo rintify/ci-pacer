@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
-import { createSample, samples } from "../scripts/stack-fixtures.mjs";
+import { createSample, existing, samples } from "../scripts/stack-fixtures.mjs";
 import { installProject } from "../src/setup/install.mjs";
 
 const github = ".github/workflows/ci-pacer.yml";
@@ -122,6 +122,57 @@ test("no generated GitLab pipeline overwrites existing CI or a look-alike remote
   fake.git("remote", "set-url", "origin", "https://gitlab.com.example.org/a/b.git");
   const result = fake.run();
   assert.ok(!result.gitlabChecks && !result.githubChecks && !fake.exists(gitlab));
+});
+
+test("existing jobs use the lock of their actual run directory, preserving unrelated text", (t) => {
+  const { run, read, put } = checkout(t, "github", "existing-nested");
+  const original = read(existing);
+  const result = run();
+  assert.ok(
+    result.actions.some((a) => a.dir === "apps/web" && a.uses.startsWith("actions/cache@")),
+  );
+  const [checkoutStep, cache, ...steps] = parse(read(existing)).jobs.checks.steps;
+  assert.match(cache.with.key, /hashFiles\('apps\/web\/package-lock\.json'\)/);
+  assert.deepEqual([checkoutStep, ...steps], parse(original).jobs.checks.steps);
+  assert.deepEqual(run().changes, []);
+  run("uninstall");
+  assert.equal(read(existing), original);
+  const withSetup = original
+    .replaceAll("      - working-directory: apps/web\n        run:", "      - run:")
+    .replace(
+      "    steps:",
+      "    defaults:\n      run:\n        working-directory: ./apps/web/\n    steps:",
+    )
+    .replace(
+      "      - run:",
+      "      - uses: actions/setup-node@v6\n        with:\n          node-version: 24 # keep\n      - run:",
+    );
+  put(existing, withSetup);
+  run();
+  assert.deepEqual(parse(read(existing)).jobs.checks.steps[1].with, {
+    "node-version": 24,
+    cache: "npm",
+    "cache-dependency-path": "apps/web/package-lock.json",
+  });
+  assert.deepEqual(run().changes, []);
+  run("uninstall");
+  assert.equal(read(existing), withSetup);
+});
+test("unknown, conflicting and dynamic working directories cannot acquire cache hooks", (t) => {
+  const { run, read, put } = checkout(t, "github", "existing-nested");
+  const original = read(existing);
+  for (const after of [
+    original.replace("apps/web", "services/other"),
+    original.replaceAll("apps/web", "../apps/web"),
+    original.replaceAll("apps/web", `\${{ env.APP }}`),
+    original.replaceAll("apps/web", "apps/web && whoami"),
+    original.replace("on: push", "on: pull_request_target"),
+  ]) {
+    put(existing, after);
+    run();
+    assert.equal(read(existing), after);
+    run("uninstall");
+  }
 });
 
 for (const provider of ["github", "gitlab"]) {

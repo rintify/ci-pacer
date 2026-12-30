@@ -361,6 +361,7 @@ jobs:
           - existing-npm
           - existing-pip
           - existing-cmake
+          - existing-nested
           - go
           - rust
           - uv
@@ -443,6 +444,18 @@ jobs:
           SCCACHE_GHA_ENABLED: "true"
       - if: matrix.stack == 'existing-cmake'
         run: ctest --test-dir build --output-on-failure
+      - if: matrix.stack == 'existing-nested'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ~/.npm/_cacache
+          key: ci-pacer-npm-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/web/package-lock.json') }}
+      - if: matrix.stack == 'existing-nested'
+        working-directory: apps/web
+        run: npm ci
+      - if: matrix.stack == 'existing-nested'
+        working-directory: apps/web
+        run: npm test
       - if: matrix.stack == 'go'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:

@@ -30,6 +30,7 @@ import { nativePlan, workers } from "./native.mjs";
 import { profiles as pinnedProfiles, recipeFiles, stackInfo } from "./presets.mjs";
 import { speedCache } from "./speed.mjs";
 import { starter } from "./starter.mjs";
+import { subprojects } from "./subprojects.mjs";
 import { timed, trial } from "./trial.mjs";
 
 const managedEdit = (h) => h.type === "timings" || managedHook(h);
@@ -550,6 +551,20 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       const source = textFile(root, item.file);
       const { input, format } = document(source);
       const original = refresh ? detach(input, prior.hooks) : input;
+      if (
+        profiles &&
+        item.provider === "github" &&
+        original.includes("working-directory") &&
+        !profiles.directories
+      ) {
+        profiles.directories = new Map();
+        for (const child of subprojects(root, project) ?? []) {
+          profiles.directories.set(child.dir, {
+            ...child,
+            enabled: stackInfo(child.root, child.locks),
+          });
+        }
+      }
       const changes =
         prior && !refresh
           ? null
@@ -656,7 +671,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       t.hooks.flatMap((h) => {
         const key = /^setup-([a-z]+)-v1$/.exec(h.type)?.[1];
         return key && Object.hasOwn(pinnedProfiles, key)
-          ? [{ file: t.file, uses: pinnedProfiles[key].uses }]
+          ? [{ file: t.file, uses: pinnedProfiles[key].uses, ...(h.dir ? { dir: h.dir } : {}) }]
           : [];
       }),
     );

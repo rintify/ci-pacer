@@ -183,6 +183,13 @@ samples.nested = {
   ...nested("services/api", "uv"),
   ...nested("services/report", "existing-pip"),
 };
+samples["existing-nested"] = {
+  ...nested("apps/web", "existing-npm"),
+  [existing]: workflow(["npm ci", "npm test"]).replaceAll(
+    "      - run:",
+    "      - working-directory: apps/web\n        run:",
+  ),
+};
 
 export function createSample(root, id) {
   check(Object.hasOwn(samples, id), "Unknown language sample");

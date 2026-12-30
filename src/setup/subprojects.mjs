@@ -9,6 +9,9 @@ import { recipeFiles } from "./presets.mjs";
 // task graph already owns its children and must never execute them twice.
 const top = ["api", "backend", "client", "frontend", "server", "ui", "web", "worker"];
 const parents = ["apps", "packages", "services", "modules", "libs"];
+export const safeDirectory = (dir) =>
+  typeof dir === "string" &&
+  /^[a-zA-Z][a-zA-Z0-9_-]{0,47}(?:\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,47})?$/.test(dir);
 const manifests = new Set([
   "package.json",
   "go.mod",
@@ -98,11 +101,7 @@ export function subprojects(root, project) {
   for (const [dir, indexed] of dirs) {
     if (!Array.from(indexed.keys()).some((f) => manifests.has(f))) continue;
     // The same path will become an Action input and a GitLab directory.
-    if (
-      !/^[a-zA-Z][a-zA-Z0-9_-]{0,47}(?:\/[a-zA-Z0-9][a-zA-Z0-9_-]{0,47})?$/.test(dir) ||
-      result.length >= 32
-    )
-      return null;
+    if (!safeDirectory(dir) || result.length >= 32) return null;
     const path = locate(root, dir, true);
     if (!existsSync(path) || existsSync(join(path, ".git"))) return null;
     const locks = [];
@@ -120,6 +119,7 @@ export function subprojects(root, project) {
 
 // Actions run from GITHUB_WORKSPACE, even when a run step has its own cwd.
 export function forDirectory(job, dir, locks) {
+  if (!safeDirectory(dir)) return null;
   const steps = [];
   for (const step of job.steps) {
     if (step.run) {
@@ -132,6 +132,10 @@ export function forDirectory(job, dir, locks) {
     const args = { ...step.with };
     const inside = (name) => `${dir}/${name}`;
     switch (name) {
+      case "actions/cache":
+        if (!args.key?.includes("hashFiles('")) return null;
+        args.key = args.key.replace("hashFiles('", `hashFiles('${dir}/`);
+        break;
       case "actions/checkout":
         steps.push(step);
         continue;

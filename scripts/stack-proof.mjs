@@ -12,6 +12,7 @@ const runCases = [
   "existing-npm",
   "existing-pip",
   "existing-cmake",
+  "existing-nested",
   "go",
   "rust",
   "uv",
@@ -65,6 +66,7 @@ function verify(report, id) {
     JSON.stringify(report.warnings),
   );
   if (id === "existing-pip") assert.equal(report.accelerated[0]?.engine, "pytest-xdist");
+  if (id === "existing-nested") assert.ok(report.actions.some((a) => a.dir === "apps/web"));
 }
 
 function sample(id) {

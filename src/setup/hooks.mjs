@@ -4,7 +4,8 @@ import { check } from "../balance.mjs";
 import { parseCI } from "./detect.mjs";
 import { removeNative } from "./native.mjs";
 import { removeSpeed } from "./speed.mjs";
-import { actionHooks, toolSteps } from "./tool-steps.mjs";
+import { safeDirectory } from "./subprojects.mjs";
+import { actionHooks, jobDirectory, scopedHook, toolSteps } from "./tool-steps.mjs";
 
 const command =
   "(command -v node >/dev/null 2>&1 && test -f .cipacer/run.cjs && node .cipacer/run.cjs ci) || true";
@@ -76,7 +77,13 @@ for (const project of ["ui", "integration"]) {
     line.replace(`...${project}`, `...paced(${project}, "${project}")`),
   ];
 }
-function snippet({ type, width, number }) {
+const scopedLocks = {
+  "cache-npm": "package-lock.json",
+  "cache-pip": "requirements.txt",
+  "cache-maven": "pom.xml",
+  "cache-dotnet": "packages.lock.json",
+};
+function snippet({ type, width, number, dir }) {
   if (Object.hasOwn(casru, type)) return casru[type];
   if (type === "inline") return ["", `${JSON.stringify(command)}, `];
   check(
@@ -93,7 +100,14 @@ function snippet({ type, width, number }) {
     const indent = " ".repeat(width);
     return ["", `\n${indent}# ci-pacer: scalar 0\n${indent}${runners.shell}\n${indent}-`];
   }
-  const content = cacheHooks[type] ?? runners[type];
+  let content = cacheHooks[type] ?? runners[type];
+  if (dir !== undefined) {
+    check(safeDirectory(dir), "Invalid managed project directory");
+    content = Object.hasOwn(scopedLocks, type)
+      ? `${content}\ncache-dependency-path: ${dir}/${scopedLocks[type]}`
+      : scopedHook(type, dir);
+    check(content, "Unknown scoped hook");
+  }
   const lines = [`# ci-pacer: ${type} ${number}`, ...content.split("\n")];
   return ["", lines.map((l) => `${" ".repeat(width) + l}\n`).join("")];
 }
@@ -188,20 +202,26 @@ export function application(workflow, tools) {
   return { yaml, ts, old };
 }
 
-function insert(source, node, type, number) {
+function insert(source, node, type, number, dir) {
   if (!(isSeq(node) || isMap(node)) || node.flow || !node.range) return;
   const start = node.range[0];
   const index = source.lastIndexOf("\n", start - 1) + 1;
   const spaces = source.slice(index, start);
   if (!/^ {0,120}$/u.test(spaces)) return;
-  const spec = { type, width: spaces.length, number };
+  const spec = { type, width: spaces.length, number, ...(dir ? { dir } : {}) };
   return { index, spec, content: snippet(spec)[1] };
 }
 
-function caches(source, doc, data, locks) {
+function caches(source, doc, data, rootLocks, profiles) {
   const edits = [];
+  const scoped = /\bworking-directory\b/i.test(source);
   if (
-    /\b(?:cache|pull_request_target|workflow_run|working-directory|self-hosted|secrets|write|deploy|publish|release|id-token)\b/iu.test(
+    (scoped &&
+      (!profiles?.directories?.size ||
+        /\b(?:matrix|continue-on-error|NPM_CONFIG_CACHE|PIP_CACHE_DIR|PIP_NO_CACHE_DIR|NUGET_PACKAGES)\b/iu.test(
+          source,
+        ))) ||
+    /\b(?:cache|pull_request_target|workflow_run|self-hosted|secrets|write|deploy|publish|release|id-token)\b/iu.test(
       source,
     )
   )
@@ -224,6 +244,9 @@ function caches(source, doc, data, locks) {
         !s.with?.["sparse-checkout"],
     );
     if (checkout < 0) continue;
+    const directory = scoped ? jobDirectory(data, job, profiles) : undefined;
+    if (scoped && !directory) continue;
+    const locks = directory?.locks ?? rootLocks;
     for (const [i, step] of job.steps.entries()) {
       if (
         i <= checkout ||
@@ -298,14 +321,22 @@ function caches(source, doc, data, locks) {
       )
         manager = "dotnet";
       if (!manager) continue;
+      if (
+        directory &&
+        (!Object.hasOwn(scopedLocks, `cache-${manager}`) || !directory.enabled[manager])
+      )
+        continue;
       const entry = insert(
         source,
         doc.getIn(["jobs", id, "steps", i, "with"], true),
         `cache-${manager}`,
         edits.length,
+        directory?.dir,
       );
       if (!entry) continue;
       step.with.cache = manager === "dotnet" ? true : manager;
+      if (directory)
+        step.with["cache-dependency-path"] = `${directory.dir}/${scopedLocks[entry.spec.type]}`;
       edits.push(entry);
       break;
     }
@@ -579,7 +610,10 @@ export function integrate(
   if (shared) return null;
   const edits =
     provider === "github"
-      ? [...caches(source, doc, data, locks), ...toolSteps(source, doc, data, profiles, snippet)]
+      ? [
+          ...caches(source, doc, data, locks, profiles),
+          ...toolSteps(source, doc, data, profiles, snippet),
+        ]
       : portable(source, doc, data, provider, locks, observe, partial);
   if (provider === "gitlab" && !observe && !partial)
     edits.push(...gitlabCaches(source, doc, data, profiles));
