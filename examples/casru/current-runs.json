@@ -1,0 +1,599 @@
+{
+  "app": "8349e59fcbafa92580d5db5a8386c5699778ff30",
+  "pairs": [
+    [
+      {
+        "run": 52641855226,
+        "commit": "5e03512b2dd9fc3fa67f7a85e556f9f47a0ce48a",
+        "version": null,
+        "hashes": {
+          "all": "cd9f0a8c25583035b5ecb0e3edf72a8b66321ef5758e90fd39c20f7f442075c6",
+          "ui": "67499487bba6ec8f18a3471d8966cce0d1ea151c6e2e14f96f28ce885c365ef8",
+          "changed": "02f3827f677b370ee456e5c0429b42ab7e37daf93b0dd8bbc3258f1783b808cb",
+          "integration": "b68c6376121c426707550c340a0c0894b8836a32526fb2518125c8acd044bd3a"
+        },
+        "lanes": {
+          "ui-1/3": {
+            "job": 162905662044,
+            "start": "2026-12-30T00:01:52Z",
+            "ms": 264000,
+            "testStepMs": 246000,
+            "elapsedMs": 201442,
+            "count": 3,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/export-search.feature.spec.js": 105132
+            }
+          },
+          "ui-2/3": {
+            "job": 162905661939,
+            "start": "2026-12-30T00:01:53Z",
+            "ms": 484000,
+            "testStepMs": 463000,
+            "elapsedMs": 413147,
+            "count": 23,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/search.feature.spec.js": 287155
+            }
+          },
+          "ui-3/3": {
+            "job": 162905661989,
+            "start": "2026-12-30T00:01:52Z",
+            "ms": 677000,
+            "testStepMs": 659000,
+            "elapsedMs": 620741,
+            "count": 49,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/attachments.feature.spec.js": 19164,
+              ".features-gen/features/web/backfill.feature.spec.js": 25480,
+              ".features-gen/features/web/dialogs.feature.spec.js": 61913,
+              ".features-gen/features/web/export.feature.spec.js": 91192,
+              ".features-gen/features/web/live.feature.spec.js": 117816,
+              ".features-gen/features/web/management.feature.spec.js": 70178,
+              ".features-gen/features/web/motion.feature.spec.js": 62202,
+              ".features-gen/features/web/reactions.feature.spec.js": 18953,
+              ".features-gen/features/web/roundtrip.feature.spec.js": 13951,
+              ".features-gen/features/web/settings.feature.spec.js": 27956,
+              ".features-gen/features/web/vector-panel.feature.spec.js": 11950,
+              ".features-gen/features/workflow/health.feature.spec.js": 8385
+            }
+          },
+          "integration-1/2": {
+            "job": 162905662060,
+            "start": "2026-12-30T00:01:54Z",
+            "ms": 616000,
+            "testStepMs": 598000,
+            "elapsedMs": 572639,
+            "count": 44,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/api/session.feature.spec.js": 20229,
+              ".features-gen/features/api/timeline-race.feature.spec.js": 7681,
+              ".features-gen/features/archive/capacity.feature.spec.js": 18326,
+              ".features-gen/features/archive/erasure.feature.spec.js": 114285,
+              ".features-gen/features/archive/icons.feature.spec.js": 12937,
+              ".features-gen/features/archive/reactions.feature.spec.js": 64198,
+              ".features-gen/features/archive/timeline-files.feature.spec.js": 6603,
+              ".features-gen/features/archive/versions.feature.spec.js": 20565,
+              ".features-gen/features/backfill/period.feature.spec.js": 12829,
+              ".features-gen/features/discord/gateway.feature.spec.js": 24013,
+              ".features-gen/features/scope/order.feature.spec.js": 6442,
+              ".features-gen/features/scope/outage.feature.spec.js": 13717,
+              ".features-gen/features/search/delivery.feature.spec.js": 159765
+            }
+          },
+          "integration-2/2": {
+            "job": 162905662017,
+            "start": "2026-12-30T00:01:52Z",
+            "ms": 380000,
+            "testStepMs": 366000,
+            "elapsedMs": 348591,
+            "count": 20,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/backfill/capture.feature.spec.js": 97307,
+              ".features-gen/features/search/lookup.feature.spec.js": 31226,
+              ".features-gen/features/search/switch.feature.spec.js": 130739
+            }
+          }
+        }
+      },
+      {
+        "run": 52641859515,
+        "commit": "5e03512b2dd9fc3fa67f7a85e556f9f47a0ce48a",
+        "version": "1.8.0",
+        "hashes": {
+          "all": "cd9f0a8c25583035b5ecb0e3edf72a8b66321ef5758e90fd39c20f7f442075c6",
+          "ui": "67499487bba6ec8f18a3471d8966cce0d1ea151c6e2e14f96f28ce885c365ef8",
+          "changed": "02f3827f677b370ee456e5c0429b42ab7e37daf93b0dd8bbc3258f1783b808cb",
+          "integration": "b68c6376121c426707550c340a0c0894b8836a32526fb2518125c8acd044bd3a"
+        },
+        "lanes": {
+          "ui-1/3": {
+            "job": 162905531881,
+            "start": "2026-12-30T00:01:37Z",
+            "ms": 498000,
+            "testStepMs": 485000,
+            "elapsedMs": 448387,
+            "count": 27,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/backfill.feature.spec.js": 29525,
+              ".features-gen/features/web/live.feature.spec.js": 129016,
+              ".features-gen/features/web/management.feature.spec.js": 82088,
+              ".features-gen/features/web/motion.feature.spec.js": 72419,
+              ".features-gen/features/web/reactions.feature.spec.js": 21865,
+              ".features-gen/features/web/vector-panel.feature.spec.js": 13346
+            }
+          },
+          "ui-2/3": {
+            "job": 162905531864,
+            "start": "2026-12-30T00:01:38Z",
+            "ms": 425000,
+            "testStepMs": 409000,
+            "elapsedMs": 370173,
+            "count": 23,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/search.feature.spec.js": 260771
+            }
+          },
+          "ui-3/3": {
+            "job": 162905531840,
+            "start": "2026-12-30T00:01:37Z",
+            "ms": 526000,
+            "testStepMs": 511000,
+            "elapsedMs": 463612,
+            "count": 25,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/attachments.feature.spec.js": 20696,
+              ".features-gen/features/web/dialogs.feature.spec.js": 66734,
+              ".features-gen/features/web/export-search.feature.spec.js": 99365,
+              ".features-gen/features/web/export.feature.spec.js": 98490,
+              ".features-gen/features/web/roundtrip.feature.spec.js": 43120,
+              ".features-gen/features/web/settings.feature.spec.js": 30489,
+              ".features-gen/features/workflow/health.feature.spec.js": 9306
+            }
+          },
+          "integration-1/2": {
+            "job": 162905531787,
+            "start": "2026-12-30T00:01:47Z",
+            "ms": 450000,
+            "testStepMs": 428000,
+            "elapsedMs": 410332,
+            "count": 44,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/api/session.feature.spec.js": 14558,
+              ".features-gen/features/api/timeline-race.feature.spec.js": 5514,
+              ".features-gen/features/archive/capacity.feature.spec.js": 14174,
+              ".features-gen/features/archive/erasure.feature.spec.js": 87402,
+              ".features-gen/features/archive/icons.feature.spec.js": 9423,
+              ".features-gen/features/archive/reactions.feature.spec.js": 45769,
+              ".features-gen/features/archive/timeline-files.feature.spec.js": 4635,
+              ".features-gen/features/archive/versions.feature.spec.js": 14856,
+              ".features-gen/features/backfill/period.feature.spec.js": 9357,
+              ".features-gen/features/discord/gateway.feature.spec.js": 17160,
+              ".features-gen/features/scope/order.feature.spec.js": 4682,
+              ".features-gen/features/scope/outage.feature.spec.js": 11805,
+              ".features-gen/features/search/delivery.feature.spec.js": 105312
+            }
+          },
+          "integration-2/2": {
+            "job": 162905531803,
+            "start": "2026-12-30T00:01:38Z",
+            "ms": 475000,
+            "testStepMs": 460000,
+            "elapsedMs": 435825,
+            "count": 20,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/backfill/capture.feature.spec.js": 135605,
+              ".features-gen/features/search/lookup.feature.spec.js": 37355,
+              ".features-gen/features/search/switch.feature.spec.js": 172755
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "run": 52644431083,
+        "commit": "a6fde47f89e0d5f57588009aed3c2f87b9f20f0e",
+        "version": null,
+        "hashes": {
+          "all": "cd9f0a8c25583035b5ecb0e3edf72a8b66321ef5758e90fd39c20f7f442075c6",
+          "ui": "67499487bba6ec8f18a3471d8966cce0d1ea151c6e2e14f96f28ce885c365ef8",
+          "changed": "02f3827f677b370ee456e5c0429b42ab7e37daf93b0dd8bbc3258f1783b808cb",
+          "integration": "b68c6376121c426707550c340a0c0894b8836a32526fb2518125c8acd044bd3a"
+        },
+        "lanes": {
+          "ui-1/3": {
+            "job": 162914146969,
+            "start": "2026-12-30T00:18:13Z",
+            "ms": 257000,
+            "testStepMs": 242000,
+            "elapsedMs": 200492,
+            "count": 3,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/export-search.feature.spec.js": 107358
+            }
+          },
+          "ui-2/3": {
+            "job": 162914147064,
+            "start": "2026-12-30T00:18:13Z",
+            "ms": 464000,
+            "testStepMs": 449000,
+            "elapsedMs": 408183,
+            "count": 23,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/search.feature.spec.js": 288153
+            }
+          },
+          "ui-3/3": {
+            "job": 162914147070,
+            "start": "2026-12-30T00:18:11Z",
+            "ms": 611000,
+            "testStepMs": 598000,
+            "elapsedMs": 568402,
+            "count": 49,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/attachments.feature.spec.js": 17346,
+              ".features-gen/features/web/backfill.feature.spec.js": 23806,
+              ".features-gen/features/web/dialogs.feature.spec.js": 57051,
+              ".features-gen/features/web/export.feature.spec.js": 83573,
+              ".features-gen/features/web/live.feature.spec.js": 113180,
+              ".features-gen/features/web/management.feature.spec.js": 65368,
+              ".features-gen/features/web/motion.feature.spec.js": 57038,
+              ".features-gen/features/web/reactions.feature.spec.js": 17463,
+              ".features-gen/features/web/roundtrip.feature.spec.js": 12441,
+              ".features-gen/features/web/settings.feature.spec.js": 25738,
+              ".features-gen/features/web/vector-panel.feature.spec.js": 11151,
+              ".features-gen/features/workflow/health.feature.spec.js": 7667
+            }
+          },
+          "integration-1/2": {
+            "job": 162914147040,
+            "start": "2026-12-30T00:18:11Z",
+            "ms": 480000,
+            "testStepMs": 467000,
+            "elapsedMs": 449091,
+            "count": 44,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/api/session.feature.spec.js": 16779,
+              ".features-gen/features/api/timeline-race.feature.spec.js": 6163,
+              ".features-gen/features/archive/capacity.feature.spec.js": 14616,
+              ".features-gen/features/archive/erasure.feature.spec.js": 94144,
+              ".features-gen/features/archive/icons.feature.spec.js": 10664,
+              ".features-gen/features/archive/reactions.feature.spec.js": 51359,
+              ".features-gen/features/archive/timeline-files.feature.spec.js": 5370,
+              ".features-gen/features/archive/versions.feature.spec.js": 16943,
+              ".features-gen/features/backfill/period.feature.spec.js": 10660,
+              ".features-gen/features/discord/gateway.feature.spec.js": 19234,
+              ".features-gen/features/scope/order.feature.spec.js": 5401,
+              ".features-gen/features/scope/outage.feature.spec.js": 12503,
+              ".features-gen/features/search/delivery.feature.spec.js": 105351
+            }
+          },
+          "integration-2/2": {
+            "job": 162914147021,
+            "start": "2026-12-30T00:18:30Z",
+            "ms": 342000,
+            "testStepMs": 318000,
+            "elapsedMs": 302815,
+            "count": 20,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/backfill/capture.feature.spec.js": 86716,
+              ".features-gen/features/search/lookup.feature.spec.js": 25612,
+              ".features-gen/features/search/switch.feature.spec.js": 114952
+            }
+          }
+        }
+      },
+      {
+        "run": 52644427614,
+        "commit": "a6fde47f89e0d5f57588009aed3c2f87b9f20f0e",
+        "version": "1.9.0",
+        "hashes": {
+          "all": "cd9f0a8c25583035b5ecb0e3edf72a8b66321ef5758e90fd39c20f7f442075c6",
+          "ui": "67499487bba6ec8f18a3471d8966cce0d1ea151c6e2e14f96f28ce885c365ef8",
+          "changed": "02f3827f677b370ee456e5c0429b42ab7e37daf93b0dd8bbc3258f1783b808cb",
+          "integration": "b68c6376121c426707550c340a0c0894b8836a32526fb2518125c8acd044bd3a"
+        },
+        "lanes": {
+          "ui-1/3": {
+            "job": 162914174386,
+            "start": "2026-12-30T00:18:32Z",
+            "ms": 419000,
+            "testStepMs": 395000,
+            "elapsedMs": 342052,
+            "count": 27,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/backfill.feature.spec.js": 22590,
+              ".features-gen/features/web/live.feature.spec.js": 106113,
+              ".features-gen/features/web/management.feature.spec.js": 60942,
+              ".features-gen/features/web/motion.feature.spec.js": 53215,
+              ".features-gen/features/web/reactions.feature.spec.js": 16412,
+              ".features-gen/features/web/vector-panel.feature.spec.js": 10471
+            }
+          },
+          "ui-2/3": {
+            "job": 162914174335,
+            "start": "2026-12-30T00:18:15Z",
+            "ms": 402000,
+            "testStepMs": 389000,
+            "elapsedMs": 356950,
+            "count": 23,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/search.feature.spec.js": 243329
+            }
+          },
+          "ui-3/3": {
+            "job": 162914174367,
+            "start": "2026-12-30T00:18:20Z",
+            "ms": 439000,
+            "testStepMs": 420000,
+            "elapsedMs": 368338,
+            "count": 25,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/attachments.feature.spec.js": 17388,
+              ".features-gen/features/web/dialogs.feature.spec.js": 56782,
+              ".features-gen/features/web/export-search.feature.spec.js": 89252,
+              ".features-gen/features/web/export.feature.spec.js": 83725,
+              ".features-gen/features/web/roundtrip.feature.spec.js": 12905,
+              ".features-gen/features/web/settings.feature.spec.js": 25592,
+              ".features-gen/features/workflow/health.feature.spec.js": 7636
+            }
+          },
+          "integration-1/2": {
+            "job": 162914174455,
+            "start": "2026-12-30T00:18:15Z",
+            "ms": 480000,
+            "testStepMs": 463000,
+            "elapsedMs": 446492,
+            "count": 44,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/api/session.feature.spec.js": 16042,
+              ".features-gen/features/api/timeline-race.feature.spec.js": 5979,
+              ".features-gen/features/archive/capacity.feature.spec.js": 14530,
+              ".features-gen/features/archive/erasure.feature.spec.js": 90648,
+              ".features-gen/features/archive/icons.feature.spec.js": 10145,
+              ".features-gen/features/archive/reactions.feature.spec.js": 48635,
+              ".features-gen/features/archive/timeline-files.feature.spec.js": 5029,
+              ".features-gen/features/archive/versions.feature.spec.js": 16027,
+              ".features-gen/features/backfill/period.feature.spec.js": 10164,
+              ".features-gen/features/discord/gateway.feature.spec.js": 18258,
+              ".features-gen/features/scope/order.feature.spec.js": 5097,
+              ".features-gen/features/scope/outage.feature.spec.js": 13909,
+              ".features-gen/features/search/delivery.feature.spec.js": 106466
+            }
+          },
+          "integration-2/2": {
+            "job": 162914174438,
+            "start": "2026-12-30T00:18:16Z",
+            "ms": 473000,
+            "testStepMs": 458000,
+            "elapsedMs": 434277,
+            "count": 20,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/backfill/capture.feature.spec.js": 133714,
+              ".features-gen/features/search/lookup.feature.spec.js": 36747,
+              ".features-gen/features/search/switch.feature.spec.js": 171978
+            }
+          }
+        }
+      }
+    ],
+    [
+      {
+        "run": 52646099893,
+        "commit": "c967ad92c7cd0a16a3fae62cc9cc138198ab2721",
+        "version": null,
+        "hashes": {
+          "all": "cd9f0a8c25583035b5ecb0e3edf72a8b66321ef5758e90fd39c20f7f442075c6",
+          "ui": "67499487bba6ec8f18a3471d8966cce0d1ea151c6e2e14f96f28ce885c365ef8",
+          "changed": "02f3827f677b370ee456e5c0429b42ab7e37daf93b0dd8bbc3258f1783b808cb",
+          "integration": "b68c6376121c426707550c340a0c0894b8836a32526fb2518125c8acd044bd3a"
+        },
+        "lanes": {
+          "ui-1/3": {
+            "job": 162919800284,
+            "start": "2026-12-30T00:29:25Z",
+            "ms": 244000,
+            "testStepMs": 228000,
+            "elapsedMs": 190151,
+            "count": 3,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/export-search.feature.spec.js": 102690
+            }
+          },
+          "ui-2/3": {
+            "job": 162919800322,
+            "start": "2026-12-30T00:29:25Z",
+            "ms": 449000,
+            "testStepMs": 434000,
+            "elapsedMs": 394552,
+            "count": 23,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/search.feature.spec.js": 277014
+            }
+          },
+          "ui-3/3": {
+            "job": 162919800260,
+            "start": "2026-12-30T00:29:34Z",
+            "ms": 629000,
+            "testStepMs": 609000,
+            "elapsedMs": 564963,
+            "count": 49,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/attachments.feature.spec.js": 17583,
+              ".features-gen/features/web/backfill.feature.spec.js": 23387,
+              ".features-gen/features/web/dialogs.feature.spec.js": 57205,
+              ".features-gen/features/web/export.feature.spec.js": 84100,
+              ".features-gen/features/web/live.feature.spec.js": 111377,
+              ".features-gen/features/web/management.feature.spec.js": 65270,
+              ".features-gen/features/web/motion.feature.spec.js": 57548,
+              ".features-gen/features/web/reactions.feature.spec.js": 17686,
+              ".features-gen/features/web/roundtrip.feature.spec.js": 13041,
+              ".features-gen/features/web/settings.feature.spec.js": 25921,
+              ".features-gen/features/web/vector-panel.feature.spec.js": 11175,
+              ".features-gen/features/workflow/health.feature.spec.js": 7790
+            }
+          },
+          "integration-1/2": {
+            "job": 162919800244,
+            "start": "2026-12-30T00:29:24Z",
+            "ms": 552000,
+            "testStepMs": 537000,
+            "elapsedMs": 515061,
+            "count": 44,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/api/session.feature.spec.js": 18732,
+              ".features-gen/features/api/timeline-race.feature.spec.js": 6929,
+              ".features-gen/features/archive/capacity.feature.spec.js": 16644,
+              ".features-gen/features/archive/erasure.feature.spec.js": 103963,
+              ".features-gen/features/archive/icons.feature.spec.js": 11982,
+              ".features-gen/features/archive/reactions.feature.spec.js": 57956,
+              ".features-gen/features/archive/timeline-files.feature.spec.js": 5983,
+              ".features-gen/features/archive/versions.feature.spec.js": 18523,
+              ".features-gen/features/backfill/period.feature.spec.js": 11966,
+              ".features-gen/features/discord/gateway.feature.spec.js": 21523,
+              ".features-gen/features/scope/order.feature.spec.js": 5899,
+              ".features-gen/features/scope/outage.feature.spec.js": 13552,
+              ".features-gen/features/search/delivery.feature.spec.js": 127205
+            }
+          },
+          "integration-2/2": {
+            "job": 162919800528,
+            "start": "2026-12-30T00:29:36Z",
+            "ms": 340000,
+            "testStepMs": 319000,
+            "elapsedMs": 303711,
+            "count": 20,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/backfill/capture.feature.spec.js": 89977,
+              ".features-gen/features/search/lookup.feature.spec.js": 28023,
+              ".features-gen/features/search/switch.feature.spec.js": 116857
+            }
+          }
+        }
+      },
+      {
+        "run": 52646103696,
+        "commit": "c967ad92c7cd0a16a3fae62cc9cc138198ab2721",
+        "version": "1.9.0",
+        "hashes": {
+          "all": "cd9f0a8c25583035b5ecb0e3edf72a8b66321ef5758e90fd39c20f7f442075c6",
+          "ui": "67499487bba6ec8f18a3471d8966cce0d1ea151c6e2e14f96f28ce885c365ef8",
+          "changed": "02f3827f677b370ee456e5c0429b42ab7e37daf93b0dd8bbc3258f1783b808cb",
+          "integration": "b68c6376121c426707550c340a0c0894b8836a32526fb2518125c8acd044bd3a"
+        },
+        "lanes": {
+          "ui-1/3": {
+            "job": 162919834249,
+            "start": "2026-12-30T00:29:29Z",
+            "ms": 479000,
+            "testStepMs": 463000,
+            "elapsedMs": 415944,
+            "count": 27,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/backfill.feature.spec.js": 27679,
+              ".features-gen/features/web/live.feature.spec.js": 122112,
+              ".features-gen/features/web/management.feature.spec.js": 75618,
+              ".features-gen/features/web/motion.feature.spec.js": 66365,
+              ".features-gen/features/web/reactions.feature.spec.js": 20188,
+              ".features-gen/features/web/vector-panel.feature.spec.js": 12732
+            }
+          },
+          "ui-2/3": {
+            "job": 162919834368,
+            "start": "2026-12-30T00:29:29Z",
+            "ms": 463000,
+            "testStepMs": 449000,
+            "elapsedMs": 408021,
+            "count": 23,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/search.feature.spec.js": 270349
+            }
+          },
+          "ui-3/3": {
+            "job": 162919834269,
+            "start": "2026-12-30T00:29:27Z",
+            "ms": 457000,
+            "testStepMs": 444000,
+            "elapsedMs": 407020,
+            "count": 25,
+            "workers": 1,
+            "costs": {
+              ".features-gen/features/web/attachments.feature.spec.js": 19437,
+              ".features-gen/features/web/dialogs.feature.spec.js": 62734,
+              ".features-gen/features/web/export-search.feature.spec.js": 96225,
+              ".features-gen/features/web/export.feature.spec.js": 92235,
+              ".features-gen/features/web/roundtrip.feature.spec.js": 13509,
+              ".features-gen/features/web/settings.feature.spec.js": 28361,
+              ".features-gen/features/workflow/health.feature.spec.js": 8564
+            }
+          },
+          "integration-1/2": {
+            "job": 162919834394,
+            "start": "2026-12-30T00:29:29Z",
+            "ms": 638000,
+            "testStepMs": 621000,
+            "elapsedMs": 592614,
+            "count": 44,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/api/session.feature.spec.js": 21133,
+              ".features-gen/features/api/timeline-race.feature.spec.js": 8064,
+              ".features-gen/features/archive/capacity.feature.spec.js": 17537,
+              ".features-gen/features/archive/erasure.feature.spec.js": 118479,
+              ".features-gen/features/archive/icons.feature.spec.js": 13366,
+              ".features-gen/features/archive/reactions.feature.spec.js": 66355,
+              ".features-gen/features/archive/timeline-files.feature.spec.js": 6710,
+              ".features-gen/features/archive/versions.feature.spec.js": 21051,
+              ".features-gen/features/backfill/period.feature.spec.js": 12648,
+              ".features-gen/features/discord/gateway.feature.spec.js": 24842,
+              ".features-gen/features/scope/order.feature.spec.js": 6764,
+              ".features-gen/features/scope/outage.feature.spec.js": 13210,
+              ".features-gen/features/search/delivery.feature.spec.js": 163013
+            }
+          },
+          "integration-2/2": {
+            "job": 162919834305,
+            "start": "2026-12-30T00:29:43Z",
+            "ms": 343000,
+            "testStepMs": 320000,
+            "elapsedMs": 304971,
+            "count": 20,
+            "workers": 2,
+            "costs": {
+              ".features-gen/features/backfill/capture.feature.spec.js": 90133,
+              ".features-gen/features/search/lookup.feature.spec.js": 27927,
+              ".features-gen/features/search/switch.feature.spec.js": 116314
+            }
+          }
+        }
+      }
+    ]
+  ]
+}

@@ -50,6 +50,7 @@ export const profiles = {
 };
 export const recipeFiles = [
   "package.json",
+  "pnpm-workspace.yaml",
   "bun.lock",
   "bun.lockb",
   "uv.lock",

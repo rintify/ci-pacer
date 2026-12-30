@@ -31,16 +31,21 @@ function select(root, group, project, locks, context) {
     )
       return;
     if (stack !== "npm") {
-      if (!options?.run) return;
+      if (!options?.run && !options?.workspace) return;
       const lock = stack === "yarn" ? "yarn.lock" : "pnpm-lock.yaml";
       return {
         spec: job(
           "node",
-          ["corepack enable", options.steps.at(-1).run, options.run],
+          [
+            "corepack enable",
+            options.steps.at(-1).run,
+            options.workspace ? "node .cipacer/run.cjs checks --workspace" : options.run,
+          ],
           lock,
           [".ci-pacer/corepack/"],
           { COREPACK_HOME: `${cache}/corepack` },
         ),
+        engine: options.workspace && project.workspaceInfo.useNx ? "nx" : null,
       };
     }
     const lock = has("package-lock.json")
@@ -48,17 +53,24 @@ function select(root, group, project, locks, context) {
       : has("npm-shrinkwrap.json")
         ? "npm-shrinkwrap.json"
         : null;
-    if (!project.npm || !has("package.json") || !lock || project.workspace || !checks.length)
+    if (
+      !project.npm ||
+      !has("package.json") ||
+      !lock ||
+      (!options?.workspace && (project.workspace || !checks.length))
+    )
       return;
     const multi = checks.length > 1;
-    const run = multi
-      ? `node ${runtime}/run.cjs checks${dir ? " --dir ." : ""}${checks.map((c) => ` --only ${c.id}`).join("")}`
-      : checks[0].command;
+    const run = options?.workspace
+      ? "node .cipacer/run.cjs checks --workspace"
+      : multi
+        ? `node ${runtime}/run.cjs checks${dir ? " --dir ." : ""}${checks.map((c) => ` --only ${c.id}`).join("")}`
+        : checks[0].command;
     return {
       spec: job("node", ["npm ci --prefer-offline", run], lock, [".ci-pacer/npm/_cacache/"], {
         NPM_CONFIG_CACHE: `${cache}/npm`,
       }),
-      engine: multi ? project.turboTool : null,
+      engine: options?.workspace ? "nx" : multi ? project.turboTool : null,
     };
   }
   if (!options) return;

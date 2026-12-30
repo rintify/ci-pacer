@@ -1,5 +1,6 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { availableParallelism } from "node:os";
+import { join } from "node:path";
 import { check } from "../balance.mjs";
 import { withProcesses } from "../execute.mjs";
 import { pipeline } from "../pipeline.mjs";
@@ -8,7 +9,7 @@ import { workers } from "../setup/native.mjs";
 import { analyzeLine, hookId, projectInfo } from "./catalog.mjs";
 import { feedback } from "./feedback.mjs";
 import { moonPlan } from "./moon.mjs";
-import { npmCommand } from "./npm.mjs";
+import { npmCommand, pnpmCommand } from "./npm.mjs";
 import { defaultTargets, nxPlan } from "./nx.mjs";
 import { pytestWorkers, pythonEnv } from "./pytest.mjs";
 import { configuredPlan, turboPlan } from "./turbo.mjs";
@@ -145,6 +146,43 @@ export async function checks(options) {
   const root = rootDir(options.dir);
   const jobs = Number(options.jobs ?? Math.min(4, availableParallelism()));
   check(Number.isInteger(jobs) && jobs >= 1 && jobs <= 16, "Expected --jobs from 1 to 16");
+  if (options.workspace) {
+    check(
+      !options.only && !options.config && !options.target && !options.reuse,
+      "Workspace checks use the complete uncached task graph",
+    );
+    const info = projectInfo(root).workspaceInfo;
+    check(info, "Workspace scripts changed. Run setup to review the new task graph.");
+    const { manager, targets, tasks } = info;
+    if (options["dry-run"])
+      return { engine: info.useNx ? "nx" : manager, manager, targets, tasks, jobs };
+    let plan;
+    if (
+      info.useNx &&
+      !disabled(root, false) &&
+      (manager !== "pnpm" || existsSync(join(root, "node_modules/.modules.yaml")))
+    ) {
+      try {
+        plan = await nxPlan(root, targets, jobs, { required: tasks });
+      } catch (e) {
+        console.error(`CI Pacer: Nx workspace unavailable (${reason(e)}). Using ${manager}.`);
+      }
+    }
+    if (plan) {
+      await withProcesses((launch) => execute(plan, launch));
+      return { engine: "nx", manager, jobs, tasks: plan.tasks };
+    }
+    // Only fall back before starting a check. A failed Nx task is final.
+    const commands = targets.map((target) =>
+      manager === "npm"
+        ? npmCommand(["run", target, "--workspaces", "--if-present"])
+        : pnpmCommand(["-r", "run", target]),
+    );
+    await withProcesses(async (launch) => {
+      for (const cmd of commands) await launch(cmd, {}, root);
+    });
+    return { engine: manager, tasks: tasks.length, targets };
+  }
   check(
     !options.target || (!options.only && !options.config),
     "Choose either --target, --only or --config",

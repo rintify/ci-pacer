@@ -67,7 +67,19 @@ export async function nxContext(root) {
   return { query, command, env };
 }
 
-export async function nxPlan(root, targets, jobs, { reuse = false } = {}) {
+export function verifyWorkspace(tasks, required) {
+  const key = (root, target) => JSON.stringify([root.replaceAll("\\", "/"), target]);
+  const expected = required.map((t) => key(t.root, t.target)).sort();
+  const actual = tasks.map((t) => key(t.projectRoot, t.target.target)).sort();
+  check(
+    expected.length > 0 &&
+      expected.length === actual.length &&
+      new Set(expected).size === expected.length &&
+      expected.every((v, i) => v === actual[i]),
+    "Nx workspace task set differs from package scripts",
+  );
+}
+export async function nxPlan(root, targets, jobs, { reuse = false, required } = {}) {
   check(
     targets.length && targets.length <= 16 && targets.every((t) => /^[\w][\w:-]{0,63}$/.test(t)),
     "Invalid Nx targets",
@@ -87,6 +99,7 @@ export async function nxPlan(root, targets, jobs, { reuse = false } = {}) {
     p.targets.filter((k) => targets.includes(k)).map((k) => [p.id, k]),
   );
   const tasks = Object.values(plan.tasks?.tasks ?? {});
+  if (required) verifyWorkspace(tasks, required);
   const active = new Set(tasks.map((t) => JSON.stringify([t.target.project, t.target.target])));
   check(
     expected.length > 0 && expected.every((t) => active.has(JSON.stringify(t))),

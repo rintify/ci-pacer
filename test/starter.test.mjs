@@ -6,10 +6,31 @@ import { join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
 import { createSample, existing, samples } from "../scripts/stack-fixtures.mjs";
+import { projectInfo } from "../src/engines/catalog.mjs";
+import { verifyWorkspace } from "../src/engines/nx.mjs";
 import { installProject } from "../src/setup/install.mjs";
 
 const github = ".github/workflows/ci-pacer.yml";
 const gitlab = ".gitlab-ci.yml";
+test("the Nx graph must match every package and target exactly before running checks", () => {
+  const required = [
+    { root: "packages/one", target: "test" },
+    { root: "packages/two", target: "lint" },
+  ];
+  const tasks = required.map((t) => ({
+    projectRoot: t.root.replace("/", "\\"),
+    target: { target: t.target },
+  }));
+  verifyWorkspace(tasks.toReversed(), required);
+  for (const bad of [
+    [tasks[1]],
+    [tasks[1], tasks[1]],
+    tasks.concat(tasks),
+    [{ projectRoot: "packages/two", target: { target: "test" } }, tasks[1]],
+  ]) {
+    assert.throws(() => verifyWorkspace(bad, required), /differs/);
+  }
+});
 function checkout(t, target = "github", id = "mixed") {
   const root = mkdtempSync(join(tmpdir(), "ci-pacer-starter-"));
   t.after(() => rmSync(root, { recursive: true, force: true }));
@@ -157,6 +178,42 @@ test("existing jobs use the lock of their actual run directory, preserving unrel
   assert.deepEqual(run().changes, []);
   run("uninstall");
   assert.equal(read(existing), withSetup);
+});
+
+for (const id of ["workspace-npm", "workspace-pnpm", "workspace-pnpm-light"]) {
+  test(`${id} generates one complete workspace invocation on both providers`, (t) => {
+    for (const provider of ["github", "gitlab"]) {
+      const { root, run, read } = checkout(t, provider, id);
+      const info = projectInfo(root).workspaceInfo;
+      assert.equal(info.manager, id.split("-")[1]);
+      assert.deepEqual(info.tasks.map((t) => t.root).sort(), ["packages/one", "packages/two"]);
+      const setup = run();
+      assert.deepEqual(
+        setup.engines.map((e) => e.name),
+        id.endsWith("-light") ? [] : ["nx"],
+      );
+      assert.equal(
+        read(provider === "github" ? github : gitlab).match(/checks --workspace/g)?.length,
+        1,
+      );
+      assert.deepEqual(run().changes, []);
+      run("uninstall");
+    }
+  });
+}
+test("untracked workspace inputs and nonstandard root scripts cannot be lost on auto-install", (t) => {
+  const a = checkout(t, "github", "workspace-npm");
+  a.git("rm", "--cached", "-f", "packages/one/package.json");
+  assert.ok(!a.run().githubChecks);
+  const b = checkout(t, "github", "workspace-npm");
+  b.put(
+    "package.json",
+    b
+      .read("package.json")
+      .replace("npm run test --workspaces --if-present", "node custom-root.cjs"),
+  );
+  assert.ok(!b.run().githubChecks);
+  assert.ok(!b.exists(github));
 });
 test("unknown, conflicting and dynamic working directories cannot acquire cache hooks", (t) => {
   const { run, read, put } = checkout(t, "github", "existing-nested");

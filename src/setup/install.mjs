@@ -404,6 +404,16 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     ]),
   ]);
   const profiles = managed ? stackInfo(root, locks) : null;
+  if (managed && project.workspaceInfo) {
+    const files = [...new Set(project.workspaceInfo.tasks.map((t) => `${t.root}/package.json`))];
+    if (
+      cacheInputs(root, files).length !== files.length ||
+      (project.workspaceInfo.manager === "pnpm" && !locks.includes("pnpm-workspace.yaml"))
+    ) {
+      project.workspaceInfo = undefined;
+      warnings.push("Untracked workspace definitions. Kept the original task selection.");
+    }
+  }
   const recipe = managed && !found.ci.length ? starter(root, project, locks, warnings) : null;
   const gl =
     managed &&

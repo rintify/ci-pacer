@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
-import { directCommands, starterCommands } from "./presets.mjs";
+import { directCommands, profiles, stackInfo, starterCommands } from "./presets.mjs";
 import { starterTimings } from "./speed.mjs";
 import { forDirectory, subprojects } from "./subprojects.mjs";
 
@@ -33,7 +33,7 @@ export function githubOrigin(root) {
 // Each lane restores its own dependencies on a fresh runner. Only internally
 // defined check IDs and commands are emitted into GitHub Actions.
 function lane({ stack, checks, options }, project, locks, mixed) {
-  const workspace = stack === "npm" && project.workspace && !checks.length;
+  const workspace = !!options?.workspace;
   const steps = [
     {
       uses: "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
@@ -65,7 +65,7 @@ function lane({ stack, checks, options }, project, locks, mixed) {
   const direct = options?.run ?? (single ? checks[0].command : undefined);
   if (direct && !/^(?:npm |pnpm |yarn |bun |mise )/.test(direct)) steps.splice(1, 1);
   const argumentsForChecks = workspace
-    ? project.workspaceTargets.map((t) => ` --target ${t}`).join("")
+    ? " --workspace"
     : mixed
       ? checks.map((c) => ` --only ${c.id}`).join("")
       : "";
@@ -76,7 +76,9 @@ function lane({ stack, checks, options }, project, locks, mixed) {
   const engine = direct
     ? undefined
     : workspace
-      ? "nx"
+      ? project.workspaceInfo.useNx
+        ? "nx"
+        : undefined
       : stack === "npm"
         ? project.turboTool
         : stack === "pytest"
@@ -109,20 +111,27 @@ function gate(needs) {
 
 function groupsFor(root, project, locks) {
   const indexed = new Map();
+  const workspace = project.workspaceInfo?.manager;
   for (const check of project.checks) {
     const stack = check.id.split("-")[0];
+    if (stack === "npm" && workspace === "npm") continue;
     if (!indexed.has(stack)) indexed.set(stack, []);
     indexed.get(stack).push(check);
   }
-  if (project.npm && project.workspace && project.workspaceTargets?.length && !indexed.has("npm"))
-    indexed.set("npm", []);
   const groups = Array.from(indexed, ([stack, checks]) => ({
     stack,
     checks,
     options: stack === "npm" ? undefined : starterCommands(root, locks, stack),
   }));
+  if (workspace) {
+    const enabled = stackInfo(root, locks);
+    if (!enabled[workspace] && !(workspace === "npm" && enabled.shrinkwrap)) return null;
+    const steps =
+      workspace === "pnpm" ? [profiles.pnpm, { run: "pnpm install --frozen-lockfile" }] : [];
+    groups.push({ stack: workspace, checks: [], options: { workspace: true, steps } });
+  }
   for (const options of directCommands(root, project, locks))
-    groups.push({ stack: options.stack, checks: [], options });
+    if (options.stack !== workspace) groups.push({ stack: options.stack, checks: [], options });
   if (!groups.length) {
     const options = starterCommands(root, locks, undefined);
     if (!options) return null;

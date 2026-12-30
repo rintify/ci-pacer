@@ -407,6 +407,9 @@ jobs:
           - existing-pip
           - existing-cmake
           - existing-nested
+          - workspace-npm
+          - workspace-pnpm
+          - workspace-pnpm-light
           - go
           - rust
           - uv
@@ -501,6 +504,35 @@ jobs:
       - if: matrix.stack == 'existing-nested'
         working-directory: apps/web
         run: npm test
+      - if: matrix.stack == 'workspace-npm'
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+          cache: npm
+      - if: matrix.stack == 'workspace-npm'
+        run: npm ci
+      - if: matrix.stack == 'workspace-npm'
+        name: Run detected checks
+        run: node .cipacer/run.cjs checks --workspace
+      - if: matrix.stack == 'workspace-pnpm'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          cache: true
+      - if: matrix.stack == 'workspace-pnpm'
+        run: pnpm install --frozen-lockfile
+      - if: matrix.stack == 'workspace-pnpm'
+        name: Run detected checks
+        run: node .cipacer/run.cjs checks --workspace
+      - if: matrix.stack == 'workspace-pnpm-light'
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+        with:
+          cache: true
+      - if: matrix.stack == 'workspace-pnpm-light'
+        run: pnpm install --frozen-lockfile
+      - if: matrix.stack == 'workspace-pnpm-light'
+        name: Run detected checks
+        run: node .cipacer/run.cjs checks --workspace
       - if: matrix.stack == 'go'
         uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
         with:
@@ -665,6 +697,9 @@ jobs:
       - if: matrix.stack == 'dart'
         name: Run detected checks
         run: dart test
+      - if: startsWith(matrix.stack, 'workspace-')
+        name: Verify both workspace markers
+        run: test "$(cat packages/one/ran.txt)" = ok && test "$(cat packages/two/ran.txt)" = ok
       - if: matrix.stack == 'cmake' || matrix.stack == 'existing-cmake'
         name: Exercise warm compiler cache
         env:

@@ -10,7 +10,19 @@ import { createSample, existing, samples } from "./stack-fixtures.mjs";
 const runImages = process.argv.includes("--docker");
 const validate = process.env.GITLAB_CI_LOCAL ? resolve(process.env.GITLAB_CI_LOCAL) : undefined;
 const cli = fileURLToPath(new URL("../dist/ci-pacer.mjs", import.meta.url));
-const stacks = ["mixed", "pip", "pnpm", "yarn", "maven", "ruby", "dart", "nested"];
+const stacks = [
+  "mixed",
+  "pip",
+  "pnpm",
+  "yarn",
+  "maven",
+  "ruby",
+  "dart",
+  "nested",
+  "workspace-npm",
+  "workspace-pnpm",
+  "workspace-pnpm-light",
+];
 samples.pip = Object.fromEntries(
   Object.entries(samples["existing-pip"]).filter(([name]) => name !== existing),
 );
@@ -93,6 +105,11 @@ for (const id of requested.length ? requested : stacks) {
           .filter((l) => /passed|Verified |BUILD SUCCESS|^ok\s|test result: ok/i.test(l))
           .at(0);
         assert.ok(marker, `No test receipt for ${lane}`);
+        if (id.startsWith("workspace-")) {
+          assert.match(logs, /Verified workspace one/);
+          assert.match(logs, /Verified workspace two/);
+          assert.match(logs, id.endsWith("-light") ? /"engine": "pnpm"/ : /"engine": "nx"/);
+        }
         console.log(lane, marker.slice(-115));
       }
     }

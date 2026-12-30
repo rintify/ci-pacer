@@ -190,6 +190,73 @@ samples["existing-nested"] = {
     "      - working-directory: apps/web\n        run:",
   ),
 };
+const workspaceFiles = Object.fromEntries(
+  ["one", "two"].flatMap((name) => [
+    [
+      `packages/${name}/package.json`,
+      JSON.stringify({ name, scripts: { test: "node verify.cjs" } }),
+    ],
+    [
+      `packages/${name}/verify.cjs`,
+      `const fs = require('node:fs'); fs.writeFileSync('ran.txt','ok',{flag:'wx'}); console.log('Verified workspace ${name}');\n`,
+    ],
+  ]),
+);
+samples["workspace-npm"] = {
+  ...workspaceFiles,
+  "package.json": JSON.stringify({
+    name: "sample",
+    private: true,
+    workspaces: ["packages/*"],
+    scripts: { test: "npm run test --workspaces --if-present" },
+  }),
+  "package-lock.json": JSON.stringify({
+    name: "sample",
+    lockfileVersion: 3,
+    requires: true,
+    packages: {
+      "": { name: "sample", workspaces: ["packages/*"] },
+      "node_modules/one": { resolved: "packages/one", link: true },
+      "node_modules/two": { resolved: "packages/two", link: true },
+      "packages/one": {},
+      "packages/two": {},
+    },
+  }),
+};
+samples["workspace-pnpm-light"] = {
+  ...workspaceFiles,
+  "package.json": JSON.stringify({ name: "sample", private: true, packageManager: "pnpm@10.24.0" }),
+  "pnpm-workspace.yaml": "packages:\n  - 'packages/*'\n",
+  "pnpm-lock.yaml": `${samples.pnpm["pnpm-lock.yaml"]}  packages/one: {}\n  packages/two: {}\n`,
+};
+samples["workspace-pnpm"] = {
+  ...samples["workspace-pnpm-light"],
+  "package.json": JSON.stringify({
+    name: "sample",
+    private: true,
+    packageManager: "pnpm@10.24.0",
+    dependencies: { "is-number": "7.0.0" },
+  }),
+  "pnpm-lock.yaml": `lockfileVersion: '9.0'
+settings:
+  autoInstallPeers: true
+  excludeLinksFromLockfile: false
+importers:
+  .:
+    dependencies:
+      is-number:
+        specifier: 7.0.0
+        version: 7.0.0
+  packages/one: {}
+  packages/two: {}
+packages:
+  is-number@7.0.0:
+    resolution: {integrity: sha512-41Cifkg6e8TylSpdtTpeLVMqvSBEVzTttHvERD741+pnZ8ANv0004MRL43QKPDlK9cGvNp6NZWZUBlbGXYxxng==}
+    engines: {node: '>=0.12.0'}
+snapshots:
+  is-number@7.0.0: {}
+`,
+};
 
 export function createSample(root, id) {
   check(Object.hasOwn(samples, id), "Unknown language sample");

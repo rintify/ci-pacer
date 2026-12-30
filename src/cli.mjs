@@ -27,7 +27,7 @@ const help = [
   "init installs the bundled release. setup/init/upgrade provision selected engines. CI_PACER_OFFLINE=1 forbids network access.",
   "graph [--dir path] [--base sha] uses Nx or Turbo to discover projects, target names, dependencies and affected projects.",
   "engines [--dir path] [--dry-run] prepares verified OSS tools in the user cache.",
-  "checks [--dir path] [--only ID ... | --target task ... | --config tasks.json] [--jobs N] [--dry-run] [--reuse] runs detected checks or a task graph.",
+  "checks [--dir path] [--only ID ... | --target task ... | --workspace | --config tasks.json] [--jobs N] [--dry-run] [--reuse] runs detected checks or a task graph.",
   "--benchmark-tests with --parallel N executes local pytest/CTest suites up to four times. Trusted projects only.",
   "--parallel N enables native workers (2..16) on recognized build and test commands. See detect for candidates.",
   "setup migrates exact reviewed CI policy versions. --keep-policy preserves application policy. --migrate requires a match.",
@@ -65,7 +65,7 @@ const commands = {
   detect: ["dir"],
   engines: ["dir", "dry-run"],
   graph: ["dir", "base"],
-  checks: ["dir", "dry-run", "jobs", "config", "only", "reuse", "target"],
+  checks: ["dir", "dry-run", "jobs", "config", "only", "reuse", "target", "workspace"],
   boost: ["id"],
   status: ["dir"],
   setup: [
@@ -175,6 +175,7 @@ function parse(argv) {
           "keep-policy",
           "matrix-only",
           "reuse",
+          "workspace",
         ].includes(k)
           ? "boolean"
           : "string",

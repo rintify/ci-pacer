@@ -1,5 +1,6 @@
 import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
+import { parseDocument } from "yaml";
 import { locate, sum, textFile } from "../setup/files.mjs";
 
 const scripts = [
@@ -61,10 +62,10 @@ export function manifest(root) {
     return {};
   }
 }
-function workspaceTargets(root, workspaces) {
+function workspaceTasks(root, workspaces) {
   const groups = Array.isArray(workspaces) ? workspaces : workspaces?.packages;
   if (!Array.isArray(groups) || groups.length > 64) return [];
-  const targets = new Set();
+  const tasks = [];
   const visited = new Set();
   for (const group of groups) {
     const m = typeof group === "string" && /^([a-zA-Z0-9_-]+)\/\*$/.exec(group);
@@ -79,21 +80,82 @@ function workspaceTargets(root, workspaces) {
         visited.add(path);
         if (visited.size > 256) return [];
         const child = manifest(path);
+        if (!existsSync(join(path, "package.json"))) continue;
+        if (!child.name || child.nx || child.workspaces || existsSync(join(path, "project.json")))
+          return [];
         for (const key of ["test", "lint", "typecheck", "type-check"]) {
           const cmd = child.scripts?.[key];
+          if (cmd === undefined) continue;
           if (
-            typeof cmd === "string" &&
-            cmd.trim() &&
-            !/\b(?:turbo|nx|moon|ci-pacer|\.cipacer)\b|no test specified/i.test(cmd)
+            typeof cmd !== "string" ||
+            !cmd.trim() ||
+            /\b(?:turbo|nx|moon|ci-pacer|\.cipacer)\b|no test specified/i.test(cmd)
           )
-            targets.add(key);
+            return [];
+          tasks.push({ root: `${m[1]}/${entry.name}`, target: key });
         }
       }
     } catch {
       return [];
     }
   }
-  return [...targets].sort();
+  return tasks;
+}
+function workspaceInfo(root, pkg, npm) {
+  if (
+    pkg.nx ||
+    pkg.devDependencies?.nx ||
+    pkg.dependencies?.nx ||
+    ["nx.json", "project.json", "turbo.json", "turbo.jsonc", ".npmrc", "lerna.json"].some((f) =>
+      existsSync(join(root, f)),
+    )
+  )
+    return;
+  let manager = "npm",
+    patterns = pkg.workspaces;
+  if (!npm) {
+    if (
+      !/^pnpm@\d+\.\d+\.\d+(?:\+[\w.]+)?$/.test(pkg.packageManager ?? "") ||
+      !existsSync(join(root, "pnpm-lock.yaml"))
+    )
+      return;
+    try {
+      const doc = parseDocument(textFile(root, "pnpm-workspace.yaml") ?? "", {
+        logLevel: "silent",
+      });
+      if (doc.errors.length || doc.warnings.length) return;
+      const config = doc.toJS({ maxAliasCount: 0 });
+      if (!Array.isArray(config?.packages) || config.includeWorkspaceRoot) return;
+      manager = "pnpm";
+      patterns = config.packages;
+    } catch {
+      return;
+    }
+  }
+  const tasks = workspaceTasks(root, patterns);
+  if (!tasks.length) return;
+  const targets = [...new Set(tasks.map((t) => t.target))].sort();
+  for (const key of scripts) {
+    const run = pkg.scripts?.[key];
+    if (run === undefined) continue;
+    if (!targets.includes(key) || pkg.scripts[`pre${key}`] || pkg.scripts[`post${key}`]) return;
+    const allowed =
+      manager === "npm"
+        ? [`npm run ${key} --workspaces --if-present`, `npm run ${key} --if-present --workspaces`]
+        : [`pnpm -r run ${key}`, `pnpm --recursive run ${key}`];
+    if (!allowed.includes(run)) return;
+  }
+  // Without installed packages pnpm need not produce the module metadata
+  // required by Nx. Native pnpm already understands the workspace graph.
+  let useNx = true;
+  if (manager === "pnpm") {
+    try {
+      useNx = /^packages:\s*\n\s+\S/m.test(textFile(root, "pnpm-lock.yaml") ?? "");
+    } catch {
+      return;
+    }
+  }
+  return { manager, targets, tasks, useNx };
 }
 
 export function projectInfo(root) {
@@ -179,7 +241,7 @@ export function projectInfo(root) {
     declared,
     available,
     workspace: Boolean(pkg.workspaces),
-    workspaceTargets: npm && pkg.workspaces ? workspaceTargets(root, pkg.workspaces) : [],
+    workspaceInfo: workspaceInfo(root, pkg, npm),
     checks,
     engines: [...engines],
   };

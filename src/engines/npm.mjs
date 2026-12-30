@@ -22,6 +22,12 @@ export function npmCommand(args) {
   check(existsSync(cli), "Cannot locate npm-cli.js");
   return [process.execPath, cli, ...args];
 }
+export function pnpmCommand(args) {
+  if (process.platform !== "win32") return ["pnpm", ...args];
+  const cli = join(dirname(process.execPath), "node_modules", "corepack", "dist", "pnpm.js");
+  check(existsSync(cli), "Cannot locate the pnpm Corepack shim");
+  return [process.execPath, cli, ...args];
+}
 export const nxVersion = nxLock.packages[""].dependencies.nx;
 const lock = JSON.stringify(nxLock);
 const main = "node_modules/nx/dist/bin/nx.js";
