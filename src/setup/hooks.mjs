@@ -593,7 +593,7 @@ export function integrate(
   source,
   provider,
   locks = [],
-  { observe = false, partial = false, profiles } = {},
+  { observe = false, partial = false, profiles, keepOriginal } = {},
 ) {
   if (
     source.includes("# ci-pacer:") ||
@@ -615,7 +615,7 @@ export function integrate(
       ? [
           ...caches(source, doc, data, locks, profiles),
           ...toolSteps(source, doc, data, profiles, snippet),
-          ...dockerEdits(source, doc, data, profiles?.docker),
+          ...dockerEdits(source, doc, data, profiles?.docker, keepOriginal),
         ]
       : portable(source, doc, data, provider, locks, observe, partial);
   if (provider === "gitlab" && !observe && !partial)

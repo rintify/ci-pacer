@@ -58,6 +58,8 @@ RUN npm test
 
 [Docker 公式の Buildx](https://github.com/docker/setup-buildx-action) で使い捨てのビルダーを用意し、[GitHub Actions のキャッシュ](https://docs.docker.com/build/cache/backends/gha/) に `deps` までを保存します。イメージの公開はしません。`test` は保存先に送らず、元のテストコマンドの失敗をそのまま返します。セットアップやキャッシュの失敗はテストを止めません。Dockerfile が変わった後は、再導入で内容を確認するまでリモートキャッシュを使いません。
 
+[初回の検証](https://github.com/rintify/ci-pacer/actions/runs/52655503526) ではビルダーの起動と依存レイヤーの保存に22〜25秒かかりました。既存の Docker テストで [過去の実行記録](engines.md) が2件以上あり、中央値が30秒以下なら元のステップを維持します。未計測の構成には導入し、導入後の短縮されたテスト時間を元の実行時間として扱いません。小さいプロジェクトではビルダーの準備で遅くなる可能性があります。
+
 Node.js の npm ci、Python の pip install、Go の go mod download と、対応するテストを扱います。依存の準備でソース全体をコピーする構成、秘密情報のマウント、独自のフロントエンド、イメージの配布、ビルド引数、他のビルダーを持つジョブは対象外です。GitHub のキャッシュを読み取れる PR に共有できる依存だけを使ってください。
 
 ## 既存 CI がない場合

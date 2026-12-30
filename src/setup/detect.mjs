@@ -1,6 +1,7 @@
 import { existsSync, readdirSync } from "node:fs";
 import { parseDocument } from "yaml";
 import { check } from "../balance.mjs";
+import { dockerTest } from "./docker.mjs";
 import { listed, locate, textFile } from "./files.mjs";
 
 export const companionPath = ".github/workflows/ci-pacer.yml";
@@ -169,6 +170,17 @@ export function inspect(root) {
       if (provider === "gitlab") includes(data, queue);
       if (["github", "gitea", "forgejo"].includes(provider)) {
         const keys = Object.keys(data.jobs ?? {});
+        if (
+          stacks.includes("docker") &&
+          keys.some(
+            (id) =>
+              Array.isArray(data.jobs[id]?.steps) &&
+              data.jobs[id].steps.some((s) => s?.run === dockerTest),
+          )
+        ) {
+          item.dockerTest = true;
+          item.hasTests = true;
+        }
         item.jobs = keys.length;
         item.matrix = keys.some((k) => data.jobs[k]?.strategy?.matrix !== undefined);
         const name = data.name ?? file;

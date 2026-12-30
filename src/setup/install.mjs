@@ -12,7 +12,7 @@ import toolPins from "../engines/tools.json" with { type: "json" };
 import updater from "./bootstrap.cjs";
 import { companion } from "./companion.mjs";
 import { companionPath, inspect, parseCI } from "./detect.mjs";
-import { dockerSteps } from "./docker.mjs";
+import { dockerSteps, dockerTest } from "./docker.mjs";
 import {
   cleanManagedDir,
   commitFiles,
@@ -590,12 +590,46 @@ export function installProject(command, options = {}, getRuntime = runtime) {
           });
         }
       }
+      context.keepOriginal =
+        managed && !parallel && item.provider === "github"
+          ? (job, cmd, label, threshold = 3000) => {
+              if (
+                [job, label].some(
+                  (v) =>
+                    v !== undefined &&
+                    (typeof v !== "string" || !v || v.length > 256 || v.includes("${{")),
+                )
+              )
+                return false;
+              const key = observationKey(item.file, job, cmd, label);
+              if (fast.has(key) && fast.get(key).command !== cmd) fast.delete(key);
+              // A warmed step does not measure the original standalone command.
+              if (
+                !fast.has(key) &&
+                prior?.hooks.some(
+                  (h) => h.cmd === cmd || (cmd === dockerTest && h.type === "buildx-v1"),
+                )
+              )
+                return false;
+              const sample = options.stepHistory?.get(key);
+              if (
+                sample &&
+                sample.count >= 2 &&
+                sample.medianMs >= 0 &&
+                sample.medianMs <= threshold
+              )
+                fast.set(key, { key, command: cmd, file: item.file, ...sample });
+              else if (sample) fast.delete(key);
+              return fast.has(key);
+            }
+          : undefined;
       const changes =
         prior && !refresh
           ? null
           : integrate(original, item.provider, locks, {
               observe,
               profiles,
+              keepOriginal: context.keepOriginal,
               partial: item.provider === "gitlab" && !/^\.gitlab-ci\.ya?ml$/u.test(item.file),
             });
       if (!parallel && !managed) {
@@ -605,17 +639,6 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       const base = refresh ? (changes?.hooks ?? []) : (prior?.hooks ?? changes?.hooks ?? []);
       const native = base.filter(managedEdit);
       const text = changes?.text ?? original;
-      context.keepOriginal =
-        managed && !parallel && item.provider === "github"
-          ? (job, cmd) => {
-              const key = observationKey(item.file, job, cmd);
-              const sample = options.stepHistory?.get(key);
-              if (sample && sample.medianMs <= 3000)
-                fast.set(key, { key, command: cmd, file: item.file, ...sample });
-              else if (sample) fast.delete(key);
-              return fast.has(key);
-            }
-          : undefined;
       let plan = nativePlan(
         native.length ? detach(text, native) : text,
         item.provider,

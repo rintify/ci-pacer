@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { parse } from "yaml";
-import { chooseMode, feedback, observationKey, sampleSteps } from "../src/engines/feedback.mjs";
+import { createSample, existing, samples } from "../scripts/stack-fixtures.mjs";
+import {
+  chooseMode,
+  feedback,
+  historyBranch,
+  historyReader,
+  observationKey,
+  sampleSteps,
+} from "../src/engines/feedback.mjs";
 import { summarizeGraph } from "../src/engines/nx.mjs";
 import nxLock from "../src/engines/nx-lock.json" with { type: "json" };
 import { installProject } from "../src/setup/install.mjs";
@@ -142,4 +151,140 @@ test("Nx lock is registry only and dependency summary omits external packages an
     dependencies: { a: [{ target: "b" }, { target: "npm:external" }] },
   });
   assert.deepEqual(data[0], { id: "a", root: "packages/a", targets: ["test"], dependsOn: ["b"] });
+});
+
+test("History respects origin HEAD, keeps named short Docker tests unchanged, and revisits a slower baseline", async (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "docker-history-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  createSample(dir, "existing-docker");
+  const before = samples["existing-docker"][existing].replace(
+    "- run:",
+    "- name: Verify in Docker\n        run:",
+  );
+  writeFileSync(join(dir, existing), before);
+  const git = (...args) => execFileSync("git", args, { cwd: dir, stdio: "ignore" });
+  assert.equal(historyBranch(dir), "main");
+  git("symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/stable/next");
+  const branch = historyBranch(dir);
+  assert.equal(branch, "stable/next");
+  const run = (cmd, stepHistory) =>
+    installProject(cmd, { dir, provision: true, stepHistory }, () => ({
+      runner: "runner",
+      compressed: Buffer.from("bundle"),
+    }));
+  assert.ok(run("detect").ci[0].dockerTest);
+  const list = await sampleSteps(
+    existing,
+    async (path) => {
+      if (path.startsWith("workflows/")) {
+        assert.match(path, /branch=stable%2Fnext/);
+        return JSON.stringify({
+          workflow_runs: [1, 2, 3].map((id) => ({
+            id,
+            head_branch: branch,
+            event: "push",
+            conclusion: "success",
+          })),
+        });
+      }
+      return JSON.stringify({
+        jobs: [
+          {
+            name: "checks",
+            conclusion: "success",
+            steps: [
+              {
+                name: "Verify in Docker",
+                conclusion: "success",
+                started_at: "2026-01-01T12:00:00Z",
+                completed_at: path.startsWith("runs/1")
+                  ? "2026-01-01T12:02:00Z"
+                  : "2026-01-01T12:00:20Z",
+              },
+            ],
+          },
+        ],
+      });
+    },
+    branch,
+  );
+  const cmd = "docker build --target test .";
+  assert.deepEqual(list, [
+    [observationKey(existing, "checks", cmd, "Verify in Docker"), { count: 3, medianMs: 20000 }],
+  ]);
+  const short = new Map(list);
+  const r = run("init", short);
+  assert.deepEqual(r.keptShort, [{ file: existing, command: cmd, count: 3, medianMs: 20000 }]);
+  assert.deepEqual(r.actions, []);
+  assert.equal(readFileSync(join(dir, existing), "utf8"), before);
+  assert.deepEqual(run("upgrade").changes, []);
+  const slow = new Map([[list[0][0], { count: 3, medianMs: 45000 }]]);
+  assert.equal(run("upgrade", slow).actions.length, 2);
+  assert.match(readFileSync(join(dir, existing), "utf8"), /setup-buildx-action/);
+  assert.deepEqual(
+    run("upgrade", short).changes,
+    [],
+    "a warmed command must not be confused with the original",
+  );
+  run("uninstall");
+  assert.equal(readFileSync(join(dir, existing), "utf8"), before);
+});
+
+test("Named native checks use their exact job and step label", (t) => {
+  const { dir, run, read } = fixture(t);
+  const named = source.replace(
+    "- run: python -m pytest -q",
+    "- name: Unit tests\n        run: python -m pytest -q",
+  );
+  writeFileSync(join(dir, file), named);
+  const stepHistory = new Map([
+    [
+      observationKey(file, "fast", "python -m pytest -q", "Unit tests"),
+      { count: 2, medianMs: 1300 },
+    ],
+  ]);
+  assert.equal(run("init", { stepHistory }).keptShort.length, 1);
+  assert.deepEqual(parse(read()).jobs.fast, parse(named).jobs.fast);
+  run("uninstall");
+  assert.equal(read(), named);
+});
+
+test("History fallback uses only anonymous GitHub metadata when gh is unavailable", async () => {
+  let calls = 0;
+  const signal = AbortSignal.timeout(5000);
+  const cli = async () => {
+    calls++;
+    throw Object.assign(Error("no gh"), { code: "ENOENT" });
+  };
+  const get = historyReader("owner/repo", signal, cli, async (url, options) => {
+    assert.match(
+      url,
+      /^https:\/\/api\.github\.com\/repos\/owner\/repo\/actions\/runs\/\d+\/jobs\?per_page=100$/,
+    );
+    assert.equal(options.redirect, "error");
+    assert.equal(options.signal, signal);
+    assert.equal(new Headers(options.headers).has("authorization"), false);
+    return new Response('{"jobs":[]}');
+  });
+  assert.equal(await get("runs/123/jobs?per_page=100"), '{"jobs":[]}');
+  assert.equal(await get("runs/456/jobs?per_page=100"), '{"jobs":[]}');
+  assert.equal(calls, 1);
+  await assert.rejects(get("../issues?token=123"), /history path/);
+  await assert.rejects(get("runs/123/logs"), /history path/);
+  const blocked = historyReader(
+    "owner/repo",
+    signal,
+    async () => {
+      throw Error("not authorized");
+    },
+    async () => assert.fail("unexpected public request"),
+  );
+  await assert.rejects(blocked("runs/123/jobs?per_page=100"), /not authorized/);
+  const limited = historyReader(
+    "owner/repo",
+    signal,
+    cli,
+    async () => new Response("limited", { status: 403 }),
+  );
+  await assert.rejects(limited("runs/123/jobs?per_page=100"), /unavailable/);
 });

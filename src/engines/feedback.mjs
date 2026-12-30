@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { lstatSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { arch, availableParallelism, platform } from "node:os";
@@ -9,8 +10,69 @@ import { githubOrigin } from "../setup/starter.mjs";
 import { privateDir, versions } from "./provision.mjs";
 
 const stepKey = (file, job, step) => JSON.stringify([file, job, step]);
-export function observationKey(file, job, command) {
-  return stepKey(file, job, `Run ${command}`);
+export function observationKey(file, job, command, label) {
+  return stepKey(file, job, label ?? `Run ${command}`);
+}
+
+// Use Git's own default-branch record. This covers master, trunk and
+// repository-specific names without a remote update or another API call.
+export function historyBranch(root) {
+  try {
+    const ref = execFileSync("git", ["symbolic-ref", "--quiet", "refs/remotes/origin/HEAD"], {
+      cwd: root,
+      encoding: "utf8",
+      windowsHide: true,
+      timeout: 1000,
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+    const branch = ref.match(/^refs\/remotes\/origin\/([^\\\p{Cc}]{1,255})$/u)?.[1];
+    if (branch) return branch;
+  } catch {}
+  return "main";
+}
+
+// No credentials, redirects or third-party endpoints in the public fallback.
+// A missing CLI must not turn off historical decisions for public projects.
+export function historyReader(repo, signal, command = api(repo, signal), request = fetch) {
+  let unavailable = false;
+  return async (path) => {
+    if (!unavailable) {
+      try {
+        return await command(path);
+      } catch (e) {
+        if (
+          signal.aborted ||
+          !(e.code === "ENOENT" || e.code === 4 || /gh auth login/.test(e.stderr ?? ""))
+        )
+          throw e;
+        unavailable = true;
+      }
+    }
+    if (
+      !/^[\w.-]+\/[\w.-]+$/.test(repo) ||
+      repo.includes("..") ||
+      repo.split("/").includes(".") ||
+      !/^(?:workflows\/[\w.-]+\.ya?ml\/runs|runs\/\d+\/jobs)\?[^#]*$/.test(path)
+    )
+      throw Error("Invalid history path");
+    const response = await request(`https://api.github.com/repos/${repo}/actions/${path}`, {
+      signal,
+      redirect: "error",
+      headers: { "User-Agent": "ci-pacer-history", Accept: "application/vnd.github+json" },
+    });
+    if (!response.ok || !response.body) {
+      await response.body?.cancel();
+      throw Error("Public history unavailable");
+    }
+    const chunks = [];
+    let total = 0;
+    for await (const chunk of response.body) {
+      total += chunk.byteLength;
+      if (total > 8 * 1024 * 1024) throw Error("History response too large");
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  };
 }
 
 // Step durations are estimates with one-second resolution. Ignore ambiguous
@@ -36,7 +98,9 @@ export async function sampleSteps(file, get, branch = "main") {
         if (
           job.conclusion !== "success" ||
           step.conclusion !== "success" ||
-          !step.name?.startsWith("Run ")
+          typeof step.name !== "string" ||
+          !step.name ||
+          step.name.length > 256
         )
           continue;
         const key = stepKey(file, job.name, step.name);
@@ -58,14 +122,18 @@ export async function historicalSteps(root, detected, env = process.env) {
   if (env.CI_PACER_OFFLINE === "1" || env.CI_PACER_HISTORY === "0" || env.CI) return new Map();
   const repo = githubOrigin(root);
   const files = detected.ci.filter(
-    (item) => item.provider === "github" && item.eligible && item.parallel?.some((p) => p.enabled),
+    (item) =>
+      item.provider === "github" &&
+      item.eligible &&
+      (item.dockerTest || item.parallel?.some((p) => p.enabled)),
   );
   if (!repo || !files.length) return new Map();
   const abort = AbortSignal.timeout(4500);
   try {
-    const get = api(repo, abort);
+    const get = historyReader(repo, abort);
+    const branch = historyBranch(root);
     const groups = await Promise.all(
-      files.slice(0, 3).map((item) => sampleSteps(item.file, get).catch(() => [])),
+      files.slice(0, 3).map((item) => sampleSteps(item.file, get, branch).catch(() => [])),
     );
     return new Map(groups.flat());
   } catch {

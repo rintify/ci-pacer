@@ -84,7 +84,7 @@ export function dockerPlan(source, tracked) {
 
 const setup = "docker/setup-buildx-action";
 const build = "docker/build-push-action";
-const command = "docker build --target test .";
+export const dockerTest = "docker build --target test .";
 export function dockerSteps(digest) {
   check(typeof digest === "string" && /^[a-f0-9]{64}$/.test(digest), "Invalid Dockerfile digest");
   const condition = `hashFiles('Dockerfile') == '${digest}'`;
@@ -122,7 +122,7 @@ export function dockerSteps(digest) {
       env: {
         BUILDX_BUILDER: `\${{ steps.ci_pacer_buildx.outcome == 'success' && steps.ci_pacer_buildx.outputs.name || '' }}`,
       },
-      run: command,
+      run: dockerTest,
     },
   ];
 }
@@ -146,7 +146,7 @@ export function dockerSnippet({ width, number, digest }) {
   return ["", content];
 }
 
-export function dockerEdits(source, doc, data, digest) {
+export function dockerEdits(source, doc, data, digest, keepOriginal) {
   const edits = [];
   if (
     typeof digest !== "string" ||
@@ -176,7 +176,7 @@ export function dockerEdits(source, doc, data, digest) {
       Object.keys(checkout.with ?? {}).some(
         (k) => !["persist-credentials", "fetch-depth"].includes(k),
       ) ||
-      step?.run !== command ||
+      step?.run !== dockerTest ||
       Object.keys(step).some((k) => !["run", "name"].includes(k))
     )
       continue;
@@ -186,6 +186,9 @@ export function dockerEdits(source, doc, data, digest) {
     const index = node.range[0];
     const prefix = source.slice(source.lastIndexOf("\n", index - 1) + 1, index);
     if (!/^ {0,120}- $/.test(prefix)) continue;
+    // Two cold trials took 22-25 seconds to provision and export. A
+    // short baseline leaves too little scope to recover that overhead.
+    if (keepOriginal?.(job.name ?? id, dockerTest, step.name, 30000)) continue;
     const spec = { type: "buildx-v1", width: prefix.length, number: edits.length, digest };
     const [builder, warm, { env }] = dockerSteps(digest);
     step.env = env;
