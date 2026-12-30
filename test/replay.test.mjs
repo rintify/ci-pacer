@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
 import { replay } from "../src/replay.mjs";
 
 test("holdouts are scored with measured costs, never used for fitting their own plan", () => {
@@ -40,4 +42,22 @@ test("exclude overlapping runs and score the unchanged plan when a policy declin
   });
   assert.equal(stats.rows[0].savedPercent, 0);
   assert.equal(stats.rows[0].decisions.ui, "unchanged");
+});
+
+test("verified replay pairs can be read offline and cannot be counted twice", () => {
+  const script = fileURLToPath(new URL("../scripts/current-benchmark.mjs", import.meta.url));
+  const run = (...args) => spawnSync(process.execPath, [script, ...args], { encoding: "utf8" });
+  const result = run();
+  assert.equal(result.status, 0, result.stderr);
+  const { all, ui, integration, changed } = JSON.parse(result.stdout);
+  assert.equal(all.cases, 139);
+  assert.equal(all.cases, ui.cases + integration.cases);
+  assert.equal(changed.cases, 52);
+  assert.ok(all.rows.length >= 4);
+  const duplicate = run("--append", "52641855226", "52641859515");
+  assert.notEqual(duplicate.status, 0);
+  assert.match(duplicate.stderr, /Run already included/);
+  const invalid = run("--append", "1e4", "20");
+  assert.notEqual(invalid.status, 0);
+  assert.match(invalid.stderr, /Expected numeric workflow run IDs/);
 });

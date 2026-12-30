@@ -2,11 +2,34 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import test from "node:test";
+import { parse } from "yaml";
 
 const source = readFileSync(new URL("../src/policy.ts", import.meta.url), "utf8");
 const policy = await import(
   `data:text/javascript;base64,${Buffer.from(stripTypeScriptTypes(source)).toString("base64")}`
 );
+
+test("the disposable replay measures branch push coverage even when dispatched from a tag", () => {
+  const workflow = parse(
+    readFileSync(new URL("../.github/workflows/benchmark.yml", import.meta.url), "utf8"),
+  );
+  const script = workflow.jobs.replay.steps.find((s) =>
+    s.name?.startsWith("Run the selected suite"),
+  ).run;
+  const command = script.split("\n").find((s) => s.endsWith("profile -- node tools/ci.ts"));
+  const environment = Object.fromEntries(
+    [...command.matchAll(/(GITHUB_[A-Z_]+)=(\w+)/g)].map(([, key, value]) => [key, value]),
+  );
+  assert.deepEqual(policy.coveragePolicy("push", "tag", true, true), {
+    coverage: false,
+    records: false,
+  });
+  assert.deepEqual(
+    policy.coveragePolicy(environment.GITHUB_EVENT_NAME, environment.GITHUB_REF_TYPE, true, true),
+    { coverage: true, records: true },
+  );
+  assert.ok(script.indexOf(command) < script.indexOf("node tools/record.ts pack"));
+});
 
 test("missing workspaces force full checks before scenarios and unsafe paths keep direct checks", () => {
   const events = [];

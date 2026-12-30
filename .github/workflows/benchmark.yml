@@ -184,7 +184,9 @@ jobs:
           writeFileSync(path, original.replace(anchor, anchor + "\n  workers: 2,"));
           EOF
           fi
-          GITHUB_EVENT_NAME=push node ../bin/pacer.mjs profile -- node tools/ci.ts
+          # Only the disposable replay models a full push. A tag dispatch
+          # otherwise inherits ref_type=tag and never starts coverage.
+          GITHUB_EVENT_NAME=push GITHUB_REF_TYPE=branch node ../bin/pacer.mjs profile -- node tools/ci.ts
           sudo chmod -R a+rX coverage/raw
           node tools/record.ts pack "$SUITE"
           if [ "$MODE" = current-warm ]; then

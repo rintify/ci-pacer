@@ -11,6 +11,7 @@ const runs = [
   [52641855226, 52641859515],
   [52644431083, 52644427614],
   [52646099893, 52646103696],
+  [52658862118, 52658858940],
 ];
 const suites = ["ui-1/3", "ui-2/3", "ui-3/3", "integration-1/2", "integration-2/2"];
 const scopes = {
@@ -138,12 +139,20 @@ function aggregate(pairs) {
   }
   return result;
 }
+const [mode, ...ids] = process.argv.slice(2);
+const append = mode === "--append";
+const collect = mode === "--collect";
+assert.ok(
+  ((!mode || collect) && !ids.length) || (append && ids.length === 2),
+  "Use --collect or --append CONTROL_RUN PACER_RUN",
+);
+const fetchPair = ([control, pacer]) =>
+  Promise.all([loadRun(control, "control"), loadRun(pacer, "pacer")]);
 let pairs;
-if (process.argv.includes("--collect")) {
+if (collect) {
   pairs = [];
   for (const pair of runs) {
-    const row = await Promise.all([loadRun(pair[0], "control"), loadRun(pair[1], "pacer")]);
-    pairs.push(row);
+    pairs.push(await fetchPair(pair));
   }
 } else {
   const data = JSON.parse(
@@ -151,6 +160,20 @@ if (process.argv.includes("--collect")) {
   );
   assert.equal(data.app, app);
   pairs = data.pairs;
+  if (append) {
+    assert.ok(
+      ids.every((id) => /^[1-9]\d*$/.test(id) && Number.isSafeInteger(Number(id))),
+      "Expected numeric workflow run IDs",
+    );
+    const pair = ids.map(Number);
+    const all = [...runs.flat(), ...pair];
+    assert.equal(new Set(all).size, all.length, "Run already included");
+    // Do not silently count two retests of the same run or mix worker
+    // settings, job layouts, test identities or application revisions.
+    aggregate(pairs);
+    runs.push(pair);
+    pairs.push(await fetchPair(pair));
+  }
 }
 const summary = aggregate(pairs);
-console.log(JSON.stringify(process.argv.includes("--collect") ? { app, pairs } : summary, null, 2));
+console.log(JSON.stringify(collect || append ? { app, pairs } : summary, null, 2));
