@@ -174,7 +174,7 @@ function generate() {
         ...fixtures[id].slice(1),
         {
           name: "Verify Buildx provisioned",
-          if: "steps.ci_pacer_buildx.outcome != 'success' || steps.ci_pacer_deps.outcome != 'success'",
+          if: "steps.ci_pacer_buildx.outcome != 'success' || steps.ci_pacer_deps.outcome != 'success' || steps.ci_pacer_test.outcome != 'success'",
           run: "exit 1",
         },
         steps.at(-1),

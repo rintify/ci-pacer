@@ -55,7 +55,18 @@ PACER_END
       cp "$cache/$name" "$tmp/node.tar.gz"
     else
       [ "${CI_PACER_OFFLINE:-0}" != 1 ] || fail 'Node.js archive is unavailable offline.'
-      curl --proto '=https' --proto-redir '=https' -fsSL --max-time 150 --max-filesize 83886080 "https://nodejs.org/dist/$version/$name" -o "$tmp/node.tar.gz"
+      attempt=1
+      while :; do
+        if curl --proto '=https' --proto-redir '=https' -fsSL --connect-timeout 12 --max-time 150 --max-filesize 83886080 "https://nodejs.org/dist/$version/$name" -o "$tmp/node.tar.gz"; then
+          break
+        else
+          code=$?
+        fi
+        case "$code" in 5|6|7|18|52|55|56) ;; *) exit "$code" ;; esac
+        [ "$attempt" -lt 3 ] || exit "$code"
+        sleep "$((2 * attempt))"
+        attempt=$((attempt + 1))
+      done
     fi
     [ "$(digest "$tmp/node.tar.gz")" = "$sha" ] || fail 'Node.js archive integrity check failed.'
     if [ ! -e "$cache/$name" ] && mkdir -p "$cache" && [ ! -L "$cache" ]; then

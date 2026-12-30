@@ -31,7 +31,6 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
         with:
           use: false
-          driver-opts: default-load=true
           buildkitd-flags: --log-format json
         continue-on-error: true
       - id: ci_pacer_deps
@@ -50,11 +49,25 @@ jobs:
           DOCKER_BUILD_RECORD_UPLOAD: "false"
           DOCKER_BUILD_SUMMARY: "false"
         continue-on-error: true
-      - env:
-          BUILDX_BUILDER: ${{ steps.ci_pacer_buildx.outcome == 'success' && steps.ci_pacer_buildx.outputs.name || '' }}
+      - id: ci_pacer_test
+        name: Build and test with cached dependencies
+        if: steps.ci_pacer_deps.outcome == 'success'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          builder: ${{ steps.ci_pacer_buildx.outputs.name }}
+          context: .
+          target: test
+          push: false
+          load: true
+          cache-from: type=gha,scope=ci-pacer-deps-v1-9e7248b9ce0ff4d7dd7c
+          no-cache-filters: test
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+          DOCKER_BUILD_SUMMARY: "false"
+      - if: steps.ci_pacer_test.outcome == 'skipped'
         run: docker build --target test .
       - name: Verify Buildx provisioned
-        if: steps.ci_pacer_buildx.outcome != 'success' || steps.ci_pacer_deps.outcome != 'success'
+        if: steps.ci_pacer_buildx.outcome != 'success' || steps.ci_pacer_deps.outcome != 'success' || steps.ci_pacer_test.outcome != 'success'
         run: exit 1
       - name: Return the source checkout for action cleanup
         if: always()
@@ -85,7 +98,6 @@ jobs:
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069
         with:
           use: false
-          driver-opts: default-load=true
           buildkitd-flags: --log-format json
         continue-on-error: true
       - id: ci_pacer_deps
@@ -104,11 +116,25 @@ jobs:
           DOCKER_BUILD_RECORD_UPLOAD: "false"
           DOCKER_BUILD_SUMMARY: "false"
         continue-on-error: true
-      - env:
-          BUILDX_BUILDER: ${{ steps.ci_pacer_buildx.outcome == 'success' && steps.ci_pacer_buildx.outputs.name || '' }}
+      - id: ci_pacer_test
+        name: Build and test with cached dependencies
+        if: steps.ci_pacer_deps.outcome == 'success'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc
+        with:
+          builder: ${{ steps.ci_pacer_buildx.outputs.name }}
+          context: .
+          target: test
+          push: false
+          load: true
+          cache-from: type=gha,scope=ci-pacer-deps-v1-cc48dd37e708d85e845e
+          no-cache-filters: test
+        env:
+          DOCKER_BUILD_RECORD_UPLOAD: "false"
+          DOCKER_BUILD_SUMMARY: "false"
+      - if: steps.ci_pacer_test.outcome == 'skipped'
         run: docker build --target test .
       - name: Verify Buildx provisioned
-        if: steps.ci_pacer_buildx.outcome != 'success' || steps.ci_pacer_deps.outcome != 'success'
+        if: steps.ci_pacer_buildx.outcome != 'success' || steps.ci_pacer_deps.outcome != 'success' || steps.ci_pacer_test.outcome != 'success'
         run: exit 1
       - name: Return the source checkout for action cleanup
         if: always()

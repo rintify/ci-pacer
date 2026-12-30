@@ -11,13 +11,16 @@ import hashlib
 import os
 import platform
 import shutil
+import socket
 import stat
 import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import zipfile
 from pathlib import Path
+from urllib.error import URLError
 from urllib.request import urlopen
 
 NODE = "v24.24.0"
@@ -71,6 +74,18 @@ def archive_name():
     return f"node-{NODE}-{suffix}", ARCHIVES[suffix]
 
 
+def open_runtime(name):
+    for attempt in range(1, 4):
+        try:
+            return urlopen(f"https://nodejs.org/dist/{NODE}/{name}", timeout=60)
+        except URLError as error:
+            if attempt == 3 or not isinstance(
+                error.reason, (socket.gaierror, ConnectionError)
+            ):
+                raise
+            time.sleep(attempt * 2)
+
+
 def fetch(scratch):
     name, digest = archive_name()
     base = next(
@@ -117,7 +132,7 @@ def fetch(scratch):
                 "No compatible Node.js or cached archive available offline"
             )
         print(f"CI Pacer: downloading {name} from nodejs.org", file=sys.stderr)
-        source = urlopen(f"https://nodejs.org/dist/{NODE}/{name}", timeout=60)
+        source = open_runtime(name)
         save = True
     hasher = hashlib.sha256()
     with source, local.open("xb") as stream:

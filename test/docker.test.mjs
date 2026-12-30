@@ -52,7 +52,7 @@ test("Buildx installs two optional actions and preserves the mandatory test step
     .replace("- run:", "- name: Verify Docker\n        run:")
     .replace('test ."', 'test ." # retain');
   const edit = integrate(src, "github", [], { profiles: { docker: digest } });
-  const [checkout, setup, warm, run] = parse(edit.text).jobs.checks.steps;
+  const [checkout, setup, warm, verify, run] = parse(edit.text).jobs.checks.steps;
   assert.deepEqual(checkout, parse(flow).jobs.checks.steps[0]);
   assert.equal(setup.if, `hashFiles('Dockerfile') == '${digest}'`);
   assert.equal(setup["continue-on-error"], true);
@@ -65,8 +65,16 @@ test("Buildx installs two optional actions and preserves the mandatory test step
   assert.equal(run.name, "Verify Docker");
   assert.equal(run.run, "docker build --target test .");
   assert.equal(run["continue-on-error"], undefined);
-  assert.equal(run.if, undefined);
-  assert.deepEqual(run.env, dockerSteps(digest).at(-1).env);
+  assert.equal(run.if, "steps.ci_pacer_test.outcome == 'skipped'");
+  assert.equal(verify.if, "steps.ci_pacer_deps.outcome == 'success'");
+  assert.equal(verify["continue-on-error"], undefined);
+  assert.equal(verify.with.target, "test");
+  assert.equal(verify.with["cache-from"], warm.with["cache-from"]);
+  assert.equal(verify.with["no-cache-filters"], "test");
+  assert.equal(verify.with["cache-to"], undefined);
+  assert.equal(verify.with.load, true);
+  assert.equal(verify.with.push, false);
+  assert.deepEqual(verify, dockerSteps(digest)[2]);
   assert.equal(detach(edit.text, edit.hooks), src);
   assert.equal(
     detach(edit.text.replace("retain", "my edit"), edit.hooks),

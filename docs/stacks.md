@@ -56,7 +56,7 @@ COPY . .
 RUN npm test
 ```
 
-[Docker 公式の Buildx](https://github.com/docker/setup-buildx-action) で使い捨てのビルダーを用意し、[GitHub Actions のキャッシュ](https://docs.docker.com/build/cache/backends/gha/) に `deps` までを保存します。イメージの公開はしません。`test` は保存先に送らず、元のテストコマンドの失敗をそのまま返します。セットアップやキャッシュの失敗はテストを止めません。Dockerfile が変わった後は、再導入で内容を確認するまでリモートキャッシュを使いません。
+[Docker 公式の Buildx](https://github.com/docker/setup-buildx-action) で使い捨てのビルダーを用意し、[GitHub Actions のキャッシュ](https://docs.docker.com/build/cache/backends/gha/) に `deps` までを保存します。イメージの公開はしません。本番のテストビルドも同じ保存先から依存を読み込みます。`test` は [ステージ単位でキャッシュを無効にし](https://docs.docker.com/build/cache/invalidation/)、結果を保存しません。ビルダーや依存の準備が失敗してテスト用 Action が実行されなかった場合は、元の Docker コマンドを実行します。テストが失敗した場合は再実行せず、ジョブの失敗として扱います。Dockerfile が変わった後は、再導入で内容を確認するまでリモートキャッシュを使いません。
 
 [初回の検証](https://github.com/rintify/ci-pacer/actions/runs/52655503526) ではビルダーの起動と依存レイヤーの保存に22〜25秒かかりました。既存の Docker テストで [過去の実行記録](engines.md) が2件以上あり、中央値が30秒以下なら元のステップを維持します。未計測の構成には導入し、導入後の短縮されたテスト時間を元の実行時間として扱いません。小さいプロジェクトではビルダーの準備で遅くなる可能性があります。
 
@@ -87,3 +87,5 @@ Node.js の npm ci、Python の pip install、Go の go mod download と、対�
 ## 検証方法
 
 [検証用のプロジェクト](../scripts/stack-fixtures.mjs) ごとに一時リポジトリを作り、導入、同じ導入の再実行、解除後の元ファイルの一致を調べます。`node scripts/stack-proof.mjs` で [実際に動かす定義](../.github/workflows/stack-proof.yml) が生成結果と一致するかを検査します。新規23構成と既存ジョブ5構成、合計37ジョブに対して、GitHub 上では個別のランナーで配布用 CLI から導入し、生成された Action・入力・コマンドを照合して実行します。CMake は同じソースを再ビルドしてコンパイルキャッシュのヒットも確認します。[実行記録](https://github.com/rintify/ci-pacer/actions/workflows/stack-proof.yml) は構成の動作確認です。各プロジェクトの短縮幅は負荷とキャッシュ状態によって変わります。
+
+Docker は同じ依存ファイルで検証を2度実行し、2回目の実行 ID を `node scripts/check-buildx.mjs <ID> --warm` に渡します。GitHub CLI でログを読み、準備とテストの両方で依存レイヤーが再利用され、テスト本体は1度だけ走ったことを調べます。初回は `--warm` を外すとテスト側だけに依存キャッシュのヒットを要求します。

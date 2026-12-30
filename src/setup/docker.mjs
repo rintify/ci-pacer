@@ -96,7 +96,6 @@ export function dockerSteps(digest) {
       uses: `${setup}@${pins[setup].revision}`,
       with: {
         use: false,
-        "driver-opts": "default-load=true",
         "buildkitd-flags": "--log-format json",
       },
       "continue-on-error": true,
@@ -119,16 +118,29 @@ export function dockerSteps(digest) {
       "continue-on-error": true,
     },
     {
-      env: {
-        BUILDX_BUILDER: `\${{ steps.ci_pacer_buildx.outcome == 'success' && steps.ci_pacer_buildx.outputs.name || '' }}`,
+      // A cache-only solve can reuse remote metadata without materializing
+      // the layers in the builder. Import the same scope on the actual build.
+      id: "ci_pacer_test",
+      name: "Build and test with cached dependencies",
+      if: "steps.ci_pacer_deps.outcome == 'success'",
+      uses: `${build}@${pins[build].revision}`,
+      with: {
+        builder: `\${{ steps.ci_pacer_buildx.outputs.name }}`,
+        context: ".",
+        target: "test",
+        push: false,
+        load: true,
+        "cache-from": scope,
+        "no-cache-filters": "test",
       },
-      run: dockerTest,
+      env: { DOCKER_BUILD_RECORD_UPLOAD: "false", DOCKER_BUILD_SUMMARY: "false" },
     },
+    { if: "steps.ci_pacer_test.outcome == 'skipped'", run: dockerTest },
   ];
 }
 
 // Insert after the original "- ". Keep even the original step's quotes,
-// comments and name intact. The last command always remains mandatory.
+// comments and name intact. Fall back only if the test action never ran.
 export function dockerSnippet({ width, number, digest }) {
   check(
     Number.isSafeInteger(width) &&
@@ -139,8 +151,10 @@ export function dockerSnippet({ width, number, digest }) {
       number < 200,
     "Unknown Buildx hook",
   );
-  const [builder, warm, { env }] = dockerSteps(digest);
-  const steps = stringify([builder, warm, { env }], { lineWidth: 0 }).trimEnd().slice(2);
+  const [builder, warm, test, fallback] = dockerSteps(digest);
+  const steps = stringify([builder, warm, test, { if: fallback.if }], { lineWidth: 0 })
+    .trimEnd()
+    .slice(2);
   const indent = " ".repeat(width - 2);
   const content = `# ci-pacer: buildx-v1 ${number}\n${indent}  ${steps.replaceAll("\n", `\n${indent}`)}\n${indent}  `;
   return ["", content];
@@ -152,7 +166,7 @@ export function dockerEdits(source, doc, data, digest, keepOriginal) {
     typeof digest !== "string" ||
     data.env ||
     data.defaults ||
-    /\b(?:self-hosted|pull_request_target|workflow_run|secrets|write|id-token|deploy|publish|production|release|ci_pacer_buildx|ci_pacer_deps|BUILDX_BUILDER)\b/i.test(
+    /\b(?:self-hosted|pull_request_target|workflow_run|secrets|write|id-token|deploy|publish|production|release|ci_pacer_buildx|ci_pacer_deps|ci_pacer_test|BUILDX_BUILDER)\b/i.test(
       source,
     )
   )
@@ -190,9 +204,9 @@ export function dockerEdits(source, doc, data, digest, keepOriginal) {
     // short baseline leaves too little scope to recover that overhead.
     if (keepOriginal?.(job.name ?? id, dockerTest, step.name, 30000)) continue;
     const spec = { type: "buildx-v1", width: prefix.length, number: edits.length, digest };
-    const [builder, warm, { env }] = dockerSteps(digest);
-    step.env = env;
-    steps.splice(1, 0, builder, warm);
+    const [builder, warm, test, fallback] = dockerSteps(digest);
+    step.if = fallback.if;
+    steps.splice(1, 0, builder, warm, test);
     edits.push({ index, spec, content: dockerSnippet(spec)[1] });
   }
   return edits;

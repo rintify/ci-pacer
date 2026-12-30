@@ -105,10 +105,24 @@ try {
   writeFileSync(tampered, readFileSync(entry, "utf8").replace(expected, "0".repeat(64)));
   call(tampered, [], /Bundle integrity check failed/);
   const pinned = process.argv.includes("--provision");
+  let initial = entry;
   if (pinned) {
+    env.PACER_TEST_RETRY = join(work, "network-fault.txt");
     if (win) {
       for (const key of Object.keys(env)) if (key.toUpperCase() === "PATH") delete env[key];
       env.Path = `${env.SystemRoot}\\System32;${env.SystemRoot}`;
+      initial = join(work, "retry.ps1");
+      writeFileSync(
+        initial,
+        readFileSync(entry, "utf8").replace(
+          "Invoke-WebRequest -Uri",
+          `if ($attempt -eq 1) {
+                          [IO.File]::WriteAllText($env:PACER_TEST_RETRY,'injected')
+                          throw [Net.WebException]::new('test lookup',[Net.WebExceptionStatus]::NameResolutionFailure)
+                        }
+                        Invoke-WebRequest -Uri`,
+        ),
+      );
     } else {
       const bin = join(work, "minimal");
       mkdirSync(bin);
@@ -118,6 +132,7 @@ try {
         "shasum",
         "base64",
         "curl",
+        "sleep",
         "gzip",
         "tar",
         "uname",
@@ -128,7 +143,15 @@ try {
         "mkdir",
       ]) {
         const ref = spawnSync("/bin/sh", ["-c", `command -v ${cmd}`], { encoding: "utf8" });
-        if (ref.status === 0) symlinkSync(ref.stdout.trim(), join(bin, cmd));
+        if (cmd === "curl") {
+          assert.equal(ref.status, 0);
+          env.PACER_TEST_CURL = ref.stdout.trim();
+          writeFileSync(
+            join(bin, cmd),
+            '#!/bin/sh\nif [ ! -e "$PACER_TEST_RETRY" ]; then printf injected > "$PACER_TEST_RETRY"; exit 6; fi\nexec "$PACER_TEST_CURL" "$@"\n',
+            { mode: 0o755 },
+          );
+        } else if (ref.status === 0) symlinkSync(ref.stdout.trim(), join(bin, cmd));
       }
       env.PATH = bin;
     }
@@ -140,7 +163,8 @@ try {
     "test:\n  script:\n    - python -m pip install -r requirements.txt\n    - python -m pytest -q\n";
   writeFileSync(file, flow);
   writeFileSync(join(cwd, "requirements.txt"), "pytest==9.0.2\n");
-  const first = JSON.parse(call(entry, pinned ? ["--pinned"] : [], null, !win));
+  const first = JSON.parse(call(initial, pinned ? ["--pinned"] : [], null, !win));
+  if (pinned) assert.equal(readFileSync(env.PACER_TEST_RETRY, "utf8"), "injected");
   assert.equal(first.version, pkg.version);
   assert.match(readFileSync(file, "utf8"), /PIP_CACHE_DIR/);
   if (pinned) assert(first.engines.every((e) => e.state === "installed"));

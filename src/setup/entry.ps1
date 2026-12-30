@@ -63,7 +63,19 @@ __PACER_ARCHIVE__
             } else {
                 if ($env:CI_PACER_OFFLINE -eq '1') { throw 'Node.js archive is unavailable offline.' }
                 $ProgressPreference = 'SilentlyContinue'
-                Invoke-WebRequest -Uri "https://nodejs.org/dist/$version/$name" -OutFile $zip -UseBasicParsing -TimeoutSec 150
+                for ($attempt = 1; $attempt -le 3; $attempt++) {
+                    try {
+                        Invoke-WebRequest -Uri "https://nodejs.org/dist/$version/$name" -OutFile $zip -UseBasicParsing -TimeoutSec 150
+                        break
+                    } catch {
+                        $failure = $_.Exception
+                        $transient = $failure.Status -in @('NameResolutionFailure', 'ProxyNameResolutionFailure', 'ConnectFailure', 'ConnectionClosed', 'ReceiveFailure') -or
+                            $failure.HttpRequestError -in @('NameResolutionError', 'ConnectionError') -or
+                            $failure.InnerException -is [Net.Sockets.SocketException]
+                        if (!$transient -or $attempt -ge 3) { throw }
+                        Start-Sleep -Seconds (2 * $attempt)
+                    }
+                }
             }
             if ((Get-CIPacerDigest $zip) -ne $sha) {
                 throw 'Node.js archive integrity check failed.'

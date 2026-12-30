@@ -219,7 +219,7 @@ test("History respects origin HEAD, keeps named short Docker tests unchanged, an
   assert.equal(readFileSync(join(dir, existing), "utf8"), before);
   assert.deepEqual(run("upgrade").changes, []);
   const slow = new Map([[list[0][0], { count: 3, medianMs: 45000 }]]);
-  assert.equal(run("upgrade", slow).actions.length, 2);
+  assert.equal(run("upgrade", slow).actions.length, 3);
   assert.match(readFileSync(join(dir, existing), "utf8"), /setup-buildx-action/);
   assert.deepEqual(
     run("upgrade", short).changes,
