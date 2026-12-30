@@ -158,5 +158,45 @@
     "url": "https://files.pythonhosted.org/packages/43/09/2aea36ff60d16dd8879bdb2f5b3ee0ba8d08cbbdcdfe870e695ce3784385/execnet-2.1.1-py3-none-any.whl",
     "size": 40612,
     "sha256": "26dee51f1b80cebd6d0ca8e74dd8745419761d3bef34163928cbebbdc4749fdc"
+  },
+  "bats": {
+    "version": "1.13.0",
+    "url": "https://registry.npmjs.org/bats/-/bats-1.13.0.tgz",
+    "archive": true,
+    "size": 56710,
+    "sha256": "b7ae290dbc7e44709d5e3430698f3048a978bef871c6063f5fca49a20e5aaf58"
+  },
+  "rush": {
+    "version": "0.11.1",
+    "platforms": {
+      "linux-x64": {
+        "url": "https://github.com/shenwei356/rush/releases/download/v0.11.1/rush_linux_amd64.tar.gz",
+        "size": 4346394,
+        "sha256": "1a08baa9f2751c8581f0655fe1aa40a15595ffe70d5f3377d113060329c58fc4",
+        "path": "rush",
+        "binary": "4ccb9474869034bc5021539a21b88f8700538ed419ae3cd71365bf5403f52d38"
+      },
+      "linux-arm64": {
+        "url": "https://github.com/shenwei356/rush/releases/download/v0.11.1/rush_linux_arm64.tar.gz",
+        "size": 3892959,
+        "sha256": "5008abfafa8c2e7c69c0f8714c06ebd08899b0a082e95db14bae50495f695efc",
+        "path": "rush",
+        "binary": "224977d7956aecc47ec59cd15061a4c52bff31f76b957ae69c72d3f95dc592b9"
+      },
+      "darwin-x64": {
+        "url": "https://github.com/shenwei356/rush/releases/download/v0.11.1/rush_darwin_amd64.tar.gz",
+        "size": 4405872,
+        "sha256": "3e5f6f320fbbdd67a900705ed1486d9aecee6db7bc16d0eaf61b686b91b8f524",
+        "path": "rush",
+        "binary": "777d0d593da087487c1a807c079bb32e63f760d2611956019e99c607f75c1bc9"
+      },
+      "darwin-arm64": {
+        "url": "https://github.com/shenwei356/rush/releases/download/v0.11.1/rush_darwin_arm64.tar.gz",
+        "size": 4036210,
+        "sha256": "bbcbf882da03ab06f17f6c5c8ee29dc50cd9515937dc8373d5b6cc25de19dcd9",
+        "path": "rush",
+        "binary": "078b12a9b68372c67ad3984cc781ea4d4fac7cdc0d37638e0a5b357dc823be00"
+      }
+    }
   }
 }

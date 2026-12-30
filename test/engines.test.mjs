@@ -67,6 +67,13 @@ test("setup adopts newly eligible actions in a managed job without touching loca
   assert.equal(f.read(file), commented + source);
 });
 test("tool pins have verified URLs, platform coverage and immutable hashes", () => {
+  assert.deepEqual(requirements(["bats", "rush"]), ["bats", "rush"]);
+  for (const key of ["linux-x64", "linux-arm64", "darwin-x64", "darwin-arm64"]) {
+    const pin = tools.rush.platforms[key];
+    assert.equal(new URL(pin.url).hostname, "github.com");
+    assert.match(pin.sha256, /^[a-f0-9]{64}$/);
+    assert.match(pin.binary, /^[a-f0-9]{64}$/);
+  }
   assert.equal(Object.keys(tools.moon.platforms).length, 7);
   assert.equal(Object.keys(tools.turbo.platforms).length, 6);
   for (const name of ["moon", "turbo"])
@@ -82,6 +89,79 @@ test("tool pins have verified URLs, platform coverage and immutable hashes", () 
     "execnet",
     "moon",
   ]);
+});
+test("Bats setup provisions Rush without apt, and preserves existing target and runner settings", (t) => {
+  const source = flow("bats tests/");
+  const f = fixture(t, { [file]: source });
+  const installed = f.run();
+  assert.deepEqual(
+    installed.engines.map((e) => e.name),
+    ["bats", "rush"],
+  );
+  assert.equal(installed.accelerated[0].engine, "bats");
+  assert.match(f.read(file), /boost --id/);
+  assert.deepEqual(f.run().changes, []);
+  f.run("uninstall");
+  assert.equal(f.read(file), source);
+  for (const custom of [
+    "bats tests --jobs 3",
+    "bats ./my-tests",
+    "bats tests | tee report",
+    "bats tests --recursive",
+  ]) {
+    const plan = nativePlan(flow(custom), "github", { managed: {} });
+    assert.equal(plan.text, flow(custom));
+  }
+  assert.equal(
+    nativePlan(`${source}\nenv:\n  BATS_PARALLEL_BINARY_NAME: parallel\n`, "github", {
+      managed: {},
+    }).hooks.length,
+    0,
+  );
+});
+test("Bats generation requires one unambiguous, fully tracked directory", (t) => {
+  const f = fixture(t, { "tests/one.bats": "@test one { true; }\n" });
+  const git = (...args) => execFileSync("git", args, { cwd: f.root, stdio: "pipe" });
+  git("init", "-q");
+  git("remote", "add", "origin", "git@github.com:sample/test.git");
+  const preview = () => f.run("init", { "dry-run": true });
+  assert(!preview().githubChecks);
+  git("add", "tests");
+  assert.equal(preview().githubChecks, true);
+  f.write("tests/untracked.bats", "@test two { true; }\n");
+  assert(!preview().githubChecks);
+  git("add", "tests");
+  assert.equal(preview().githubChecks, true);
+  f.write("test/other.bats", "@test three { true; }\n");
+  assert(!preview().githubChecks);
+});
+test("a runtime-free job has a reversible, bounded fallback map and never overwrites a local launcher", (t) => {
+  const gitlab = ".gitlab-ci.yml";
+  const yaml = "test:\n  script:\n    - go vet ./... && go test ./...\n    - bats tests\n";
+  const script = ".cipacer/run.sh";
+  const f = fixture(t, { [gitlab]: yaml });
+  const installed = f.run();
+  assert.equal(installed.accelerated.length, 2);
+  const launcher = f.read(script);
+  assert.match(launcher, /nodejs\.org\/dist/);
+  assert.doesNotMatch(launcher, /__PACER_ARCHIVE__|PACER_END|__PACER_DIGEST__/);
+  assert.match(launcher, /go vet \.\/\.\.\. && go test \.\/\.\.\./);
+  assert.equal((launcher.match(/'boost --id /g) ?? []).length, 2);
+  assert.deepEqual(f.run().changes, []);
+  f.write(script, `${launcher}# keep this\n`);
+  assert.throws(() => f.run("uninstall"), /Managed shell runner edited/);
+  assert.throws(() => f.run(), /Managed shell runner edited/);
+  f.write(script, launcher);
+  f.run("uninstall");
+  assert.equal(f.read(gitlab), yaml);
+  assert(!existsSync(join(f.root, script)));
+  const custom = "# keep my local helper\n";
+  f.write(script, custom);
+  f.run();
+  assert.equal(f.read(script), custom);
+  assert.doesNotMatch(f.read(gitlab), /run\.sh/);
+  f.run("uninstall");
+  assert.equal(f.read(script), custom);
 });
 test("offline, corrupted, truncated and oversized payloads never become executable", async (t) => {
   const root = temp(t),

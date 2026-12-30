@@ -11,6 +11,7 @@ const runImages = process.argv.includes("--docker");
 const validate = process.env.GITLAB_CI_LOCAL ? resolve(process.env.GITLAB_CI_LOCAL) : undefined;
 const cli = fileURLToPath(new URL("../dist/ci-pacer.mjs", import.meta.url));
 const stacks = [
+  "bats",
   "mixed",
   "pip",
   "pnpm",
@@ -105,6 +106,11 @@ for (const id of requested.length ? requested : stacks) {
           .filter((l) => /passed|Verified |BUILD SUCCESS|^ok\s|test result: ok/i.test(l))
           .at(0);
         assert.ok(marker, `No test receipt for ${lane}`);
+        if (id === "bats") {
+          assert.match(logs, /^ok 1 addition$/m);
+          assert.match(logs, /^ok 2 product$/m);
+          assert.match(logs, /"engine": "bats"/);
+        }
         if (id.startsWith("workspace-")) {
           assert.match(logs, /Verified workspace one/);
           assert.match(logs, /Verified workspace two/);

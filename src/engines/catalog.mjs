@@ -2,6 +2,7 @@ import { existsSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { parseDocument } from "yaml";
 import { locate, sum, textFile } from "../setup/files.mjs";
+import { batsDirectory } from "./bats.mjs";
 
 const scripts = [
   "lint",
@@ -33,6 +34,7 @@ export function analyzeLine(command) {
   const nx = nxCmd.exec(command);
   if (nx) return { engine: "nx", commands: [command], targets: nx[1].split(" ") };
   if (py.test(command)) return { engine: "pytest-xdist", commands: [command] };
+  if (/^bats tests?\/?$/.test(command)) return { engine: "bats", commands: [command] };
   if (workspace.test(command)) return { engine: "turbo", workspace: true, commands: [command] };
   const commands = command.split(" && ");
   if (new Set(commands).size !== commands.length || commands.length > 6) return;
@@ -45,7 +47,9 @@ export function analyzeLine(command) {
 }
 export const scriptName = (cmd) => (cmd.split(" ")[1] === "test" ? "test" : cmd.split(" ")[2]);
 export const hookId = (cmd, count) => sum(`${count}\n${cmd}`).slice(0, 24);
-export function wrapper(cmd, count, python = false) {
+export function wrapper(cmd, count, python = false, shell = false) {
+  if (shell)
+    return `if test -f .cipacer/run.sh; then sh .cipacer/run.sh boost --id ${hookId(cmd, count)}; else ${cmd}; fi`;
   const bin = cmd.startsWith("python ") ? "python" : "python3";
   const fallback =
     python && py.test(cmd)
@@ -223,6 +227,13 @@ export function projectInfo(root) {
     has("project.json") ||
     (!has("turbo.json") && !has("turbo.jsonc") && (!!pkg.workspaces || has("pnpm-workspace.yaml")));
   const engines = new Set();
+  if (!checks.length && !nx && !turbo) {
+    const directory = batsDirectory(root);
+    if (directory) {
+      checks.push({ id: "bats", command: `bats ${directory}` });
+      engines.add("bats");
+    }
+  }
   if (nx) engines.add("nx");
   if ((npm && (!!pkg.workspaces || checks.length > 1)) || turbo) engines.add(turboTool);
   if (checks.some((c) => c.id === "pytest")) engines.add("pytest-xdist");

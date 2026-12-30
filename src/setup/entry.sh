@@ -23,12 +23,14 @@ ci_pacer_main() (
       fail 'A SHA-256 utility is required.'
     fi
   }
+  # standalone: bundle
   case "$(uname -s)" in Darwin) flag=-D ;; *) flag=-d ;; esac
   base64 "$flag" >"$tmp/cli.gz" <<'PACER_END'
 __PACER_ARCHIVE__
 PACER_END
   gzip -dc "$tmp/cli.gz" >"$tmp/ci-pacer.mjs"
   [ "$(digest "$tmp/ci-pacer.mjs")" = "__PACER_DIGEST__" ] || fail 'Bundle integrity check failed.'
+  # shared: runtime
   node=$(command -v node 2>/dev/null || :)
   case "$node" in "$root/"*|*'/../'*|*'/./'*) node= ;; /*) ;; *) node= ;; esac
   if [ -n "$node" ]; then
@@ -67,6 +69,7 @@ PACER_END
     export PATH
     node=$bin/node
   fi
+  # standalone: execute
   case "${1:-}" in ""|--dry-run|--pinned|--dir|--observe-only) set -- setup "$@" ;; esac
   "$node" "$tmp/ci-pacer.mjs" "$@"
 )

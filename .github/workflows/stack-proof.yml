@@ -403,6 +403,7 @@ jobs:
       max-parallel: 5
       matrix:
         stack:
+          - bats
           - existing-npm
           - existing-pip
           - existing-cmake
@@ -444,6 +445,19 @@ jobs:
           node pacer/scripts/stack-proof.mjs --prepare
           mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
           test ! -e pacer
+      - if: matrix.stack == 'bats'
+        name: CI Pacer timings
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
+        continue-on-error: true
+        with:
+          path: ${{ runner.temp }}/ci-pacer/tools-v1/speed-*.json
+          key: ci-pacer-times-738d30613fcb45cf1dc4-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ci-pacer-times-738d30613fcb45cf1dc4-${{ runner.os }}-${{ runner.arch }}-
+      - if: matrix.stack == 'bats'
+        name: Run detected checks
+        run: node .cipacer/run.cjs checks
+        env:
+          CI_PACER_ADAPTIVE: "1"
       - if: matrix.stack == 'existing-npm'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9
         continue-on-error: true
@@ -700,6 +714,9 @@ jobs:
       - if: startsWith(matrix.stack, 'workspace-')
         name: Verify both workspace markers
         run: test "$(cat packages/one/ran.txt)" = ok && test "$(cat packages/two/ran.txt)" = ok
+      - if: startsWith(matrix.stack, 'bats')
+        name: Verify both Bats files ran exactly once
+        run: test "$(cat first.txt)" = yes && test "$(cat second.txt)" = yes
       - if: matrix.stack == 'cmake' || matrix.stack == 'existing-cmake'
         name: Exercise warm compiler cache
         env:

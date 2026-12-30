@@ -28,6 +28,7 @@ import { application, detach, integrate } from "./hooks.mjs";
 import { checkMigration, enginePath, migrate } from "./migration.mjs";
 import { nativePlan, workers } from "./native.mjs";
 import { profiles as pinnedProfiles, recipeFiles, stackInfo } from "./presets.mjs";
+import { shellScript } from "./shell.mjs";
 import { speedCache } from "./speed.mjs";
 import { starter } from "./starter.mjs";
 import { subprojects } from "./subprojects.mjs";
@@ -39,13 +40,15 @@ const statePath = ".cipacer/install.lock";
 const settings = ".cipacer/config.json";
 const loader = ".cipacer/run.cjs";
 const pythonRunner = ".cipacer/py-run.py";
+const shellRunner = ".cipacer/run.sh";
 const bundle = ".cipacer/runtime.gz";
 const exceptionFile = ".cipacer/.gitignore";
 const exceptionRules =
   "# Include only CI Pacer's generated files when e.g. *.gz is ignored.\n!.gitignore\n!install.lock\n!run.cjs\n!runtime.gz\n";
 const pythonRules = `${exceptionRules}!py-run.py\n`;
-const recognizedIgnore = (hash) => [sum(exceptionRules), sum(pythonRules)].includes(hash);
-const generated = [loader, bundle, statePath, pythonRunner];
+const recognizedIgnore = (hash) =>
+  [exceptionRules, pythonRules].some((s) => sum(s) === hash || sum(`${s}!run.sh\n`) === hash);
+const generated = [loader, bundle, statePath, pythonRunner, shellRunner];
 const pr = ".github/workflows/pr.yml",
   tools = "tools/ci.ts";
 const version = pkg.version;
@@ -163,6 +166,13 @@ function load(root, files) {
     check(
       bytes && textHash(bytes) === data.gitlab.digest,
       "Generated GitLab workflow edited or missing. Preserving local changes.",
+    );
+  }
+  if (data.shellRunner) {
+    const bytes = read(root, shellRunner);
+    check(
+      bytes && textHash(bytes) === data.shellRunner,
+      "Managed shell runner edited or missing. Preserving local changes.",
     );
   }
   if (data.pythonRunner) {
@@ -301,6 +311,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     if (state.companion) pending.push(edit(companionPath, read(root, companionPath), null));
     if (state.gitlab) pending.push(edit(gitlabPath, read(root, gitlabPath), null));
     if (state.pythonRunner) pending.push(edit(pythonRunner, read(root, pythonRunner), null));
+    if (state.shellRunner) pending.push(edit(shellRunner, read(root, shellRunner), null));
     const config = read(root, settings);
     if (config && textHash(config) === state.config) pending.push(edit(settings, config, null));
     else if (config) warnings.push("Kept user settings in .cipacer/config.json");
@@ -336,6 +347,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
   if (managed) {
     context.managed = project;
     context.python = !!state?.pythonRunner || !existsSync(join(root, pythonRunner));
+    context.shell = !!state?.shellRunner || !existsSync(join(root, shellRunner));
     context.onlyManaged = !parallel;
     if (!parallel && Array.isArray(state?.declined)) context.declined = new Set(state.declined);
   }
@@ -528,6 +540,10 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     const refresh =
       prior &&
       (["github", "gitlab"].includes(item.provider) ||
+        (context.shell &&
+          prior.hooks.some(
+            (h) => h.type === "engine" && !h.shell && analyzeLine(h.cmd)?.engine !== "pytest-xdist",
+          )) ||
         (context.python &&
           prior.hooks.some(
             (h) =>
@@ -659,6 +675,16 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     check(!before || state?.pythonRunner, "Existing Python runner is not managed");
     if (next.pythonRunner !== state?.pythonRunner) pending.push(edit(pythonRunner, before, text));
   } else if (state?.pythonRunner) pending.push(edit(pythonRunner, read(root, pythonRunner), null));
+  const shHooks = next.targets.flatMap((t) =>
+    t.hooks.filter((h) => h.type === "engine" && h.shell),
+  );
+  if (shHooks.length) {
+    const text = shellScript(shHooks);
+    next.shellRunner = sum(text);
+    const before = read(root, shellRunner);
+    check(!before || state?.shellRunner, "Existing shell runner is not managed");
+    if (next.shellRunner !== state?.shellRunner) pending.push(edit(shellRunner, before, text));
+  } else if (state?.shellRunner) pending.push(edit(shellRunner, read(root, shellRunner), null));
   const accelerated = next.targets.flatMap(({ file, hooks }) =>
     hooks.filter(managedHook).map(({ type, cmd, count }) => ({
       file,
@@ -731,11 +757,13 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     settings,
     statePath,
     ...(next.pythonRunner ? [pythonRunner] : []),
+    ...(next.shellRunner ? [shellRunner] : []),
     ...(next.companion ? [companionPath] : []),
     ...(next.gitlab ? [gitlabPath] : []),
   ];
   let ignoredFiles = ignored(root, checkPaths);
-  const managedRules = next.pythonRunner ? pythonRules : exceptionRules;
+  const managedRules =
+    (next.pythonRunner ? pythonRules : exceptionRules) + (next.shellRunner ? "!run.sh\n" : "");
   if (recognizedIgnore(state?.ignore)) {
     next.ignore = state.ignore;
     const before = read(root, exceptionFile);

@@ -67,7 +67,20 @@ export function valid(path, expected) {
   return hash.digest("hex") === expected;
 }
 async function download(pin, transport) {
-  const res = await transport(pin.url, { redirect: "error", signal: AbortSignal.timeout(45000) });
+  const signal = AbortSignal.timeout(45000);
+  const github = pin.url.startsWith("https://github.com/shenwei356/rush/releases/download/");
+  let res = await transport(pin.url, { redirect: github ? "manual" : "error", signal });
+  if (github && res.status === 302) {
+    const url = new URL(res.headers.get("location"));
+    check(
+      url.origin === "https://release-assets.githubusercontent.com" &&
+        !url.username &&
+        !url.password,
+      "Unexpected engine mirror",
+    );
+    await res.body?.cancel();
+    res = await transport(url.href, { redirect: "error", signal });
+  }
   check(res.ok && res.body, "Engine download failed");
   const content = Buffer.allocUnsafe(pin.size);
   let offset = 0;
@@ -89,7 +102,13 @@ export async function provision(root, name, { env = process.env, transport = fet
   const pin = tool.platforms ? tool.platforms[platformKey(name)] : tool;
   check(pin, `Unsupported ${name} platform`);
   const id = pin.binary ?? pin.sha256;
-  const suffix = pin.binary ? (process.platform === "win32" ? ".exe" : "") : ".whl";
+  const suffix = pin.binary
+    ? process.platform === "win32"
+      ? ".exe"
+      : ""
+    : pin.archive
+      ? ".tgz"
+      : ".whl";
   const path = join(privateDir(root, env), `${name}-${tool.version}-${id}${suffix}`);
   const result = { name, version: tool.version, path };
   if (valid(path, id)) return { ...result, state: "cached" };
@@ -114,7 +133,11 @@ export async function provision(root, name, { env = process.env, transport = fet
   return { ...result, state: "installed" };
 }
 export const requirements = (names) => [
-  ...new Set(names.flatMap((name) => (name === "pytest-xdist" ? [name, "execnet"] : [name]))),
+  ...new Set(
+    names.flatMap((name) =>
+      name === "pytest-xdist" ? [name, "execnet"] : name === "bats" ? [name, "rush"] : [name],
+    ),
+  ),
 ];
 export async function prepare(root, names, options = {}) {
   return Promise.all(

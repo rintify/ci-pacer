@@ -179,6 +179,13 @@ export function nativePlan(source, provider, context = {}, count = 2) {
       const quote = raw === cmd ? "" : raw[0];
       if (!["", '"', "'"].includes(quote) || raw !== quote + cmd + quote) continue;
       const [framework, , flags] = rule || [line.engine];
+      if (
+        framework === "bats" &&
+        /\bBATS_(?:NUMBER_OF_PARALLEL_JOBS|PARALLEL_BINARY_NAME|NO_PARALLELIZE_[A-Z_]+|ROOT|LIBDIR)\b/.test(
+          source,
+        )
+      )
+        continue;
       const step = path.indexOf("steps");
       const before =
         step >= 0 && ["github", "gitea", "forgejo", "circleci", "azure"].includes(provider)
@@ -213,10 +220,13 @@ export function nativePlan(source, provider, context = {}, count = 2) {
       }
       if (managed && /\b(?:cmd|shell: +(?:sh -|python|node|cmd))\b/i.test(source)) continue;
       const python = managed && framework === "pytest" && context.python;
-      const after = managed ? wrapper(cmd, workers(count), python) : cmd + flags(workers(count));
+      const shell = managed && framework !== "pytest" && context.shell;
+      const after = managed
+        ? wrapper(cmd, workers(count), python, shell)
+        : cmd + flags(workers(count));
       if (context.allow && !context.allow(cmd, cmd + flags(workers(count)), framework)) continue;
       at(data, path.slice(0, -1))[path.at(-1)] = after;
-      edits.push({ i: i + quote.length, cmd, after, path, managed, python });
+      edits.push({ i: i + quote.length, cmd, after, path, managed, python, shell });
     }
   }
   if (edits.length > 250) return empty;
@@ -227,9 +237,10 @@ export function nativePlan(source, provider, context = {}, count = 2) {
   return {
     text,
     candidates,
-    hooks: edits.map(({ cmd, path, managed, python }) => ({
+    hooks: edits.map(({ cmd, path, managed, python, shell }) => ({
       type: managed ? "engine" : "native",
       ...(python ? { python: true } : {}),
+      ...(shell ? { shell: true } : {}),
       ...(managed &&
       context.onlyManaged &&
       !analyzeLine(cmd).native &&
@@ -246,7 +257,7 @@ export function nativePlan(source, provider, context = {}, count = 2) {
 export function removeNative(source, hooks) {
   const { doc, data } = parseCI(source);
   const edits = [];
-  for (const { type, path, cmd, count, python } of hooks) {
+  for (const { type, path, cmd, count, python, shell } of hooks) {
     const rule = match(cmd);
     check(
       (type === "engine" ? analyzeLine(cmd) : rule) &&
@@ -262,7 +273,7 @@ export function removeNative(source, hooks) {
     );
     const expected =
       type === "engine"
-        ? wrapper(cmd, workers(count), python === true)
+        ? wrapper(cmd, workers(count), python === true, shell === true)
         : cmd + rule[2](workers(count));
     const node = doc.getIn(path, true);
     check(

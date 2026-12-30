@@ -17,6 +17,10 @@ const js = (manager) =>
   });
 const jsTest = 'require("node:assert/strict").equal(2+2,4);console.log("Verified JS check");\n';
 export const samples = {
+  bats: {
+    "tests/first.bats": '@test "addition" { [ "$((17+25))" -eq 42 ]; echo yes >> first.txt; }\n',
+    "tests/second.bats": '@test "product" { [ "$((6*7))" -eq 42 ]; echo yes >> second.txt; }\n',
+  },
   uv: {
     "pyproject.toml": read("python/pyproject.toml"),
     "uv.lock": read("python/uv.lock"),

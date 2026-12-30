@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { writeFileSync } from "node:fs";
 import { gunzipSync } from "node:zlib";
 import { unpackTar } from "modern-tar";
+import { pinBats } from "./pin-bats.mjs";
 
 // Maintainer command only. Review the lock diff before publishing a release.
 // Clients never retrieve metadata to decide which binaries to trust.
@@ -64,6 +65,7 @@ for (const [name, version] of [
   tools[name] = { version, url, size, sha256 };
   console.log(name, version);
 }
+Object.assign(tools, await pinBats());
 writeFileSync(
   new URL("../src/engines/tools.json", import.meta.url),
   `${JSON.stringify(tools, null, 2)}\n`,

@@ -6,6 +6,7 @@ import { withProcesses } from "../execute.mjs";
 import { pipeline } from "../pipeline.mjs";
 import { rootDir, sum, textFile } from "../setup/files.mjs";
 import { workers } from "../setup/native.mjs";
+import { batsPlan } from "./bats.mjs";
 import { analyzeLine, hookId, projectInfo } from "./catalog.mjs";
 import { feedback } from "./feedback.mjs";
 import { moonPlan } from "./moon.mjs";
@@ -43,8 +44,8 @@ async function batch(
       ? "nx"
       : lines.every((l) => l.engine === "turbo") && (lines[0].native || projectInfo(root).npm)
         ? "turbo"
-        : lines.length === 1 && lines[0].engine === "pytest-xdist"
-          ? "pytest-xdist"
+        : lines.length === 1 && ["bats", "pytest-xdist"].includes(lines[0].engine)
+          ? lines[0].engine
           : "moon";
   const tasks = commands.map((cmd, i) => ({ id: String(i), command: original(cmd) }));
   check(!reuse || (selected === "turbo" && !hook), "Only explicit npm checks support --reuse");
@@ -53,7 +54,14 @@ async function batch(
     // The fallback boundary ends BEFORE the first actual test or build starts.
     const single =
       !hook && !reuse && tasks.length === 1 && (selected === "moon" || selected === "turbo");
-    if (!disabled && !single && !(selected === "pytest-xdist" && jobs === 1)) {
+    if (selected === "bats") {
+      plan = await batsPlan(root, tasks[0].command, disabled ? 1 : jobs, hook);
+      if (plan) {
+        console.error(`CI Pacer: Bats, ${plan.jobs} worker(s)${plan.jobs > 1 ? " via Rush" : ""}.`);
+        await execute(plan, launch);
+        return { engine: plan.jobs > 1 ? "bats" : "original", tasks: 1, jobs: plan.jobs };
+      }
+    } else if (!disabled && !single && !(selected === "pytest-xdist" && jobs === 1)) {
       try {
         if (selected === "pytest-xdist") {
           const env = await pythonEnv(root, commands[0]);
@@ -232,18 +240,21 @@ export async function checks(options) {
   if (options.only) check(selected.length === options.only.length, "Unknown or repeated check ID");
   const adaptive = process.env.CI_PACER_ADAPTIVE === "1" && !options.reuse && !options.jobs;
   const python = selected.length === 1 && selected[0].id === "pytest";
+  const bats = selected.length === 1 && selected[0].id === "bats";
   const count = adaptive && python ? pytestWorkers(root, jobs) : jobs;
   if (options["dry-run"]) return { checks: selected, jobs: count, engines: project.engines };
   check(selected.length, "No recognized checks. Supply a pipeline with --config.");
   const off = disabled(root, false) || (!!options.dir && disabled(process.cwd(), false));
   const commands = selected.map((c) => c.command);
-  const engine = python
-    ? "pytest-xdist"
-    : project.npm && selected.every((c) => c.id.startsWith("npm-"))
-      ? project.turboTool
-      : "moon";
+  const engine = bats
+    ? "bats"
+    : python
+      ? "pytest-xdist"
+      : project.npm && selected.every((c) => c.id.startsWith("npm-"))
+        ? project.turboTool
+        : "moon";
   const choice =
-    adaptive && !off && count > 1 && (python || commands.length > 1)
+    adaptive && !off && count > 1 && (python || bats || commands.length > 1)
       ? feedback(root, sum(JSON.stringify(["checks", options.dir, commands, count])), engine)
       : null;
   return measured(root, commands, count, { reuse: !!options.reuse, disabled: off }, choice);

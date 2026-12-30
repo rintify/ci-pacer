@@ -74,6 +74,8 @@ function select(root, group, project, locks, context) {
     };
   }
   if (!options) return;
+  if (stack === "bats")
+    return { spec: job("node", ["node .cipacer/run.cjs checks --only bats"]), engine: "bats" };
   if (stack === "pytest") {
     const uv = options.steps.some((s) => s.uses?.startsWith("astral-sh/setup-uv@"));
     const v = version(".python-version");

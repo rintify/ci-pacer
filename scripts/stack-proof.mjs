@@ -9,6 +9,7 @@ import { installProject } from "../src/setup/install.mjs";
 import { createSample, existing, samples } from "./stack-fixtures.mjs";
 
 const runCases = [
+  "bats",
   "existing-npm",
   "existing-pip",
   "existing-cmake",
@@ -48,6 +49,13 @@ const planned = (dir, id) => {
 const skip = (steps) =>
   steps[1]?.uses?.startsWith("actions/setup-node@") && !steps[1].with?.cache ? 2 : 1;
 function verify(report, id) {
+  if (id === "bats") {
+    assert.deepEqual(
+      report.engines.map((e) => e.name),
+      ["bats", "rush"],
+    );
+    assert.deepEqual(report.lanes, ["bats"]);
+  }
   if (id.startsWith("workspace-")) {
     assert.deepEqual(
       report.engines.map((e) => e.name),
@@ -128,6 +136,11 @@ function generate() {
     if: "startsWith(matrix.stack, 'workspace-')",
     name: "Verify both workspace markers",
     run: 'test "$(cat packages/one/ran.txt)" = ok && test "$(cat packages/two/ran.txt)" = ok',
+  });
+  steps.push({
+    if: "startsWith(matrix.stack, 'bats')",
+    name: "Verify both Bats files ran exactly once",
+    run: 'test "$(cat first.txt)" = yes && test "$(cat second.txt)" = yes',
   });
   steps.push({
     if: "matrix.stack == 'cmake' || matrix.stack == 'existing-cmake'",

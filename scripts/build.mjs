@@ -32,6 +32,9 @@ await build({
   legalComments: "inline",
   charset: "utf8",
   define: {
+    __CI_PACER_SHELL__: JSON.stringify(
+      readFileSync("src/setup/entry.sh", "utf8").replaceAll("\r\n", "\n"),
+    ),
     __CI_PACER_PYTHON__: JSON.stringify(
       readFileSync("src/setup/py-run.py", "utf8").replaceAll("\r\n", "\n"),
     ),

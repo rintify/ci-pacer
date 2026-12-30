@@ -1,5 +1,6 @@
 import { readdirSync } from "node:fs";
 import { check } from "../balance.mjs";
+import { batsDirectory } from "../engines/bats.mjs";
 import { manifest } from "../engines/catalog.mjs";
 import pins from "./actions-v1.json" with { type: "json" };
 import { textFile } from "./files.mjs";
@@ -235,6 +236,7 @@ export function starterCommands(root, locks, stack) {
   const yes = stackInfo(root, locks);
   const has = (file) => locks.includes(file);
   const read = (file) => textFile(root, file) ?? "";
+  if (stack === "bats" && batsDirectory(root, true)) return { steps: [] };
   if (stack === "rust" && has("Cargo.toml")) return { steps: yes.rust ? [profiles.rust] : [] };
   if (stack === "go" && has("go.mod"))
     return {

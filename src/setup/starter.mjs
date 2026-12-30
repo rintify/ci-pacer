@@ -83,7 +83,9 @@ function lane({ stack, checks, options }, project, locks, mixed) {
         ? project.turboTool
         : stack === "pytest"
           ? "pytest-xdist"
-          : "moon";
+          : stack === "bats"
+            ? "bats"
+            : "moon";
   return {
     job: { "runs-on": options?.runner ?? "ubuntu-latest", "timeout-minutes": 30, steps },
     engine,

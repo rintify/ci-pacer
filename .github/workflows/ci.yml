@@ -56,6 +56,7 @@ jobs:
           source "$RUNNER_TEMP/pytest-only/bin/activate"
           python -m pip install --disable-pip-version-check pytest==9.0.2
           node scripts/engine-check.mjs
+          node scripts/bats-check.mjs
           node scripts/timing-check.mjs
           node scripts/learning-check.mjs
           node scripts/python-check.mjs
