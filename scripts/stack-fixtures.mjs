@@ -161,6 +161,15 @@ samples["existing-cmake"] = {
   ]),
 };
 
+samples.mixed = {
+  ...samples.uv,
+  ...samples.go,
+  ...samples.rust,
+  ...Object.fromEntries(
+    Object.entries(samples["existing-npm"]).filter(([path]) => path !== existing),
+  ),
+};
+
 export function createSample(root, id) {
   check(Object.hasOwn(samples, id), "Unknown language sample");
   check(!existsSync(join(root, ".git")), "Language samples require an isolated directory");

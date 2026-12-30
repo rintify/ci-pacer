@@ -40,7 +40,7 @@ test("setup actions are pinned to reviewed commits", () => {
     assert.match(revision, /^[a-f0-9]{40}$/);
     assert.match(release, /^v?\d+\.\d+\.\d+$/);
   }
-  assert.equal(Object.keys(samples).length, 19);
+  assert.equal(Object.keys(samples).length, 20);
 });
 test("CMake uses sccache only for the matching configure and build steps", () => {
   const source = `${flow("cmake -S . -B build")}      - run: cmake --build build\n      - run: ctest --test-dir build\n`;

@@ -4,7 +4,18 @@ on:
     inputs:
       mode:
         type: choice
-        options: [balanced, baseline, list, changed-ui, search-volume, calibrated, workers, current-control, current-pacer]
+        options:
+          [
+            balanced,
+            baseline,
+            list,
+            changed-ui,
+            search-volume,
+            calibrated,
+            workers,
+            current-control,
+            current-pacer,
+          ]
         default: list
         required: true
 permissions:

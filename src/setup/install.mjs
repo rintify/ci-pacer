@@ -390,7 +390,8 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     ]),
   ]);
   const profiles = managed ? stackInfo(root, locks) : null;
-  const bootstrap = managed && !found.ci.length ? starter(root, project, locks) : null;
+  const recipe = managed && !found.ci.length ? starter(root, project, locks) : null;
+  const bootstrap = recipe?.yaml;
   const github = bootstrap ?? companion(found.ci);
   if (github) {
     const current = textFile(root, companionPath);
@@ -600,7 +601,10 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       : state?.declined;
     if (declined?.length) next.declined = declined;
     if (fast.size) next.fast = [...fast.values()];
-    const generated = next.starter && bootstrap ? parseCI(bootstrap).data.jobs.checks.steps : [];
+    const generated =
+      next.starter && bootstrap
+        ? Object.values(parseCI(bootstrap).data.jobs).flatMap((job) => job.steps)
+        : [];
     const setup = next.targets.flatMap((t) =>
       t.hooks.flatMap((h) => {
         const key = /^setup-([a-z]+)-v1$/.exec(h.type)?.[1];
@@ -614,12 +618,9 @@ export function installProject(command, options = {}, getRuntime = runtime) {
       ...generated.flatMap((s) => (s.uses ? [{ file: companionPath, uses: s.uses }] : [])),
     ];
     if (actions.length) next.actions = actions;
-    const direct =
-      generated.length && !generated.at(-1).run.startsWith("node .cipacer/run.cjs checks");
     const need =
-      direct || (setup.length && !project.checks.length && !accelerated.length)
-        ? []
-        : project.engines;
+      recipe?.engines ??
+      (setup.length && !project.checks.length && !accelerated.length ? [] : project.engines);
     next.engines = requirements([
       ...need,
       ...accelerated
@@ -693,7 +694,7 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     dryRun,
     changes,
     githubInsights: !!next.companion && !next.starter,
-    ...(next.starter ? { githubChecks: true } : {}),
+    ...(next.starter ? { githubChecks: true, lanes: recipe?.lanes } : {}),
     policy: !!next.policy,
     accelerated,
     ...(next.fast

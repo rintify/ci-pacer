@@ -142,7 +142,7 @@ export function stackInfo(root, tracked) {
   };
 }
 const step = (run) => ({ run });
-export function starterCommands(root, project, locks, stack) {
+export function directCommands(root, project, locks) {
   const yes = stackInfo(root, locks);
   const has = (file) => locks.includes(file);
   const read = (path) => {
@@ -160,6 +160,7 @@ export function starterCommands(root, project, locks, stack) {
     );
     if (scripts.length)
       children.push({
+        stack: name,
         steps:
           name === "yarn"
             ? [
@@ -176,23 +177,29 @@ export function starterCommands(root, project, locks, stack) {
   }
   if (yes.ruby) {
     if (/^\s{4}rspec(?:-core)? \(/m.test(read("Gemfile.lock")))
-      children.push({ steps: [profiles.ruby], run: "bundle exec rspec" });
+      children.push({ stack: "ruby", steps: [profiles.ruby], run: "bundle exec rspec" });
     else if (has("Rakefile") && /\btest\b/.test(read("Rakefile")))
-      children.push({ steps: [profiles.ruby], run: "bundle exec rake test" });
+      children.push({ stack: "ruby", steps: [profiles.ruby], run: "bundle exec rake test" });
   }
   if (yes.dotnet)
     children.push({
+      stack: "dotnet",
       steps: [profiles.dotnet, step("dotnet restore --locked-mode")],
       run: "dotnet test --no-restore",
     });
-  if (yes.deno) children.push({ steps: [profiles.deno], run: "deno test --frozen" });
+  if (yes.deno) children.push({ stack: "deno", steps: [profiles.deno], run: "deno test --frozen" });
   if (yes.dart && /^\s+test:/m.test(read("pubspec.yaml")))
     children.push({
+      stack: "dart",
       steps: [profiles.dart, step("dart pub get --enforce-lockfile")],
       run: "dart test",
     });
   if (yes.beam)
-    children.push({ steps: [profiles.beam, step("MIX_ENV=test mix deps.get")], run: "mix test" });
+    children.push({
+      stack: "beam",
+      steps: [profiles.beam, step("MIX_ENV=test mix deps.get")],
+      run: "mix test",
+    });
   if (yes.php) {
     let php;
     try {
@@ -200,6 +207,7 @@ export function starterCommands(root, project, locks, stack) {
     } catch {}
     if (php?.scripts?.test || php?.["require-dev"]?.["phpunit/phpunit"])
       children.push({
+        stack: "php",
         steps: [
           profiles.php,
           step("composer install --no-progress --no-interaction --prefer-dist"),
@@ -209,6 +217,7 @@ export function starterCommands(root, project, locks, stack) {
   }
   if (yes.sccache)
     children.push({
+      stack: "cmake",
       steps: [
         profiles.sccache,
         {
@@ -218,9 +227,13 @@ export function starterCommands(root, project, locks, stack) {
       ],
       run: "ctest --test-dir build --output-on-failure --no-tests=error --parallel 2",
     });
-  if (children.length && stack) return null;
-  if (children.length === 1) return children[0];
-  if (children.length > 1) return null;
+  return children;
+}
+
+export function starterCommands(root, locks, stack) {
+  const yes = stackInfo(root, locks);
+  const has = (file) => locks.includes(file);
+  const read = (file) => textFile(root, file) ?? "";
   if (stack === "rust" && has("Cargo.toml")) return { steps: yes.rust ? [profiles.rust] : [] };
   if (stack === "go" && has("go.mod"))
     return {

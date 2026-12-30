@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
-import { starterCommands } from "./presets.mjs";
+import { directCommands, starterCommands } from "./presets.mjs";
 
 export function githubOrigin(root) {
   if (!existsSync(join(root, ".git"))) return false;
@@ -23,18 +23,10 @@ export function githubOrigin(root) {
   }
 }
 
-// Create a workflow only for an identified GitHub origin with no other known
-// CI. No project command is run during setup. Mixed stacks need a declared
-// environment and are left to the portable runner.
-export function starter(root, project, locks) {
-  const workspace =
-    project.npm && project.workspace && project.workspaceTargets?.length && !project.checks.length;
-  if (!githubOrigin(root)) return null;
-  const stacks = new Set(project.checks.map((c) => c.id.split("-")[0]));
-  if (workspace) stacks.add("npm");
-  if (stacks.size > 1) return null;
-  const [stack] = stacks;
-  let custom;
+// Each lane restores its own dependencies on a fresh runner. Only internally
+// defined check IDs and commands are emitted into GitHub Actions.
+function lane({ stack, checks, options }, project, locks, mixed) {
+  const workspace = stack === "npm" && project.workspace && !checks.length;
   const steps = [
     {
       uses: "actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803",
@@ -55,25 +47,92 @@ export function starter(root, project, locks) {
     steps[1].with.cache = "npm";
     steps.push({ run: "npm ci" });
   } else {
-    custom = starterCommands(root, project, locks, stack);
-    if (!custom) return null;
-    steps.push(...custom.steps);
+    if (!options) return null;
+    steps.push(...options.steps);
   }
-  // One native task cannot gain any parallelism from a second scheduler.
-  // npm workspaces and pytest still benefit from splitting a single command.
   const single =
-    project.checks.length === 1 &&
+    checks.length === 1 &&
     !workspace &&
     ["npm", "rust", "maven", "gradle", "swift"].includes(stack);
-  const direct = custom?.run ?? (single ? project.checks[0].command : undefined);
+  const direct = options?.run ?? (single ? checks[0].command : undefined);
   if (direct && !/^(?:npm |pnpm |yarn |bun |mise )/.test(direct)) steps.splice(1, 1);
+  const argumentsForChecks = workspace
+    ? project.workspaceTargets.map((t) => ` --target ${t}`).join("")
+    : mixed
+      ? checks.map((c) => ` --only ${c.id}`).join("")
+      : "";
   steps.push({
     name: "Run detected checks",
-    run:
-      direct ??
-      `node .cipacer/run.cjs checks${workspace ? project.workspaceTargets.map((t) => ` --target ${t}`).join("") : ""}`,
+    run: direct ?? `node .cipacer/run.cjs checks${argumentsForChecks}`,
   });
-  return stringify(
+  const engine = direct
+    ? undefined
+    : workspace
+      ? "nx"
+      : stack === "npm"
+        ? project.turboTool
+        : stack === "pytest"
+          ? "pytest-xdist"
+          : "moon";
+  return {
+    job: { "runs-on": options?.runner ?? "ubuntu-latest", "timeout-minutes": 30, steps },
+    engine,
+  };
+}
+
+// Retain the original "checks" name. An unsuccessful or skipped lane must
+// never silently turn into a successful aggregate.
+function gate(needs) {
+  const condition = needs.map((id) => `needs.${id}.result == 'success'`).join(" && ");
+  return {
+    needs,
+    if: "always()",
+    "runs-on": "ubuntu-latest",
+    "timeout-minutes": 2,
+    steps: [
+      {
+        name: "Require every detected check",
+        env: { PASSED: `\${{ ${condition} }}` },
+        run: 'test "$PASSED" = true',
+      },
+    ],
+  };
+}
+
+export function starter(root, project, locks) {
+  if (!githubOrigin(root)) return null;
+  const indexed = new Map();
+  for (const check of project.checks) {
+    const stack = check.id.split("-")[0];
+    if (!indexed.has(stack)) indexed.set(stack, []);
+    indexed.get(stack).push(check);
+  }
+  if (project.npm && project.workspace && project.workspaceTargets?.length && !indexed.has("npm"))
+    indexed.set("npm", []);
+  const groups = Array.from(indexed, ([stack, checks]) => ({
+    stack,
+    checks,
+    options: stack === "npm" ? undefined : starterCommands(root, locks, stack),
+  }));
+  for (const options of directCommands(root, project, locks))
+    groups.push({ stack: options.stack, checks: [], options });
+  if (!groups.length) {
+    const options = starterCommands(root, locks, undefined);
+    if (!options) return null;
+    groups.push({ stack: "mise", checks: [], options });
+  }
+  const mixed = groups.length > 1;
+  const jobs = {},
+    engines = new Set();
+  for (const group of groups) {
+    const id = mixed ? group.stack : "checks";
+    const info = lane(group, project, locks, mixed);
+    if (!info || Object.hasOwn(jobs, id)) return null;
+    jobs[id] = info.job;
+    if (info.engine) engines.add(info.engine);
+  }
+  if (mixed) jobs.checks = gate(Object.keys(jobs));
+  const yaml = stringify(
     {
       name: "CI Pacer checks",
       on: { pull_request: {}, push: {}, workflow_dispatch: {} },
@@ -82,10 +141,9 @@ export function starter(root, project, locks) {
         group: `ci-pacer-checks-\${{ github.event.pull_request.number || github.ref }}`,
         "cancel-in-progress": `\${{ github.event_name == 'pull_request' }}`,
       },
-      jobs: {
-        checks: { "runs-on": custom?.runner ?? "ubuntu-latest", "timeout-minutes": 30, steps },
-      },
+      jobs,
     },
     { lineWidth: 0 },
   );
+  return { yaml, engines: [...engines], lanes: groups.map((g) => g.stack) };
 }
