@@ -31,6 +31,7 @@ const runCases = [
 ];
 const workflow = fileURLToPath(new URL("../.github/workflows/stack-proof.yml", import.meta.url));
 const root = realpathSync(fileURLToPath(new URL("../", import.meta.url)));
+const aggregate = { mixed: "checks", nested: "nested-checks" };
 const planned = (dir, id) => {
   const jobs = parse(
     readFileSync(
@@ -38,10 +39,20 @@ const planned = (dir, id) => {
       "utf8",
     ),
   ).jobs;
-  return id === "mixed" ? jobs : jobs.checks.steps;
+  return Object.hasOwn(aggregate, id) ? jobs : jobs.checks.steps;
 };
 const skip = (steps) => (steps[1]?.uses?.startsWith("actions/setup-node@") ? 2 : 1);
 function verify(report, id) {
+  if (id === "nested") {
+    assert.deepEqual(report.lanes, [
+      "apps-web-npm",
+      "backend-go",
+      "modules-parse-rust",
+      "services-api-pytest",
+      "services-report-pytest",
+    ]);
+    assert.deepEqual(report.engines.map((e) => e.name).sort(), ["execnet", "moon", "pytest-xdist"]);
+  }
   if (id === "mixed") {
     assert.deepEqual(report.lanes, ["npm", "pytest", "go", "rust"]);
     assert.deepEqual(report.engines.map((e) => e.name).sort(), ["execnet", "moon", "pytest-xdist"]);
@@ -112,23 +123,25 @@ function generate() {
     run: 'if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi',
   });
   const lanes = {};
-  for (const [id, job] of Object.entries(fixtures.mixed)) {
-    if (id === "checks") {
-      lanes[id] = job;
-      continue;
+  for (const [sample, gate] of Object.entries(aggregate))
+    for (const [id, job] of Object.entries(fixtures[sample])) {
+      if (id === "checks") {
+        lanes[gate] = job;
+        continue;
+      }
+      assert.deepEqual(job.steps[0], checkout);
+      assert.ok(!Object.hasOwn(lanes, id));
+      lanes[id] = {
+        ...job,
+        steps: [
+          steps[0],
+          steps[1],
+          { ...steps[2], env: { PACER_SAMPLE: sample, PACER_LANE: id } },
+          ...job.steps.slice(1),
+          steps.at(-1),
+        ],
+      };
     }
-    assert.deepEqual(job.steps[0], checkout);
-    lanes[id] = {
-      ...job,
-      steps: [
-        steps[0],
-        steps[1],
-        { ...steps[2], env: { PACER_SAMPLE: "mixed", PACER_LANE: id } },
-        ...job.steps.slice(1),
-        steps.at(-1),
-      ],
-    };
-  }
   const output = {
     name: "Generated CI checks",
     on: { workflow_dispatch: {} },
@@ -152,7 +165,7 @@ if (process.argv[2] === "--prepare") {
   assert.equal(process.env.GITHUB_ACTIONS, "true");
   assert.equal(dir, realpathSync(process.env.GITHUB_WORKSPACE));
   assert.equal(root, join(dir, "pacer"));
-  assert.ok(runCases.includes(id) || id === "mixed");
+  assert.ok(runCases.includes(id) || Object.hasOwn(aggregate, id));
   createSample(dir, id);
   if (id === "gradle") {
     execFileSync("gradle", ["--no-daemon", "wrapper", "--gradle-version", "8.14.3"], {
@@ -173,12 +186,12 @@ if (process.argv[2] === "--prepare") {
   );
   const { jobs } = parse(readFileSync(workflow, "utf8"));
   const installed = planned(dir, id);
-  if (id === "mixed") {
+  if (Object.hasOwn(aggregate, id)) {
     const lane = process.env.PACER_LANE;
     assert.ok(report.lanes.includes(lane));
-    assert.deepEqual(installed.checks, jobs.checks);
+    assert.deepEqual(installed.checks, jobs[aggregate[id]]);
     assert.deepEqual(installed[lane].steps.slice(1), jobs[lane].steps.slice(3, -1));
-    console.log(`Mixed project: running ${lane} with the generated aggregate check.`);
+    console.log(`Testing ${id} / ${lane} with the generated aggregate check.`);
   } else {
     const selected = jobs.verify.steps
       .filter(

@@ -153,6 +153,203 @@ jobs:
         env:
           PASSED: ${{ needs.npm.result == 'success' && needs.pytest.result == 'success' && needs.go.result == 'success' && needs.rust.result == 'success' }}
         run: test "$PASSED" = true
+  apps-web-npm:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: nested
+          PACER_LANE: apps-web-npm
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+          cache: npm
+          cache-dependency-path: apps/web/package-lock.json
+      - run: npm ci
+        working-directory: apps/web
+      - name: Run detected checks
+        run: npm run test
+        working-directory: apps/web
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  backend-go:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: nested
+          PACER_LANE: backend-go
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5
+        with:
+          go-version-file: backend/go.mod
+          cache: true
+          cache-dependency-path: backend/go.sum
+      - name: Run detected checks
+        run: node .cipacer/run.cjs checks --only go-vet --only go-test --dir backend
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  modules-parse-rust:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: nested
+          PACER_LANE: modules-parse-rust
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0
+        with:
+          workspaces: modules/parse
+      - name: Run detected checks
+        run: cargo test
+        working-directory: modules/parse
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  services-api-pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: nested
+          PACER_LANE: services-api-pytest
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951
+        with:
+          version: 0.14.0
+          enable-cache: true
+          cache-dependency-glob: uv.lock
+          working-directory: services/api
+      - run: uv sync --frozen
+        working-directory: services/api
+      - run: echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+        working-directory: services/api
+      - name: Run detected checks
+        run: node .cipacer/run.cjs checks --only pytest --dir services/api
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  services-report-pytest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - name: Prepare a clean consumer using the release bundle
+        env:
+          PACER_SAMPLE: nested
+          PACER_LANE: services-report-pytest
+        run: |-
+          npm ci --cache "$RUNNER_TEMP/pacer-npm" --prefix pacer --ignore-scripts --no-audit --no-fund
+          npm run --prefix pacer build
+          node pacer/scripts/stack-proof.mjs --prepare
+          mv -T -- pacer "$RUNNER_TEMP/ci-pacer-source"
+          test ! -e pacer
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: 3.x
+          cache: pip
+          cache-dependency-path: services/report/requirements.txt
+      - run: python -m pip install -r requirements.txt
+        working-directory: services/report
+      - name: Run detected checks
+        run: node .cipacer/run.cjs checks --only pytest --dir services/report
+      - name: Return the source checkout for action cleanup
+        if: always()
+        run: if [ -d "$RUNNER_TEMP/ci-pacer-source" ]; then mv -T -- "$RUNNER_TEMP/ci-pacer-source" pacer; fi
+  nested-checks:
+    needs:
+      - apps-web-npm
+      - backend-go
+      - modules-parse-rust
+      - services-api-pytest
+      - services-report-pytest
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Require every detected check
+        env:
+          PASSED: ${{ needs.apps-web-npm.result == 'success' && needs.backend-go.result == 'success' && needs.modules-parse-rust.result == 'success' && needs.services-api-pytest.result == 'success' && needs.services-report-pytest.result == 'success' }}
+        run: test "$PASSED" = true
   verify:
     runs-on: ubuntu-latest
     timeout-minutes: 8

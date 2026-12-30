@@ -403,13 +403,13 @@ export function installProject(command, options = {}, getRuntime = runtime) {
     ]),
   ]);
   const profiles = managed ? stackInfo(root, locks) : null;
-  const recipe = managed && !found.ci.length ? starter(root, project, locks) : null;
+  const recipe = managed && !found.ci.length ? starter(root, project, locks, warnings) : null;
   const gl =
     managed &&
     !state?.companion &&
     !recipe &&
     found.ci.every((item) => state?.gitlab && item.file === gitlabPath)
-      ? gitlabStarter(root, project, locks, context)
+      ? gitlabStarter(root, project, locks, context, warnings)
       : undefined;
   if (gl) {
     const before = read(root, gitlabPath);

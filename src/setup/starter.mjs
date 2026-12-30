@@ -3,6 +3,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { stringify } from "yaml";
 import { directCommands, starterCommands } from "./presets.mjs";
+import { forDirectory, subprojects } from "./subprojects.mjs";
 
 export function gitOrigin(root) {
   if (!existsSync(join(root, ".git"))) return false;
@@ -105,7 +106,7 @@ function gate(needs) {
   };
 }
 
-export function groupsFor(root, project, locks) {
+function groupsFor(root, project, locks) {
   const indexed = new Map();
   for (const check of project.checks) {
     const stack = check.id.split("-")[0];
@@ -129,18 +130,52 @@ export function groupsFor(root, project, locks) {
   return groups;
 }
 
-export function starter(root, project, locks) {
+export function projectGroups(root, project, locks, warnings) {
+  let children;
+  try {
+    children = subprojects(root, project);
+  } catch {
+    children = null;
+  }
+  const refuse = () => {
+    warnings.push(
+      "Independent project inputs are incomplete or ambiguous. Did not generate a partial workflow.",
+    );
+    return null;
+  };
+  if (!children) return refuse();
+  const result = [],
+    keys = new Set();
+  for (const context of [{ root, project, locks }, ...children]) {
+    const { dir } = context;
+    const groups = groupsFor(context.root, context.project, context.locks);
+    if (!groups?.length) {
+      if (dir) return refuse();
+      continue;
+    }
+    for (const group of groups) {
+      const key = dir ? `${dir.replaceAll("/", "-")}-${group.stack}`.toLowerCase() : group.stack;
+      if (keys.has(key) || keys.size >= 32) return refuse();
+      keys.add(key);
+      result.push({ ...context, ...group, key });
+    }
+  }
+  return result;
+}
+
+export function starter(root, project, locks, warnings = []) {
   if (!githubOrigin(root)) return null;
-  const groups = groupsFor(root, project, locks);
-  if (!groups) return null;
+  const groups = projectGroups(root, project, locks, warnings);
+  if (!groups?.length) return null;
   const mixed = groups.length > 1;
   const jobs = {},
     engines = new Set();
   for (const group of groups) {
-    const id = mixed ? group.stack : "checks";
-    const info = lane(group, project, locks, mixed);
+    const id = mixed ? group.key : "checks";
+    const info = lane(group, group.project, group.locks, mixed);
     if (!info || Object.hasOwn(jobs, id)) return null;
-    jobs[id] = info.job;
+    jobs[id] = group.dir ? forDirectory(info.job, group.dir, group.locks) : info.job;
+    if (!jobs[id]) return null;
     if (info.engine) engines.add(info.engine);
   }
   if (mixed) jobs.checks = gate(Object.keys(jobs));
@@ -157,5 +192,5 @@ export function starter(root, project, locks) {
     },
     { lineWidth: 0 },
   );
-  return { yaml, engines: [...engines], lanes: groups.map((g) => g.stack) };
+  return { yaml, engines: [...engines], lanes: groups.map((g) => g.key) };
 }

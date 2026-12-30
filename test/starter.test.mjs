@@ -123,3 +123,69 @@ test("no generated GitLab pipeline overwrites existing CI or a look-alike remote
   const result = fake.run();
   assert.ok(!result.gitlabChecks && !result.githubChecks && !fake.exists(gitlab));
 });
+
+for (const provider of ["github", "gitlab"]) {
+  test(`${provider} provisions independent projects with isolated dependency keys and two Python roots`, (t) => {
+    const { run, read, exists } = checkout(t, provider, "nested");
+    const file = provider === "github" ? github : gitlab;
+    const result = run();
+    const expected = [
+      "apps-web-npm",
+      "backend-go",
+      "modules-parse-rust",
+      "services-api-pytest",
+      "services-report-pytest",
+    ];
+    assert.deepEqual(result.lanes, expected);
+    const ci = parse(read(file));
+    if (provider === "github") {
+      assert.deepEqual(ci.jobs.checks.needs, expected);
+      const steps = (id) => ci.jobs[id].steps;
+      assert.equal(
+        steps("apps-web-npm")[1].with["cache-dependency-path"],
+        "apps/web/package-lock.json",
+      );
+      assert.equal(steps("backend-go")[2].with["go-version-file"], "backend/go.mod");
+      assert.equal(steps("modules-parse-rust")[1].with.workspaces, "modules/parse");
+      assert.equal(steps("services-api-pytest")[2].with["working-directory"], "services/api");
+      assert.equal(
+        steps("services-report-pytest")[2].with["cache-dependency-path"],
+        "services/report/requirements.txt",
+      );
+      assert.equal(
+        steps("services-report-pytest").at(-1).run,
+        "node .cipacer/run.cjs checks --only pytest --dir services/report",
+      );
+      assert.equal(steps("services-api-pytest").at(-2)["working-directory"], "services/api");
+    } else {
+      const jobs = expected.map((k) => ci[`check-${k}`]);
+      assert.equal(new Set(jobs.map((j) => j.cache.key.prefix)).size, 5);
+      assert.deepEqual(
+        jobs.map((j) => j.cache.key.files[0]),
+        [
+          "apps/web/package-lock.json",
+          "backend/go.sum",
+          "modules/parse/Cargo.lock",
+          "services/api/uv.lock",
+          "services/report/requirements.txt",
+        ],
+      );
+      assert.equal(jobs[3].script[0], "cd 'services/api'");
+      assert.match(jobs[3].script.at(-1), /CI_PROJECT_DIR.*\.cipacer\/py-run\.py/);
+    }
+    assert.deepEqual(run().changes, []);
+    run("uninstall");
+    assert.ok(!exists(file) && !exists(".cipacer"));
+  });
+  test(`${provider} refuses partial subproject plans and unsafe directory names`, (t) => {
+    for (const invalid of ["missing", "unsafe", "expression"]) {
+      const { run, git, exists } = checkout(t, provider, "nested");
+      if (invalid === "missing") git("rm", "--cached", "-f", "services/api/uv.lock");
+      else if (invalid === "unsafe") git("mv", "apps/web", "apps/web & echo test");
+      else git("mv", "services/report", `services/\${{env.INPUT}}`);
+      const result = run();
+      assert.equal(exists(github) || exists(gitlab), false);
+      assert.ok(result.warnings.some((s) => /ambiguous/.test(s)));
+    }
+  });
+}

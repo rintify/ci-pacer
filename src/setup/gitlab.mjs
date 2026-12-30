@@ -1,7 +1,8 @@
 import { stringify } from "yaml";
+import { pytestConfigured } from "../engines/pytest.mjs";
 import { textFile } from "./files.mjs";
 import images from "./gitlab-images.json" with { type: "json" };
-import { gitOrigin, groupsFor } from "./starter.mjs";
+import { gitOrigin, projectGroups } from "./starter.mjs";
 
 export const gitlabPath = ".gitlab-ci.yml";
 
@@ -17,7 +18,8 @@ const job = (image, script, key, paths, variables = {}) => ({
 // Only generate complete jobs for a known combination of runtime, package
 // manager and dependency files. Do not copy repository values into scripts.
 function select(root, group, project, locks, context) {
-  const { stack, checks, options } = group;
+  const { stack, checks, options, dir } = group;
+  const runtime = dir ? '"$CI_PROJECT_DIR"/.cipacer' : ".cipacer";
   const cache = "$CI_PROJECT_DIR/.ci-pacer";
   const version = (file) => textFile(root, file)?.trim();
   const has = (file) => locks.includes(file);
@@ -50,7 +52,7 @@ function select(root, group, project, locks, context) {
       return;
     const multi = checks.length > 1;
     const run = multi
-      ? `node .cipacer/run.cjs checks${checks.map((c) => ` --only ${c.id}`).join("")}`
+      ? `node ${runtime}/run.cjs checks${dir ? " --dir ." : ""}${checks.map((c) => ` --only ${c.id}`).join("")}`
       : checks[0].command;
     return {
       spec: job("node", ["npm ci --prefer-offline", run], lock, [".ci-pacer/npm/_cacache/"], {
@@ -65,11 +67,11 @@ function select(root, group, project, locks, context) {
     const v = version(".python-version");
     if (v && v !== (uv ? "3.13" : "3.11")) return;
     const python = !!context.python && !context.pytestConfigured;
-    const run = python ? "python -I .cipacer/py-run.py 2 python -m pytest" : "python -m pytest";
+    const run = python ? `python -I ${runtime}/py-run.py 2 python -m pytest` : "python -m pytest";
     const spec = uv
       ? job(
           "uv",
-          ["uv sync --frozen", 'export PATH="$CI_PROJECT_DIR/.venv/bin:$PATH"', run],
+          ["uv sync --frozen", 'export PATH="$PWD/.venv/bin:$PATH"', run],
           "uv.lock",
           [".ci-pacer/uv/"],
           { UV_CACHE_DIR: `${cache}/uv` },
@@ -108,7 +110,9 @@ function select(root, group, project, locks, context) {
     return {
       spec: job(
         "maven",
-        [`${has("mvnw") ? "./mvnw" : "mvn"} -B -Dmaven.repo.local=.ci-pacer/m2 test`],
+        [
+          `${has("mvnw") ? "./mvnw" : "mvn"} -B -Dmaven.repo.local="$CI_PROJECT_DIR"/.ci-pacer/m2 test`,
+        ],
         "pom.xml",
         [".ci-pacer/m2/"],
       ),
@@ -132,14 +136,14 @@ function select(root, group, project, locks, context) {
     };
 }
 
-export function gitlabStarter(root, project, locks, context) {
+export function gitlabStarter(root, project, locks, context, warnings = []) {
   if (
     !/^(?:https:\/\/gitlab\.com\/|git@gitlab\.com:|ssh:\/\/git@gitlab\.com\/)(?:[\w.-]+\/){1,15}[\w.-]+\/?$/i.test(
       gitOrigin(root) || "",
     )
   )
     return;
-  const groups = groupsFor(root, project, locks);
+  const groups = projectGroups(root, project, locks, warnings);
   if (!groups?.length) return;
   const config = {
     workflow: {
@@ -158,10 +162,24 @@ export function gitlabStarter(root, project, locks, context) {
     lanes = [];
   let python = false;
   for (const group of groups) {
-    const plan = select(root, group, project, locks, context);
-    if (!plan || lanes.includes(group.stack)) return;
-    config[`check-${group.stack}`] = plan.spec;
-    lanes.push(group.stack);
+    const { dir, key } = group;
+    const ctx = dir
+      ? {
+          ...context,
+          pytestConfigured: pytestConfigured(group.root),
+          mavenConfigured: group.locks.includes(".mvn/maven.config"),
+        }
+      : context;
+    const plan = select(group.root, group, group.project, group.locks, ctx);
+    if (!plan || lanes.includes(key)) return;
+    if (dir) {
+      const { cache, script } = plan.spec;
+      cache.key.files = cache.key.files.map((f) => `${dir}/${f}`);
+      cache.key.prefix += `-${key}`;
+      plan.spec.script = [`cd '${dir}'`, ...script];
+    }
+    config[`check-${key}`] = plan.spec;
+    lanes.push(key);
     if (plan.python) python = true;
     if (plan.engine) engines.add(plan.engine);
   }

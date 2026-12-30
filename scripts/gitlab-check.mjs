@@ -10,7 +10,7 @@ import { createSample, existing, samples } from "./stack-fixtures.mjs";
 const runImages = process.argv.includes("--docker");
 const validate = process.env.GITLAB_CI_LOCAL ? resolve(process.env.GITLAB_CI_LOCAL) : undefined;
 const cli = fileURLToPath(new URL("../dist/ci-pacer.mjs", import.meta.url));
-const stacks = ["mixed", "pip", "pnpm", "yarn", "maven", "ruby", "dart"];
+const stacks = ["mixed", "pip", "pnpm", "yarn", "maven", "ruby", "dart", "nested"];
 samples.pip = Object.fromEntries(
   Object.entries(samples["existing-pip"]).filter(([name]) => name !== existing),
 );

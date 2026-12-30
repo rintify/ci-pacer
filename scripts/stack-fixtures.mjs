@@ -170,6 +170,20 @@ samples.mixed = {
   ),
 };
 
+const nested = (folder, name) =>
+  Object.fromEntries(
+    Object.entries(samples[name])
+      .filter(([path]) => path !== existing)
+      .map(([path, body]) => [`${folder}/${path}`, body]),
+  );
+samples.nested = {
+  ...nested("apps/web", "existing-npm"),
+  ...nested("backend", "go"),
+  ...nested("modules/parse", "rust"),
+  ...nested("services/api", "uv"),
+  ...nested("services/report", "existing-pip"),
+};
+
 export function createSample(root, id) {
   check(Object.hasOwn(samples, id), "Unknown language sample");
   check(!existsSync(join(root, ".git")), "Language samples require an isolated directory");

@@ -186,6 +186,9 @@ export async function checks(options) {
     root,
     selected.map((c) => c.command),
     jobs,
-    { reuse: !!options.reuse, disabled: disabled(root, false) },
+    {
+      reuse: !!options.reuse,
+      disabled: disabled(root, false) || (!!options.dir && disabled(process.cwd(), false)),
+    },
   );
 }
